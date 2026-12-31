@@ -84,7 +84,7 @@ void OpMode_APRS::disable()
 }
 
 /*
- * The own callsign, with its SSID if it was typed as "N0CALL-7".
+ * The own callsign, with the SSID set, or else the one typed as "N0CALL-7".
  */
 static void ownAddress(struct ax25_address *address)
 {
@@ -102,8 +102,23 @@ static void ownAddress(struct ax25_address *address)
     address->callsign[callLength] = '\0';
 
     const char *ssid = strchr(state.settings.callsign, '-');
-    if (ssid != nullptr)
+    if (state.settings.aprsSsid != 0U)
+        address->ssid = (state.settings.aprsSsid - 1U) & AX25_SSID_MASK;
+    else if (ssid != nullptr)
         address->ssid = (uint8_t)(atoi(ssid + 1) & AX25_SSID_MASK);
+}
+
+/*
+ * Callsign and SSID as text.
+ */
+static void formatCall(const struct ax25_address *address, char *call,
+                       const size_t size)
+{
+    if (address->ssid != 0U)
+        sniprintf(call, size, "%s-%u", address->callsign,
+                  address->ssid & AX25_SSID_MASK);
+    else
+        sniprintf(call, size, "%s", address->callsign);
 }
 
 /*
@@ -129,10 +144,8 @@ static bool encodeMessage(const struct ax25_address *source, const char *to,
 
 bool OpMode_APRS::startTx(const bool message)
 {
-    if (!message
-        && ((state.gps_data.fix_quality == 0U)
-            || (state.gps_data.fix_type < FIX_TYPE_2D)))
-        return false;
+    if (!message)
+        return startPosition();
 
     struct ax25_address source;
     ownAddress(&source);
@@ -148,23 +161,60 @@ bool OpMode_APRS::startTx(const bool message)
     frame = std::make_unique<uint8_t[]>(AX25_FRAME_CAPACITY);
     memset(frame.get(), 0x7e, TX_PREAMBLE_FLAGS);
     const uint16_t number = (delivery.tag != 0) ? messageNumber : 0U;
-    const bool encoded =
-        message ?
-            encodeMessage(&source, to, text, number,
-                          frame.get() + TX_PREAMBLE_FLAGS,
-                          AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS, &frameBits) :
-            aprs_encode_position_frame(&source, state.gps_data.latitude,
-                                       state.gps_data.longitude, '/', '>', "",
-                                       frame.get() + TX_PREAMBLE_FLAGS,
-                                       AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS,
-                                       &frameBits);
-    if (!encoded) {
+    if (!encodeMessage(&source, to, text, number,
+                       frame.get() + TX_PREAMBLE_FLAGS,
+                       AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS, &frameBits)) {
         frame.reset();
         return false;
     }
 
     frameBits += TX_PREAMBLE_FLAGS * 8U;
     return transmitFrame();
+}
+
+bool OpMode_APRS::startInformation(const struct ax25_path *path,
+                                   const char *information, const size_t length)
+{
+    static const struct ax25_address destination = { "APRS", 0U, false };
+    struct ax25_address source;
+
+    ownAddress(&source);
+    frame = std::make_unique<uint8_t[]>(AX25_FRAME_CAPACITY);
+    memset(frame.get(), 0x7e, TX_PREAMBLE_FLAGS);
+    if (!ax25_encode_ui(&destination, &source, path->address, path->length,
+                        (const uint8_t *)information, length,
+                        frame.get() + TX_PREAMBLE_FLAGS,
+                        AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS, &frameBits)) {
+        frame.reset();
+        return false;
+    }
+
+    frameBits += TX_PREAMBLE_FLAGS * 8U;
+    return transmitFrame();
+}
+
+bool OpMode_APRS::startPosition()
+{
+    if ((state.gps_data.fix_quality == 0U)
+        || (state.gps_data.fix_type < FIX_TYPE_2D))
+        return false;
+
+    struct aprsBeaconPlan plan;
+    struct aprsBeaconText text;
+    struct aprsFix fix;
+    const struct ax25_path direct = {};
+    char information[APRS_BEACON_INFO_SIZE];
+    aprsBeacon_settings(&state.settings, &plan, &text);
+    aprsBeacon_fix(&state.gps_data, &fix);
+    const size_t length = aprsBeacon_format(&text, &fix, information);
+    if ((length == 0U) || !startInformation(&direct, information, length))
+        return false;
+
+#ifdef CONFIG_APRS_AUTO
+    aprsBeacon_sent(&automatic.beacon, &fix, APRS_REASON_PTT,
+                    (uint32_t)getTick());
+#endif
+    return true;
 }
 
 /**
@@ -391,42 +441,42 @@ void OpMode_APRS::sendAutomatic(rtxStatus_t *const status)
     const bool blocked = rtx_ownTxDisabled(status, false);
     const uint32_t now = (uint32_t)getTick();
     struct aprsAutoWant want = {};
-    want.latitude = state.gps_data.latitude;
-    want.longitude = state.gps_data.longitude;
-    want.beacon = blocked ? (uint8_t)APRS_BEACON_OFF : s.aprsBeacon;
-    want.move = blocked ? (uint8_t)APRS_MOVE_OFF : s.aprsMove;
+    aprsBeacon_settings(&s, &want.plan, &want.text);
+    aprsBeacon_fix(&state.gps_data, &want.fix);
+    if (blocked)
+        want.plan = {};
     want.ack = (s.aprsAck != 0) && !rtx_replyDisabled(status, false);
     want.sos = state.aprsSos && !blocked;
-    want.hasPosition = gps_hasPosition(&state.gps_data);
+    want.away = (status->aprsAway != 0);
     const enum aprsAutoTask task = aprsAuto_next(&automatic, &want,
                                                  rtx_channelQuiet(), now);
     if (task == APRS_AUTO_NONE)
         return;
 
-    static const struct ax25_address destination = { "APRS", 0U, false };
-    struct ax25_address source;
     struct ax25_path path;
     char information[APRS_AUTO_INFO_SIZE];
     const size_t length = aprsAuto_format(&automatic, task, &want, information);
     aprsAuto_sent(&automatic, task, &want, now);
     aprsAuto_path(s.aprsPath, &path);
-    ownAddress(&source);
-
-    frame = std::make_unique<uint8_t[]>(AX25_FRAME_CAPACITY);
-    memset(frame.get(), 0x7e, TX_PREAMBLE_FLAGS);
-    if (!ax25_encode_ui(&destination, &source, path.address, path.length,
-                        (const uint8_t *)information, length,
-                        frame.get() + TX_PREAMBLE_FLAGS,
-                        AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS, &frameBits)) {
-        frame.reset();
-        return;
-    }
-
-    frameBits += TX_PREAMBLE_FLAGS * 8U;
-    if (transmitFrame()) {
+    if (startInformation(&path, information, length)) {
         replyTx = (task == APRS_AUTO_ACK);
+        beaconTx = (task == APRS_AUTO_BEACON);
         status->opStatus = TX;
     }
+}
+
+void OpMode_APRS::beaconStatus(struct aprsBeaconStatus *status) const
+{
+    struct aprsBeaconPlan plan;
+    struct aprsBeaconText text;
+    struct aprsFix fix;
+
+    aprsBeacon_settings(&state.settings, &plan, &text);
+    aprsBeacon_fix(&state.gps_data, &fix);
+    aprsBeacon_status(&automatic.beacon, &plan, &fix, (uint32_t)getTick(),
+                      status);
+    if ((status->hold != APRS_HOLD_OFF) && (state.settings.callsign[0] == '\0'))
+        status->hold = APRS_HOLD_CALLSIGN;
 }
 #endif
 
@@ -446,6 +496,7 @@ void OpMode_APRS::nextNumber()
 
 void OpMode_APRS::finishTx(rtxStatus_t *const status)
 {
+    beaconTx = false;
     if (messengerTx || repeatTx)
         msgDelivery_sent(&delivery, getTick());
     // With repeats to come the mode stays, to hear the acknowledgement
@@ -496,6 +547,11 @@ bool OpMode_APRS::txBlocked(const rtxStatus_t *const status) const
 
 void OpMode_APRS::stopTx()
 {
+#ifdef CONFIG_APRS_AUTO
+    if (beaconTx)
+        aprsBeacon_cut(&automatic.beacon);
+    beaconTx = false;
+#endif
     if (txStream >= 0) {
         audioStream_terminate(txStream);
         txStream = -1;
@@ -566,6 +622,20 @@ static bool callsign_matches(const char *left, const char *right)
             return true;
     }
     return true;
+}
+
+/*
+ * Whether a message is for this station, with its SSID. Not inlined, as
+ * mayDigipeat().
+ */
+static bool __attribute__((noinline)) isOwnCall(const char *addressee)
+{
+    struct ax25_address own;
+    char call[10];
+
+    ownAddress(&own);
+    formatCall(&own, call, sizeof(call));
+    return callsign_matches(addressee, call);
 }
 
 /*
@@ -704,19 +774,6 @@ void OpMode_APRS::digipeat(rtxStatus_t *const status,
         status->opStatus = TX;
 }
 
-/*
- * Callsign and SSID as text.
- */
-static void formatCall(const struct ax25_address *address, char *call,
-                       const size_t size)
-{
-    if (address->ssid != 0U)
-        sniprintf(call, size, "%s-%u", address->callsign,
-                  address->ssid & AX25_SSID_MASK);
-    else
-        sniprintf(call, size, "%s", address->callsign);
-}
-
 bool OpMode_APRS::receiveAck(rtxStatus_t *const status,
                              const struct ax25_address *source,
                              const char *text)
@@ -754,17 +811,16 @@ void OpMode_APRS::receiveMessage(rtxStatus_t *const status,
                              text, sizeof(text), &textLength))
         return;
 
-    if (!callsign_matches(addressee, state.settings.callsign)
-        && !callsign_matches(addressee, "ALL"))
+    const bool forUs = isOwnCall(addressee);
+    if (!forUs && !callsign_matches(addressee, "ALL"))
         return;
 
-    if (callsign_matches(addressee, state.settings.callsign)
-        && receiveAck(status, source, text))
+    if (forUs && receiveAck(status, source, text))
         return;
 
 #ifdef CONFIG_APRS_AUTO
     // Its sender repeats a message until the acknowledgement arrives
-    if (callsign_matches(addressee, state.settings.callsign)) {
+    if (forUs) {
         char from[APRS_AUTO_CALL_SIZE];
         formatCall(source, from, sizeof(from));
         if (aprsAuto_message(&automatic, from, information, length,
@@ -855,12 +911,14 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
         sendGameFrame(status);
 
 #ifdef CONFIG_APRS_AUTO
-    if (!txRunning && own)
+    if (!txRunning && (own || (status->aprsAway != 0)))
         sendAutomatic(status);
 #endif
 
     // TX disabled during a transmission, e.g. by a menu: stop now
     if (txRunning && txBlocked(status)) {
+        if (beaconTx)
+            stopTx();
         finishTx(status);
         status->opStatus = OFF;
     }
@@ -871,7 +929,7 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool newCfg)
     } else {
         rtx_ledOff(RED);
 #ifdef CONFIG_DATA_RX
-        if (!ptt)
+        if (!ptt && (status->aprsAway == 0))
             updateRx(status);
 #endif
         sleepFor(0u, 5u);

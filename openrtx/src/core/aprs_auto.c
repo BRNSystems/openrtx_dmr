@@ -5,9 +5,7 @@
  */
 
 #include "core/aprs_auto.h"
-#include "core/gps.h"
 #include "core/settings.h"
-#include "core/utils.h"
 #include "protocols/data/aprs.h"
 #include <ctype.h>
 #include <stdio.h>
@@ -23,8 +21,6 @@
  */
 #define SOS_TABLE '\\'
 #define SOS_SYMBOL '!'
-#define BEACON_TABLE '/'
-#define BEACON_SYMBOL '>'
 
 /*
  * First bytes of the comment of an emergency,
@@ -32,18 +28,6 @@
  */
 #define SOS_COMMENT "!EMERGENCY! SOS"
 #define SOS_STATUS ">" SOS_COMMENT ", no position"
-
-static const uint8_t beaconMinutes[APRS_BEACON_NUM] = {
-    [APRS_BEACON_OFF] = 0,  [APRS_BEACON_1M] = 1,   [APRS_BEACON_2M] = 2,
-    [APRS_BEACON_5M] = 5,   [APRS_BEACON_10M] = 10, [APRS_BEACON_15M] = 15,
-    [APRS_BEACON_30M] = 30, [APRS_BEACON_60M] = 60,
-};
-
-static const uint16_t moveMetres[APRS_MOVE_NUM] = {
-    [APRS_MOVE_OFF] = 0,    [APRS_MOVE_100M] = 100, [APRS_MOVE_200M] = 200,
-    [APRS_MOVE_300M] = 300, [APRS_MOVE_500M] = 500, [APRS_MOVE_1KM] = 1000,
-    [APRS_MOVE_2KM] = 2000, [APRS_MOVE_3KM] = 3000,
-};
 
 static uint32_t hashAdd(uint32_t hash, const uint8_t *data, const size_t length)
 {
@@ -116,30 +100,11 @@ bool aprsAuto_message(struct aprsAuto *a, const char *from,
 static bool beaconDue(const struct aprsAuto *a, const struct aprsAutoWant *want,
                       const uint32_t now)
 {
-    if (!want->hasPosition || ((now - a->entered) < APRS_AUTO_SETTLE_MS))
+    if (!want->away && ((now - a->entered) < APRS_AUTO_SETTLE_MS))
         return false;
 
-    const uint32_t minutes = (want->beacon < APRS_BEACON_NUM) ?
-                                 beaconMinutes[want->beacon] :
-                                 0;
-    const uint32_t metres = (want->move < APRS_MOVE_NUM) ?
-                                moveMetres[want->move] :
-                                0;
-    if ((minutes == 0) && (metres == 0))
-        return false;
-    if (!a->beaconKnown)
-        return true;
-
-    const uint32_t age = now - a->beaconAt;
-    if (age < APRS_AUTO_MOVE_MS)
-        return false;
-    if ((minutes != 0) && (age >= (minutes * 60000U)))
-        return true;
-
-    return (metres != 0)
-        && (gps_distance(a->latitude, a->longitude, want->latitude,
-                         want->longitude)
-            >= metres);
+    return aprsBeacon_due(&a->beacon, &want->plan, &want->fix, now)
+        != APRS_REASON_NONE;
 }
 
 static bool sosDue(struct aprsAuto *a, const bool sos, const uint32_t now)
@@ -164,6 +129,11 @@ enum aprsAutoTask aprsAuto_next(struct aprsAuto *a,
     const bool clear = quiet && a->quiet;
     a->looked = now;
     a->quiet = quiet;
+
+    // Nothing else belongs on a channel the user did not choose
+    if (want->away)
+        return (clear && beaconDue(a, want, now)) ? APRS_AUTO_BEACON :
+                                                    APRS_AUTO_NONE;
 
     if (sosDue(a, want->sos, now)) {
         const uint32_t since = a->sosKnown ? APRS_AUTO_SOS_MS : 0;
@@ -194,15 +164,13 @@ size_t aprsAuto_format(const struct aprsAuto *a, const enum aprsAutoTask task,
             ok = aprs_format_message(a->to, text, info, APRS_AUTO_INFO_SIZE);
             break;
         case APRS_AUTO_BEACON:
-            ok = aprs_format_position(want->latitude, want->longitude,
-                                      BEACON_TABLE, BEACON_SYMBOL, "", info,
-                                      APRS_AUTO_INFO_SIZE);
-            break;
+            return aprsBeacon_format(&want->text, &want->fix, info);
         case APRS_AUTO_SOS:
-            if (want->hasPosition) {
-                ok = aprs_format_position(want->latitude, want->longitude,
-                                          SOS_TABLE, SOS_SYMBOL, SOS_COMMENT,
-                                          info, APRS_AUTO_INFO_SIZE);
+            if (want->fix.valid) {
+                ok = aprs_format_position(want->fix.latitude,
+                                          want->fix.longitude, SOS_TABLE,
+                                          SOS_SYMBOL, SOS_COMMENT, info,
+                                          APRS_AUTO_INFO_SIZE);
             } else {
                 strcpy(info, SOS_STATUS);
                 ok = true;
@@ -218,6 +186,9 @@ size_t aprsAuto_format(const struct aprsAuto *a, const enum aprsAutoTask task,
 void aprsAuto_sent(struct aprsAuto *a, const enum aprsAutoTask task,
                    const struct aprsAutoWant *want, const uint32_t now)
 {
+    enum aprsBeaconReason reason = aprsBeacon_due(&a->beacon, &want->plan,
+                                                  &want->fix, now);
+
     a->quiet = false;
 
     if (task == APRS_AUTO_ACK) {
@@ -229,14 +200,11 @@ void aprsAuto_sent(struct aprsAuto *a, const enum aprsAutoTask task,
     if (task == APRS_AUTO_SOS) {
         a->sosAt = now;
         a->sosKnown = true;
+        reason = APRS_REASON_SOS;
     }
     // An SOS with a position is a beacon too
-    if (want->hasPosition) {
-        a->beaconAt = now;
-        a->beaconKnown = true;
-        a->latitude = want->latitude;
-        a->longitude = want->longitude;
-    }
+    if (want->fix.valid)
+        aprsBeacon_sent(&a->beacon, &want->fix, reason, now);
 }
 
 void aprsAuto_path(const uint8_t choice, struct ax25_path *path)

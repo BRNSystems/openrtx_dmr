@@ -158,6 +158,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/rtx/rtx.cpp',
                'openrtx/src/rtx/OpMode_FM.cpp',
                'openrtx/src/rtx/OpMode_APRS.cpp',
+               'openrtx/src/rtx/beacon_channel.cpp',
                'openrtx/src/rtx/OpMode_Sonde.cpp',
                'openrtx/src/rtx/OpMode_CW.cpp',
                'openrtx/src/rtx/OpMode_SSTV.cpp',
@@ -2136,6 +2137,15 @@ aprs_opmode_test = executable('aprs_opmode_test',
                                                                     '-Wl,--wrap=rtx_getCurrentStatus',
                                                                     '-Wl,--wrap=radio_enableTx'])
 
+beacon_channel_test = executable('beacon_channel_test',
+                                 sources             : unit_test_core_src + ['tests/unit/beacon_channel.cpp'],
+                                 c_args              : linux_c_args + opmode_heap_def,
+                                 cpp_args            : linux_cpp_args + opmode_heap_def,
+                                 include_directories : linux_inc,
+                                 dependencies        : own_test_opts['dependencies'],
+                                 link_args           : linux_l_args + ['-Wl,--wrap=getTick',
+                                                                       '-Wl,--wrap=sleepFor'])
+
 # With the modes that are off on Linux
 tx_everywhere_def = ['-DCONFIG_APRS', '-DCONFIG_APRS_AUTO', '-DCONFIG_CW',
                      '-DCONFIG_OOK']
@@ -3009,6 +3019,7 @@ test('Memory profiling Test', memprof_test)
 test('SMS history Test', sms_history_test)
 test('OpMode heap Test', opmode_heap_test)
 test('APRS mode', aprs_opmode_test)
+test('APRS beacons from other modes', beacon_channel_test)
 test('TX everywhere', tx_everywhere_test)
 test('TX power levels Test', tx_power_test)
 test('DCS Test', dcs_test)

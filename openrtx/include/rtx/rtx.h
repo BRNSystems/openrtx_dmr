@@ -22,6 +22,8 @@
 extern "C" {
 #endif
 
+struct aprsBeaconStatus; // core/aprs_beacon.h, which includes this file
+
 enum sms_tx_request
 {
     SMS_TX_REQUEST_NONE = 0,
@@ -70,7 +72,9 @@ typedef struct
     uint8_t pttInMenus : 1, /**< uiTxDisable is not for the PTT   */
             ownInMenus : 1, /**< ... nor for what needs no PTT    */
             txOwnOnly  : 1, /**< Standby: all but the PTT may send */
-            _padding4  : 5; /**< Padding to 8 bits             */
+            aprsAway   : 1, /**< The rtx thread is on the APRS frequency,
+                              *   for a beacon: never in a configuration */
+            _padding4  : 4; /**< Padding to 8 bits             */
 
     freq_t rxFrequency;     /**< RX frequency, in Hz           */
     freq_t txFrequency;     /**< TX frequency, in Hz           */
@@ -431,6 +435,8 @@ void rtx_terminate();
  * \b must be protected by the same mutex whose pointer has been passed as a
  * parameter to rtx_init(). This driver only copies its content into the internal
  * data structure, eventual garbage collection has to be performed by caller.
+ * It reads the structure again after a beacon on another frequency: it has to
+ * stay valid until the next call.
  * @param cfg: pointer to a structure containing the new RTX configuration.
  */
 void rtx_configure(const rtxStatus_t *cfg);
@@ -512,6 +518,21 @@ uint8_t rtx_toneSearchState(uint16_t *index);
  * @param status: filled, zero without the M17 mode.
  */
 void rtx_getM17Status(struct rtxM17Status *status);
+
+/**
+ * When and why the next APRS beacon goes out, and what holds it. Read without a
+ * lock, as rtx_getM17Status(). Only on targets with CONFIG_APRS_AUTO.
+ *
+ * @param status: filled.
+ */
+void rtx_getBeaconStatus(struct aprsBeaconStatus *status);
+
+/**
+ * Whether the radio left its channel for a moment to send an APRS beacon.
+ *
+ * @return true until it is back.
+ */
+bool rtx_beaconAway();
 
 /**
  * High-level code is in charge of calling this function periodically, since it

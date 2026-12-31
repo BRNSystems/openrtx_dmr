@@ -39,8 +39,30 @@ public:
         return OPMODE_APRS;
     }
 
+#ifdef CONFIG_APRS_AUTO
+    /**
+     * When and why the next beacon goes out, whatever the mode in use. The
+     * hold is that of the settings, the callsign and the position.
+     */
+    void beaconStatus(struct aprsBeaconStatus *status) const;
+#endif
+
 private:
+    /**
+     * Send the messenger's message, or the position.
+     */
     bool startTx(bool message);
+
+    /**
+     * Send the position, as the PTT asks for.
+     */
+    bool startPosition();
+
+    /**
+     * Send a frame of this station.
+     */
+    bool startInformation(const struct ax25_path *path, const char *information,
+                          const size_t length);
     bool transmitFrame();
     void addErrorCorrection();
     void wrapFx25();
@@ -121,6 +143,7 @@ private:
     bool replyTx;           ///< Sending an acknowledgement
     bool repeatTx;          ///< Sending the message again
     bool pttTx;             ///< Sending what the PTT asked for
+    bool beaconTx = false;  ///< Sending a beacon by itself
     bool messageHeld;       ///< The UI waits for the message's end
     uint16_t messageNumber; ///< Of the last message, 0 before the first
     struct msgDelivery delivery = {}; ///< Of the last message

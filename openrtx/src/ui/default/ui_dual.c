@@ -261,6 +261,10 @@ void ui_dualUpdate(bool editMode, bool *sync_rtx)
     // It listens and sends on the channel shown
     wanted = wanted && !gateway_isAway();
 #endif
+#ifdef CONFIG_APRS_AUTO
+    // What it would hear is the frequency of the beacons
+    wanted = wanted && !rtx_beaconAway();
+#endif
     const bool active = wanted && mainScreen() && !editMode && !ui_scanRunning()
                      && !platform_getPttStatus() && !rtx_isTransmitting()
                      && watchable(&state.channel);

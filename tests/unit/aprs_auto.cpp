@@ -25,6 +25,8 @@ struct Station {
 
     Station()
     {
+        want.text.symbol = "/>";
+        want.text.comment = "";
         aprsAuto_enter(&state, now);
     }
 
@@ -61,7 +63,7 @@ struct Station {
 TEST_CASE("APRS sends nothing by itself unless told", "[aprs][auto]")
 {
     Station s;
-    s.want.hasPosition = true;
+    s.want.fix.valid = true;
     REQUIRE_FALSE(s.message("KB2ICI-14", ":WU2Z     :Testing{003"));
     REQUIRE(s.wait(70 * MINUTE) == APRS_AUTO_NONE);
 }
@@ -137,13 +139,13 @@ TEST_CASE("An acknowledgement waits for a quiet channel, not for long",
 TEST_CASE("Beacons by time", "[aprs][auto]")
 {
     Station s;
-    s.want.beacon = APRS_BEACON_5M;
-    s.want.latitude = 49058333;
-    s.want.longitude = -72029167;
+    s.want.plan.interval = APRS_BEACON_5M;
+    s.want.fix.latitude = 49058333;
+    s.want.fix.longitude = -72029167;
 
     // No fix, no beacon
     REQUIRE(s.wait(20 * MINUTE) == APRS_AUTO_NONE);
-    s.want.hasPosition = true;
+    s.want.fix.valid = true;
     REQUIRE(s.wait(1000) == APRS_AUTO_BEACON);
     REQUIRE(s.send(APRS_AUTO_BEACON) == "!4903.50N/07201.75W>");
     const uint32_t first = s.now;
@@ -159,8 +161,8 @@ TEST_CASE("Beacons by time", "[aprs][auto]")
 TEST_CASE("No beacon just after the mode was entered", "[aprs][auto]")
 {
     Station s;
-    s.want.beacon = APRS_BEACON_1M;
-    s.want.hasPosition = true;
+    s.want.plan.interval = APRS_BEACON_1M;
+    s.want.fix.valid = true;
 
     REQUIRE(s.wait(APRS_AUTO_SETTLE_MS - 1000) == APRS_AUTO_NONE);
     REQUIRE(s.wait(2000) == APRS_AUTO_BEACON);
@@ -169,22 +171,22 @@ TEST_CASE("No beacon just after the mode was entered", "[aprs][auto]")
 TEST_CASE("Beacons by movement", "[aprs][auto]")
 {
     Station s;
-    s.want.move = APRS_MOVE_1KM;
-    s.want.hasPosition = true;
-    s.want.latitude = 50000000;
+    s.want.plan.move = APRS_MOVE_1KM;
+    s.want.fix.valid = true;
+    s.want.fix.latitude = 50000000;
     REQUIRE(s.wait(MINUTE) == APRS_AUTO_BEACON);
     s.send(APRS_AUTO_BEACON);
 
     // A degree of latitude is 111.2 km: 890 m, then 1112 m
-    s.want.latitude = 50008000;
+    s.want.fix.latitude = 50008000;
     REQUIRE(s.wait(60 * MINUTE) == APRS_AUTO_NONE);
-    s.want.latitude = 50010000;
+    s.want.fix.latitude = 50010000;
     REQUIRE(s.wait(1000) == APRS_AUTO_BEACON);
     s.send(APRS_AUTO_BEACON);
 
     // At most every 30 s
-    s.want.latitude = 50030000;
-    REQUIRE(s.wait(APRS_AUTO_MOVE_MS - 1000) == APRS_AUTO_NONE);
+    s.want.fix.latitude = 50030000;
+    REQUIRE(s.wait(APRS_BEACON_MIN_MS - 1000) == APRS_AUTO_NONE);
     REQUIRE(s.wait(2000) == APRS_AUTO_BEACON);
 }
 
@@ -196,9 +198,9 @@ TEST_CASE("The SOS beacon repeats until ended", "[aprs][auto]")
     REQUIRE(s.wait(1000) == APRS_AUTO_SOS);
     REQUIRE(s.send(APRS_AUTO_SOS) == ">!EMERGENCY! SOS, no position");
 
-    s.want.hasPosition = true;
-    s.want.latitude = 49058333;
-    s.want.longitude = -72029167;
+    s.want.fix.valid = true;
+    s.want.fix.latitude = 49058333;
+    s.want.fix.longitude = -72029167;
     REQUIRE(s.wait(APRS_AUTO_SOS_MS - 1000) == APRS_AUTO_NONE);
     REQUIRE(s.wait(2000) == APRS_AUTO_SOS);
     REQUIRE(s.send(APRS_AUTO_SOS) == "!4903.50N\\07201.75W!!EMERGENCY! SOS");
@@ -229,4 +231,27 @@ TEST_CASE("Path of the automatic frames", "[aprs][auto]")
     REQUIRE_FALSE(path.address[1].repeated);
     aprsAuto_path(APRS_PATH_NUM, &path);
     REQUIRE(path.length == 0);
+}
+
+TEST_CASE("On the frequency for other modes only a beacon is sent",
+          "[aprs][auto]")
+{
+    Station s;
+    s.want.away = true;
+    s.want.ack = true;
+    s.want.sos = true;
+    s.want.fix.valid = true;
+    s.message("KB2ICI-14", ":WU2Z     :Testing{003");
+    REQUIRE(s.wait(20000) == APRS_AUTO_NONE);
+
+    // It is due, and does not wait for the mode to settle
+    s.want.plan.interval = APRS_BEACON_5M;
+    aprsAuto_enter(&s.state, s.now);
+    s.quiet = false;
+    REQUIRE(s.wait(3000) == APRS_AUTO_NONE);
+    s.quiet = true;
+    REQUIRE(s.wait(2 * APRS_AUTO_LOOK_MS) == APRS_AUTO_BEACON);
+    s.send(APRS_AUTO_BEACON);
+    REQUIRE(s.state.beacon.reason == APRS_REASON_FIRST);
+    REQUIRE(s.wait(MINUTE) == APRS_AUTO_NONE);
 }
