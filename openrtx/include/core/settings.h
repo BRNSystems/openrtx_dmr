@@ -389,9 +389,16 @@ typedef struct
 #ifdef CONFIG_NET_SERVICES
     uint8_t netServices    : 2,          // enum netServices, on USB Network
             netChange      : 1,          // The web page may change things
-            _reservedNw1   : 5;
+            netAir         : 1,          // Also answers by radio
+            netAirChange   : 1,          // As netChange, for the radio
+            netAirHostlink : 1,          // Host link by radio
+            netAirErrors   : 1,          // Refusals by radio
+            netAirKnown    : 1;          // Answers contacts only
     char    netPassword[SETTINGS_NET_PASSWORD_MAX + 1]; // Empty: status only
     uint16_t netPages;                   // Bit per enum netPage: may be read
+    uint8_t netAirTime     : 3,          // Longest TX, enum scriptTxTime
+            netAirShare    : 3,          // Share of time, enum scriptTxShare
+            _reservedNw2   : 2;
 #endif
 }
 __attribute__((packed)) settings_t;

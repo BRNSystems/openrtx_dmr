@@ -1089,7 +1089,8 @@ static const struct settingHelp help[SETTING_COUNT] = {
     [SETTING_NET_SERVICES] = H(NW "Services",
                                "What the radio itself answers on USB Network: "
                                "nothing, the page of the radio, or also the "
-                               "test services. Never over the air.",
+                               "test services. By radio: see Answer by "
+                               "radio.",
                                "Off|Page|Page, test"),
     [SETTING_NET_CHANGE] = H(NW "Page may change",
                              "Let the page of the radio change the frequency, "
@@ -1102,6 +1103,42 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                "reads the status. Kept here as text, like the "
                                "PIN: do not use one that is used elsewhere.",
                                NULL),
+    [SETTING_NET_AIR] =
+        H(NW "Answer by radio",
+          "The services also answer other stations over DMR and M17 data. "
+          "The radio then TRANSMITS BY ITSELF, also with nobody near it, "
+          "whenever a station asks its DMR ID. USB Network need not be open; "
+          "while it is, the PC has the ID.",
+          OFF_ON),
+    [SETTING_NET_AIR_CHANGE] =
+        H(NW "Changes by radio",
+          "Take forms of the web page by radio too. Page may change has to be "
+          "on as well. Everyone hears what is sent.",
+          OFF_ON),
+    [SETTING_NET_AIR_HOSTLINK] =
+        H(NW "Host link by radio",
+          "Let who knows the password read the radio with rtxctl by radio, "
+          "and change its channel. It never transmits, starts the bootloader "
+          "or writes the flash.",
+          OFF_ON),
+    [SETTING_NET_AIR_ERRORS] =
+        H(NW "Refuse by radio",
+          "Also answer by radio that a port is closed. Off: silence.",
+          OFF_ON),
+    [SETTING_NET_AIR_KNOWN] =
+        H(NW "Contacts only",
+          "By radio answer only DMR IDs that are in the contacts. An ID is "
+          "easily forged: this saves time on the air, it protects nothing.",
+          OFF_ON),
+    [SETTING_NET_AIR_TIME] =
+        H(NW "Longest answer",
+          "When a transmission of the services is ended.",
+          "5 s|10 s|30 s|1 min|2 min|3 min"),
+    [SETTING_NET_AIR_SHARE] =
+        H(NW "Share of time",
+          "How much of the time the services and the answers to pings may be "
+          "on the air, counted over five minutes. After that: silence.",
+          "1 %|5 %|10 %|25 %|50 %"),
     [SETTING_NET_PAGE(NET_PAGE_POSITION)] =
         H(NWP "Position",
           "Show the GPS position on the web page. Needs the password.",

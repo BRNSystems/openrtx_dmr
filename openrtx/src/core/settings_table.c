@@ -432,6 +432,13 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_NET_PAGE(NET_PAGE_CONFIG)] = FLAG("net_page_config"),
     [SETTING_NET_PAGE(NET_PAGE_RUN)] = FLAG("net_page_run"),
     [SETTING_NET_PAGE(NET_PAGE_FILES)] = FLAG("net_page_files"),
+    [SETTING_NET_AIR] = FLAG("net_air"),
+    [SETTING_NET_AIR_CHANGE] = FLAG("net_air_change"),
+    [SETTING_NET_AIR_HOSTLINK] = FLAG("net_air_hostlink"),
+    [SETTING_NET_AIR_ERRORS] = FLAG("net_air_errors"),
+    [SETTING_NET_AIR_KNOWN] = FLAG("net_air_contacts"),
+    [SETTING_NET_AIR_TIME] = NUM("net_air_time", 0, SCRIPT_TX_TIMES - 1),
+    [SETTING_NET_AIR_SHARE] = NUM("net_air_share", 0, SCRIPT_TX_SHARES - 1),
 };
 // clang-format on
 
@@ -893,6 +900,20 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->netServices;
         case SETTING_NET_CHANGE:
             return s->netChange;
+        case SETTING_NET_AIR:
+            return s->netAir;
+        case SETTING_NET_AIR_CHANGE:
+            return s->netAirChange;
+        case SETTING_NET_AIR_HOSTLINK:
+            return s->netAirHostlink;
+        case SETTING_NET_AIR_ERRORS:
+            return s->netAirErrors;
+        case SETTING_NET_AIR_KNOWN:
+            return s->netAirKnown;
+        case SETTING_NET_AIR_TIME:
+            return s->netAirTime;
+        case SETTING_NET_AIR_SHARE:
+            return s->netAirShare;
         case SETTING_M17_SPEED:
             return s->m17Speed;
         case SETTING_M17_PREAMBLE:
@@ -1493,6 +1514,27 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_NET_CHANGE:
             s->netChange = v;
+            break;
+        case SETTING_NET_AIR:
+            s->netAir = v;
+            break;
+        case SETTING_NET_AIR_CHANGE:
+            s->netAirChange = v;
+            break;
+        case SETTING_NET_AIR_HOSTLINK:
+            s->netAirHostlink = v;
+            break;
+        case SETTING_NET_AIR_ERRORS:
+            s->netAirErrors = v;
+            break;
+        case SETTING_NET_AIR_KNOWN:
+            s->netAirKnown = v;
+            break;
+        case SETTING_NET_AIR_TIME:
+            s->netAirTime = v;
+            break;
+        case SETTING_NET_AIR_SHARE:
+            s->netAirShare = v;
             break;
         case SETTING_M17_SPEED:
             s->m17Speed = v;

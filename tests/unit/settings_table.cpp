@@ -303,6 +303,13 @@ static const char *const NAMES[] = {
     "net_page_config",
     "net_page_run",
     "net_page_files",
+    "net_air",
+    "net_air_change",
+    "net_air_hostlink",
+    "net_air_errors",
+    "net_air_contacts",
+    "net_air_time",
+    "net_air_share",
 };
 
 static bool isNumber(const struct settingInfo *info)

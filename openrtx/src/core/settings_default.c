@@ -263,5 +263,12 @@ const settings_t default_settings =
     .netChange = 0,                     // It changes nothing
     .netPassword = "",                  // The network reads the status only
     .netPages = 0,                      // Each page is allowed by itself
+    .netAir = 0,                        // No answer by radio
+    .netAirChange = 0,
+    .netAirHostlink = 0,
+    .netAirErrors = 0,
+    .netAirKnown = 0,
+    .netAirTime = SCRIPT_TX_10S,        // At most 10 s a time
+    .netAirShare = SCRIPT_TX_10_PERCENT, // and 10 % of the time
 #endif
 };

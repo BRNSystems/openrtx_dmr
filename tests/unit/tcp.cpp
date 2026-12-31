@@ -750,6 +750,7 @@ TEST_CASE("TCP by radio sends as few segments as it can", "[tcp]")
     REQUIRE(got[0].ack == c.seq);
     REQUIRE((got[0].flags & FIN) != 0);
     REQUIRE(c.take(got) == pattern(TCP_BLOCK));
+    REQUIRE(c.send(ACK).empty());
 
     SECTION("But not for long")
     {
