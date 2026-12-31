@@ -245,6 +245,14 @@ static void refill(struct scriptAirtime *air,
     air->used = (air->used > gone) ? (air->used - gone) : 0;
 }
 
+uint32_t scriptGuard_left(const struct scriptAirtime *air,
+                          const struct scriptTxLimits *limits)
+{
+    const uint32_t most = capacity(limits);
+
+    return (air->used < most) ? (most - air->used) : 0;
+}
+
 int scriptGuard_transmit(struct scriptAirtime *air,
                          const struct scriptTxLimits *limits,
                          const struct scriptTxRadio *radio, const uint32_t now)

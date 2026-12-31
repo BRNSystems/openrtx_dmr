@@ -101,6 +101,15 @@ uint32_t scriptGuard_longest(const uint8_t choice);
 uint8_t scriptGuard_share(const uint8_t choice);
 
 /**
+ * @param air: transmissions so far, refilled by scriptGuard_transmit() or
+ * scriptGuard_watch() just before.
+ * @param limits: limits of the user.
+ * @return time on the air the share still holds, ms.
+ */
+uint32_t scriptGuard_left(const struct scriptAirtime *air,
+                          const struct scriptTxLimits *limits);
+
+/**
  * Whether a script may transmit now; if so, the next transmission is
  * counted as its own.
  *
