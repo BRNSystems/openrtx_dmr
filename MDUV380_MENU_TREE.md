@@ -135,6 +135,15 @@ Menu
 |-- Files                             [CONFIG_FILE_BROWSER]
 |-- USB Files                         [CONFIG_USB_MTP]
 |-- USB Network                       [CONFIG_USB_NET]
+|   |-- PC (its address), USB net TX
+|   |-- Services, Page may change     [CONFIG_NET_SERVICES]
+|   |-- Password                      [CONFIG_NET_SERVICES]
+|   |   `-- Enter: type 6 to 20 characters, Enter keeps them; Enter with
+|   |       nothing typed removes the password
+|   `-- Web pages                     [CONFIG_NET_SERVICES]
+|       `-- One switch for each thing the web page may show. "Locked": on,
+|           but closed until there is a password
+|       Enter/Right and Left change a value; Esc ends USB Network
 |-- Tools                             [CONFIG_TOOLS]
 |-- Settings
 |-- Info
