@@ -217,8 +217,8 @@ engine, guard, runner with the host link, rtx, settings, ui, scripts, docs.
 ## Open
 
 - No events for received files, SSTV pictures and raw DMR data.
-- Not tried in the emulator: a key held at power-on, and the marker removed
-  at a normal switch-off (the headless emulator does not get to the end of
-  its shutdown, with or without scripts).
-- The real radio has not run it yet: heap in each mode, stack use, beeps
-  and the end of a transmission over the limit in every mode.
+- Tried on an MD-UV390 Plus: logs, refusals, a PTT of 8 s ended at 5 s in FM,
+  start at power-on, an endless script beside each mode (heap free with two
+  scripts: FM 67, M17 32, DMR 24, YSF 13 KB; host link stack 1.7 of 4 KB).
+- Not tried: a key held at power-on, the marker removed at a normal
+  switch-off, the end of a transmission over the limit in the other modes.
