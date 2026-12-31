@@ -63,6 +63,7 @@ struct netService {
  */
 struct netServer {
     struct tcpServer tcp;
+    struct tcpConn conns[TCP_CONNS];
     struct httpServer http;
     uint32_t line[TCP_CONNS]; ///< Lines of chargen sent.
     uint8_t link; ///< enum netLink.
@@ -286,7 +287,7 @@ static void start(const uint8_t link)
 
     fresh->link = link;
     tcp_init(&fresh->tcp, linkIp(link), netServices_random, tcpService,
-             air ? &tcp_air : &tcp_cable);
+             air ? &tcp_air : &tcp_cable, fresh->conns, TCP_CONNS);
     httpServer_init(&fresh->http, netServices_random, linkIp(link), air);
 
     pthread_mutex_lock(&mutex);

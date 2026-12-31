@@ -16,8 +16,6 @@
 #define SPLIT_BYTES (TCP_BLOCK / 2)
 #define WINDOW_STEP (TCP_BLOCK / 2) ///< Told when it opens by this much.
 
-#define TRIES_MAX 6
-
 /// Header flags, RFC 9293, 3.1.
 enum tcpFlag {
     FLAG_FIN = 0x01,
@@ -58,6 +56,7 @@ const struct tcpLink tcp_cable = {
     .timeWait = 2000,
     .early = 1000,
     .ackDelay = 0,
+    .tries = 6,
     .slow = false,
 };
 
@@ -70,6 +69,33 @@ const struct tcpLink tcp_air = {
     .timeWait = 30000,
     .early = 30000,
     .ackDelay = 400, // Below the 500 ms of RFC 1122, 4.2.3.2
+    .tries = 6,
+    .slow = true,
+};
+
+const struct tcpLink tcp_cableClient = {
+    .retryFirst = 1000,
+    .retryMin = 1000,
+    .retryMax = 8000,
+    .silence = 0,
+    .closing = 5000,
+    .timeWait = 0, // The port is not used again soon
+    .early = 0,
+    .ackDelay = 20, // One poll of the user interface, for an answer
+    .tries = 5,
+    .slow = false,
+};
+
+const struct tcpLink tcp_airClient = {
+    .retryFirst = 8000, // 0.6 s there and back, and two waits for the channel
+    .retryMin = 4000,
+    .retryMax = 40000,
+    .silence = 0,
+    .closing = 30000,
+    .timeWait = 0,
+    .early = 0,
+    .ackDelay = 400,
+    .tries = 4,
     .slow = true,
 };
 
@@ -195,7 +221,7 @@ static size_t makeReset(const uint32_t ip, const uint32_t peerIp,
 static struct tcpConn *findConn(struct tcpServer *s, const uint32_t peerIp,
                                 const struct segment *seg)
 {
-    for (size_t i = 0; i < TCP_CONNS; i++) {
+    for (size_t i = 0; i < s->count; i++) {
         struct tcpConn *c = &s->conns[i];
         if ((c->state != TCP_FREE) && (c->peerIp == peerIp)
             && (c->peerPort == seg->srcPort) && (c->port == seg->dstPort))
@@ -234,7 +260,7 @@ static struct tcpConn *findPlace(struct tcpServer *s, const uint32_t now)
     struct tcpConn *best = NULL;
     uint8_t most = 0;
 
-    for (size_t i = 0; i < TCP_CONNS; i++) {
+    for (size_t i = 0; i < s->count; i++) {
         const uint8_t value = spare(s->link, &s->conns[i], now);
         if (value > most) {
             most = value;
@@ -270,6 +296,7 @@ static void openConn(struct tcpServer *s, const uint32_t peerIp,
     c->mss = (seg->mss < MSS_MIN) ? MSS_MIN : seg->mss;
     c->heard = now;
     c->retry = s->link->retryFirst;
+    c->silence = s->link->silence;
     c->state = TCP_SYN_RECEIVED;
     c->fresh = true;
 }
@@ -281,6 +308,10 @@ static uint16_t ownWindow(const struct tcpConn *c)
 {
     if ((c->service == TCP_DISCARD) || c->peerDone)
         return TCP_BLOCK;
+    if (c->in != NULL)
+        return c->inSize - c->inLen;
+    if (c->service == TCP_DUPLEX)
+        return TCP_INBOX - c->len; // The least the inbox will have
 
     // While it sends, an application drops what comes
     if (c->sending && (c->service == TCP_APP))
@@ -410,11 +441,14 @@ static bool handleAck(const struct tcpLink *link, struct tcpConn *c,
 static void storeData(struct tcpConn *c, const uint8_t *data, const size_t len)
 {
     c->hasReceived = true;
-    if (c->service == TCP_ECHO) {
+    if (c->in != NULL) {
+        memcpy(c->in + c->inLen, data, len);
+        c->inLen += len;
+    } else if (c->service == TCP_ECHO) {
         memcpy(c->buf + c->len, data, len);
         c->len += len;
         c->sending = true;
-    } else if ((c->service == TCP_APP) && !c->sending) {
+    } else if ((c->service != TCP_DISCARD) && !c->sending) {
         memcpy(c->buf + c->len, data, len);
         c->len += len;
     }
@@ -425,7 +459,7 @@ static void peerCloses(struct tcpConn *c, const uint32_t now)
     c->peerNext++;
     c->peerDone = true;
     c->hasReceived = true;
-    if (c->service != TCP_APP)
+    if ((c->service == TCP_ECHO) || (c->service == TCP_DISCARD))
         c->finWanted = true;
 
     if (c->state == TCP_ESTABLISHED) {
@@ -484,10 +518,61 @@ static bool acceptable(const struct tcpConn *c, const struct segment *seg)
     return before(seg->seq, c->peerEdge);
 }
 
+/*
+ * The connection is up: it goes on after our SYN, which ack confirms.
+ */
+static void establish(const struct tcpLink *link, struct tcpConn *c,
+                      const uint32_t ack, const uint32_t now)
+{
+    c->blockSeq = ack;
+    c->next = ack;
+    if (c->tries == 0)
+        takeTrip(link, c, now - c->sentAt);
+    c->tries = 0;
+    c->state = TCP_ESTABLISHED;
+}
+
+/*
+ * The answer to our SYN, RFC 9293, 3.10.7.3. A SYN of the peer at the same
+ * moment is no answer: who connects here is a client.
+ */
+static size_t handleAnswer(const struct tcpServer *s, struct tcpConn *c,
+                           const struct segment *seg, const uint32_t now,
+                           uint8_t *out)
+{
+    const uint8_t type = seg->flags & (FLAG_SYN | FLAG_RST | FLAG_ACK);
+
+    if ((type & FLAG_ACK) == 0)
+        return 0;
+    if ((seg->ack != (c->blockSeq + 1)) || (c->highest == c->blockSeq))
+        return makeReset(s->ip, c->peerIp, seg, out);
+    if ((type & FLAG_RST) != 0) {
+        tcp_abort(c);
+        c->ended = TCP_END_RESET;
+        return 0;
+    }
+    if ((type & FLAG_SYN) == 0)
+        return 0;
+
+    c->peerNext = seg->seq + 1;
+    c->peerEdge = c->peerNext;
+    c->peerWindow = seg->window;
+    c->mss = (seg->mss < MSS_MIN) ? MSS_MIN : seg->mss;
+    c->heard = now;
+    establish(s->link, c, seg->ack, now);
+    wantAck(c, now);
+    return 0;
+}
+
 static size_t handleSegment(struct tcpServer *s, struct tcpConn *c,
                             const struct segment *seg, const uint32_t now,
                             uint8_t *out)
 {
+    if (c->state == TCP_SYN_SENT)
+        return handleAnswer(s, c, seg, now, out);
+    if (c->state == TCP_RESETTING)
+        return 0;
+
     // The SYN again: our answer was lost
     if ((c->state == TCP_SYN_RECEIVED) && ((seg->flags & FLAG_SYN) != 0)
         && (seg->seq == (c->peerNext - 1))) {
@@ -504,10 +589,12 @@ static size_t handleSegment(struct tcpServer *s, struct tcpConn *c,
 
     // Resets only where one is expected, against forged ones (RFC 5961)
     if ((seg->flags & FLAG_RST) != 0) {
-        if (seg->seq == c->peerNext)
-            tcp_abort(c);
-        else
+        if (seg->seq != c->peerNext) {
             wantAck(c, now);
+            return 0;
+        }
+        tcp_abort(c);
+        c->ended = TCP_END_RESET;
         return 0;
     }
     if ((seg->flags & FLAG_SYN) != 0) {
@@ -520,12 +607,7 @@ static size_t handleSegment(struct tcpServer *s, struct tcpConn *c,
     if (c->state == TCP_SYN_RECEIVED) {
         if ((seg->ack != (c->blockSeq + 1)) || (c->highest == c->blockSeq))
             return makeReset(s->ip, c->peerIp, seg, out);
-        c->blockSeq = seg->ack;
-        c->next = seg->ack;
-        if (c->tries == 0)
-            takeTrip(s->link, c, now - c->sentAt);
-        c->tries = 0;
-        c->state = TCP_ESTABLISHED;
+        establish(s->link, c, seg->ack, now);
     }
 
     c->heard = now;
@@ -605,14 +687,16 @@ static size_t closeSegment(const struct tcpServer *s, struct tcpConn *c,
 static size_t sendSyn(const struct tcpServer *s, struct tcpConn *c,
                       uint8_t *out)
 {
+    const bool answer = (c->state == TCP_SYN_RECEIVED);
+
     out[TCP_HEADER] = OPTION_MSS;
     out[TCP_HEADER + 1] = MSS_OPTION_BYTES;
     putBe16(out + TCP_HEADER + 2, TCP_BLOCK);
 
     c->next = c->blockSeq + 1;
     c->highest = c->next;
-    return closeSegment(s, c, FLAG_SYN | FLAG_ACK, c->blockSeq,
-                        TCP_HEADER + MSS_OPTION_BYTES, 0, out);
+    return closeSegment(s, c, answer ? (FLAG_SYN | FLAG_ACK) : FLAG_SYN,
+                        c->blockSeq, TCP_HEADER + MSS_OPTION_BYTES, 0, out);
 }
 
 /*
@@ -690,7 +774,8 @@ static size_t sendBlock(const struct tcpServer *s, struct tcpConn *c,
  */
 static bool waiting(const struct tcpConn *c)
 {
-    return (c->state == TCP_SYN_RECEIVED) || finSent(c)
+    return (c->state == TCP_SYN_RECEIVED) || (c->state == TCP_SYN_SENT)
+        || finSent(c)
         || before(c->blockSeq, blockEnd(c));
 }
 
@@ -705,7 +790,7 @@ static void checkAge(const struct tcpLink *link, struct tcpConn *c,
     if (((c->state == TCP_FIN_WAIT_2) && (closing >= link->closing))
         || ((c->state == TCP_TIME_WAIT) && (closing >= link->timeWait))
         || ((c->state != TCP_TIME_WAIT)
-            && ((now - c->heard) >= link->silence)))
+            && (c->silence != 0) && ((now - c->heard) >= c->silence)))
         tcp_abort(c);
 }
 
@@ -714,10 +799,18 @@ static size_t pollConn(const struct tcpServer *s, struct tcpConn *c,
 {
     bool repeat = false;
 
+    if (c->state == TCP_RESETTING) {
+        const size_t len = closeSegment(s, c, FLAG_RST | FLAG_ACK, c->highest,
+                                        TCP_HEADER, 0, out);
+        tcp_abort(c);
+        return len;
+    }
+
     if (waiting(c) && ((c->next != c->blockSeq) || (c->peerWindow == 0))
         && !before(now, c->timer)) {
-        if (c->tries == TRIES_MAX) {
+        if (c->tries == s->link->tries) {
             tcp_abort(c);
+            c->ended = TCP_END_TIMEOUT;
             return 0;
         }
         c->tries++;
@@ -728,7 +821,7 @@ static size_t pollConn(const struct tcpServer *s, struct tcpConn *c,
         repeat = true;
     }
 
-    if (c->state == TCP_SYN_RECEIVED) {
+    if ((c->state == TCP_SYN_RECEIVED) || (c->state == TCP_SYN_SENT)) {
         if (c->next != c->blockSeq)
             return 0;
         if (repeat == false) {
@@ -746,7 +839,8 @@ static size_t pollConn(const struct tcpServer *s, struct tcpConn *c,
 
     // Also tell that the window opened, RFC 9293, 3.8.6.2.2
     const uint32_t edge = c->peerNext + ownWindow(c);
-    if (!c->peerDone && ((int32_t)(edge - c->peerEdge) >= WINDOW_STEP))
+    const int32_t step = (c->inSize != 0) ? (c->inSize / 2) : WINDOW_STEP;
+    if (!c->peerDone && ((int32_t)(edge - c->peerEdge) >= step))
         wantAck(c, now);
     if ((c->ackWanted == false) || ((now - c->ackAt) < s->link->ackDelay))
         return 0;
@@ -758,7 +852,7 @@ static size_t pollConn(const struct tcpServer *s, struct tcpConn *c,
 size_t tcp_poll(struct tcpServer *s, const uint32_t now, uint8_t *out,
                 uint32_t *peerIp)
 {
-    for (size_t i = 0; i < TCP_CONNS; i++) {
+    for (size_t i = 0; i < s->count; i++) {
         struct tcpConn *c = &s->conns[i];
         if (c->state != TCP_FREE)
             checkAge(s->link, c, now);
@@ -776,9 +870,12 @@ size_t tcp_poll(struct tcpServer *s, const uint32_t now, uint8_t *out,
 }
 
 void tcp_init(struct tcpServer *s, const uint32_t ip, uint32_t (*random)(void),
-              uint8_t (*service)(uint16_t port), const struct tcpLink *link)
+              uint8_t (*service)(uint16_t port), const struct tcpLink *link,
+              struct tcpConn *conns, const size_t count)
 {
-    memset(s, 0x00, sizeof(*s));
+    memset(conns, 0x00, count * sizeof(*conns));
+    s->conns = conns;
+    s->count = count;
     s->ip = ip;
     s->random = random;
     s->service = service;
@@ -787,7 +884,7 @@ void tcp_init(struct tcpServer *s, const uint32_t ip, uint32_t (*random)(void),
 
 void tcp_pause(struct tcpServer *s, const uint32_t ms)
 {
-    for (size_t i = 0; i < TCP_CONNS; i++) {
+    for (size_t i = 0; i < s->count; i++) {
         struct tcpConn *c = &s->conns[i];
         c->timer += ms;
         c->heard += ms;
@@ -796,17 +893,54 @@ void tcp_pause(struct tcpServer *s, const uint32_t ms)
     }
 }
 
+void tcp_connect(struct tcpServer *s, struct tcpConn *c, const uint32_t peerIp,
+                 const uint16_t peerPort, const uint16_t port,
+                 const uint32_t now)
+{
+    memset(c, 0x00, offsetof(struct tcpConn, buf));
+    c->peerIp = peerIp;
+    c->peerPort = peerPort;
+    c->port = port;
+    c->service = TCP_APP;
+    c->blockSeq = s->random();
+    c->next = c->blockSeq;
+    c->highest = c->blockSeq;
+    c->mss = MSS_DEFAULT;
+    c->heard = now;
+    c->retry = s->link->retryFirst;
+    c->silence = s->link->silence;
+    c->state = TCP_SYN_SENT;
+}
+
 /*
  * The application
  */
 
+void tcp_setInbox(struct tcpConn *c, uint8_t *in, const size_t size)
+{
+    memcpy(in, c->buf, c->len);
+    c->in = in;
+    c->inSize = size;
+    c->inLen = c->len;
+    tcp_startSending(c);
+}
+
 size_t tcp_received(const struct tcpConn *c)
 {
+    if (c->in != NULL)
+        return c->inLen;
+
     return c->sending ? 0 : c->len;
 }
 
 void tcp_consume(struct tcpConn *c, const size_t len)
 {
+    if (c->in != NULL) {
+        c->inLen -= len;
+        memmove(c->in, c->in + len, c->inLen);
+        return;
+    }
+
     c->len -= len;
     memmove(c->buf, c->buf + len, c->len);
 }
@@ -843,4 +977,20 @@ void tcp_send(struct tcpConn *c, const size_t len, const bool last)
 void tcp_abort(struct tcpConn *c)
 {
     c->state = TCP_FREE;
+}
+
+void tcp_reset(struct tcpConn *c)
+{
+    switch (c->state) {
+        case TCP_SYN_RECEIVED:
+        case TCP_ESTABLISHED:
+        case TCP_FIN_WAIT_1:
+        case TCP_FIN_WAIT_2:
+        case TCP_CLOSE_WAIT:
+            c->state = TCP_RESETTING;
+            break;
+        default:
+            tcp_abort(c);
+            break;
+    }
 }

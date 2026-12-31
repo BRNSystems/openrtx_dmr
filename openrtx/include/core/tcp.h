@@ -16,19 +16,21 @@ extern "C" {
 #endif
 
 /**
- * The server side of TCP for a few short connections: RFC 9293 with the host
- * requirements of RFC 1122, passive open only, one block on its way in each
- * connection (docs/specs/net-services.md, TCP). It takes and makes TCP
- * segments; the IP header is the caller's. No heap, no threads, no radio:
- * the caller has the memory, the lock and the clock.
+ * TCP for a few connections: RFC 9293 with the host requirements of RFC
+ * 1122, one block on its way in each connection (docs/specs/net-services.md,
+ * TCP). It takes and makes TCP segments; the IP header is the caller's. No
+ * heap, no threads, no radio: the caller has the memory, the lock and the
+ * clock.
  *
  * A connection has one buffer. The application first reads from it, with
  * tcp_received() and tcp_consume(), then says with tcp_startSending() that
- * the request is over and fills it with one block after the other.
+ * the request is over and fills it with one block after the other. With an
+ * inbox, tcp_setInbox(), it reads from there and writes at any time.
  */
 
 #define TCP_CONNS 3       ///< Connections at a time.
 #define TCP_BLOCK 460     ///< Bytes of a block: an MTU of 500 less headers.
+#define TCP_INBOX 160     ///< Least size of the inbox of a TCP_DUPLEX.
 #define TCP_HEADER 20     ///< Header of a segment, without options.
 #define TCP_SEGMENT_MAX (TCP_HEADER + TCP_BLOCK)
 
@@ -40,6 +42,7 @@ enum tcpService {
     TCP_APP,        ///< The application reads and writes.
     TCP_ECHO,       ///< What comes goes back, without the application.
     TCP_DISCARD,    ///< What comes is dropped.
+    TCP_DUPLEX,     ///< As TCP_APP, but it gets an inbox once it is fresh.
 };
 
 /**
@@ -55,6 +58,17 @@ enum tcpState {
     TCP_TIME_WAIT,
     TCP_CLOSE_WAIT,
     TCP_LAST_ACK,
+    TCP_SYN_SENT,
+    TCP_RESETTING, ///< Not of the RFC: a reset is to be sent, then it is free.
+};
+
+/**
+ * Why a connection is over.
+ */
+enum tcpEnd {
+    TCP_END_CLOSED = 0, ///< By both sides, or by tcp_abort().
+    TCP_END_RESET,      ///< By a reset of the peer: refused, if never open.
+    TCP_END_TIMEOUT,    ///< The peer does not answer.
 };
 
 /**
@@ -64,11 +78,12 @@ struct tcpLink {
     uint32_t retryFirst; ///< First repetition, before a round trip is known.
     uint32_t retryMin;
     uint32_t retryMax;
-    uint32_t silence;    ///< A connection without a word from the peer.
+    uint32_t silence;    ///< Without a word from the peer; 0: no limit.
     uint32_t closing;    ///< The peer closes too, or not at all.
     uint32_t timeWait;
     uint32_t early;      ///< A connection opened for later gives way.
     uint16_t ackDelay;   ///< An acknowledgement waits for data to go with.
+    uint8_t tries;       ///< Repetitions of a block before it is given up.
     bool slow; ///< One way at a time: a block is one segment, and a SYN that
                ///< comes again is not answered before the repetition is due.
 };
@@ -82,6 +97,13 @@ extern const struct tcpLink tcp_cable;
  * Packets by radio, some seconds each: docs/specs/net-services.md.
  */
 extern const struct tcpLink tcp_air;
+
+/**
+ * The same for the user's own connections, docs/specs/net-clients.md: no end
+ * while nothing is said.
+ */
+extern const struct tcpLink tcp_cableClient;
+extern const struct tcpLink tcp_airClient;
 
 /**
  * A connection. Sequence numbers are of our side unless they say peer.
@@ -100,6 +122,10 @@ struct tcpConn {
     uint32_t retry;    ///< Time to the next repetition, ms.
     uint32_t trip;     ///< Round trip, smoothed, ms; 0: not known.
     uint32_t tripVar;  ///< Its variation.
+    uint32_t silence;  ///< As in tcpLink, from which it is set at first.
+    uint8_t *in;       ///< Inbox, NULL: what comes goes to buf.
+    uint16_t inSize;
+    uint16_t inLen;    ///< Bytes in it.
     uint16_t peerPort;
     uint16_t port;
     uint16_t peerWindow;
@@ -115,18 +141,20 @@ struct tcpConn {
     bool hasReceived;  ///< The peer sent something.
     bool fresh;        ///< New, until the application saw it.
     bool held;         ///< The application is writing buf.
+    uint8_t ended;     ///< enum tcpEnd, once it is TCP_FREE.
     uint8_t buf[TCP_BLOCK];
 };
 
 /**
- * The server.
+ * The connections of an address: those of a server, or one of a client.
  */
 struct tcpServer {
     const struct tcpLink *link;
     uint32_t ip;                         ///< Own address.
     uint32_t (*random)(void);            ///< For initial sequence numbers.
     uint8_t (*service)(uint16_t port);   ///< enum tcpService of a port.
-    struct tcpConn conns[TCP_CONNS];
+    struct tcpConn *conns;
+    size_t count;                        ///< Of conns.
 };
 
 /**
@@ -137,9 +165,36 @@ struct tcpServer {
  * @param random: a source of random numbers no one can predict.
  * @param service: tells what listens on a port.
  * @param link: times of the network, not copied.
+ * @param conns: the connections, cleared; kept.
+ * @param count: their number.
  */
 void tcp_init(struct tcpServer *s, const uint32_t ip, uint32_t (*random)(void),
-              uint8_t (*service)(uint16_t port), const struct tcpLink *link);
+              uint8_t (*service)(uint16_t port), const struct tcpLink *link,
+              struct tcpConn *conns, const size_t count);
+
+/**
+ * Open a connection. tcp_poll() sends its SYN.
+ *
+ * @param s: the server.
+ * @param c: the connection, one of the server's: forgotten first.
+ * @param peerIp: address to connect to.
+ * @param peerPort: port there.
+ * @param port: own port.
+ * @param now: tick, ms.
+ */
+void tcp_connect(struct tcpServer *s, struct tcpConn *c, const uint32_t peerIp,
+                 const uint16_t peerPort, const uint16_t port,
+                 const uint32_t now);
+
+/**
+ * Give a connection an inbox, so that it reads and writes at any time. What
+ * was received before is moved there.
+ *
+ * @param c: the connection, TCP_DUPLEX or one just opened.
+ * @param in: the inbox; kept.
+ * @param size: its size, at least TCP_INBOX.
+ */
+void tcp_setInbox(struct tcpConn *c, uint8_t *in, const size_t size);
 
 /**
  * The network stood still, for our own transmission or a wait for it:
@@ -197,7 +252,8 @@ size_t tcp_poll(struct tcpServer *s, const uint32_t now, uint8_t *out,
  */
 
 /**
- * @return bytes received and not yet consumed, at the start of c->buf.
+ * @return bytes received and not yet consumed, at the start of c->in or, if
+ * it has no inbox, of c->buf.
  */
 size_t tcp_received(const struct tcpConn *c);
 
@@ -246,6 +302,14 @@ void tcp_send(struct tcpConn *c, const size_t len, const bool last);
  * @param c: the connection.
  */
 void tcp_abort(struct tcpConn *c);
+
+/**
+ * Forget a connection, and tell the peer with a reset at once, sent by
+ * tcp_poll(). One not open yet, or already closed by us, ends silently.
+ *
+ * @param c: the connection.
+ */
+void tcp_reset(struct tcpConn *c);
 
 #ifdef __cplusplus
 }
