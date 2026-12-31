@@ -30,7 +30,7 @@ extern "C" {
  * Set the addresses, before a PC is served. Forgets the list.
  *
  * @param mode: enum netAddressing. An own address that is not valid is as
- * NET_ADDRESS_ID.
+ * NET_ADDRESS_PRIVATE.
  * @param own: address and prefix for NET_ADDRESS_OWN.
  * @param ownId: own DMR ID, 0 if there is none.
  */

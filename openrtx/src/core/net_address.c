@@ -62,7 +62,7 @@ static uint32_t mask = ~ID_MASK;
 static uint32_t learnt[LEARNT]; ///< IDs whose address does not tell them.
 static uint8_t hostCount;
 static uint8_t learntNext;
-static uint8_t mode; ///< enum netAddressing.
+static uint8_t mode = NET_ADDRESS_ID; ///< enum netAddressing.
 
 static uint16_t get16(const uint8_t *p)
 {
@@ -152,7 +152,7 @@ void netAddress_set(const uint8_t newMode, const char *own, const uint32_t id)
     mode = newMode;
     if ((mode == NET_ADDRESS_OWN)
         && (netAddress_parse(own, &pcIp, &mask) == false))
-        mode = NET_ADDRESS_ID;
+        mode = NET_ADDRESS_PRIVATE;
 
     switch (mode) {
         case NET_ADDRESS_OWN:

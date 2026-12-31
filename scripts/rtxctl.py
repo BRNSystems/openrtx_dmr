@@ -396,8 +396,8 @@ KEYS.update({
 
 DEFAULT_PORTS = ("/tmp/openrtx_hostlink", "/dev/ttyACM0")
 # The radio itself while it is a USB network card, core/netcard.h
-RADIO_ADDRESS = "12.255.255.1"
-CABLE_ADDRESSES = (RADIO_ADDRESS, "10.184.255.1", "127.0.0.1")
+RADIO_ADDRESS = "10.184.255.1"
+CABLE_ADDRESSES = (RADIO_ADDRESS, "12.255.255.1", "127.0.0.1")
 HOSTLINK_UDP_PORT = 4007
 
 # enum hostlinkStatus: Linux errno numbers, whatever the PC runs

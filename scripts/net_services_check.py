@@ -31,12 +31,12 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-RADIO = "12.255.255.1"
-PC = "12.35.55.92"
+RADIO = "10.184.255.1"
+PC = "10.184.55.92"
 BASE = f"http://{RADIO}"
 # Of the setting Addresses: radio, PC, prefix and what the tool is told
 ADDRESSES = {
-    "--private": ("10.184.255.1", "10.184.55.92", 16, "private"),
+    "--id": ("12.255.255.1", "12.35.55.92", 8, "id"),
     "--own": ("44.1.2.254", "44.1.2.3", 24, "44.1.2.3/24"),
 }
 PASSWORD = "correct horse"

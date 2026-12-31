@@ -68,7 +68,7 @@ static void printHelp()
     puts("  -s STATE     directory for the radio's file system, formatted");
     puts("  -i DEVICE    TAP device to open, default radio0");
     puts("  -w PASSWORD  network password; without one changes are off");
-    puts("  -n ADDRESS   private: 10.184.x.y instead of 12.ID, or the own");
+    puts("  -n ADDRESS   id: 12.ID instead of 10.184.x.y, or the own");
     puts("               address of the PC, as 44.1.2.3/24");
     puts("  -a LOSS      by radio instead: a TUN device, the radio at the");
     puts("               address of its ID, through a channel with 200 bytes");
@@ -278,8 +278,8 @@ int main(int argc, char *argv[])
     }
 
     if (address != nullptr) {
-        const bool own = strcmp(address, "private") != 0;
-        state.settings.netAddress = own ? NET_ADDRESS_OWN : NET_ADDRESS_PRIVATE;
+        const bool own = strcmp(address, "id") != 0;
+        state.settings.netAddress = own ? NET_ADDRESS_OWN : NET_ADDRESS_ID;
         if (own)
             snprintf(state.settings.netIp, sizeof(state.settings.netIp), "%s",
                      address);

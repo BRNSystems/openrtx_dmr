@@ -115,19 +115,27 @@ TEST_CASE("Reading an own address", "[net_address]")
     }
 }
 
-TEST_CASE("Address 12.ID, and what an invalid own one falls back to",
+TEST_CASE("An invalid own address falls back to a private one",
           "[net_address]")
 {
     for (const char *own : { "", "nonsense" }) {
-        netAddress_set(own[0] ? NET_ADDRESS_OWN : NET_ADDRESS_ID, own, OWN_ID);
-        REQUIRE(netAddress_pc() == ip("12.35.55.252"));
-        REQUIRE(netAddress_radio() == ip("12.255.255.1"));
-        REQUIRE(netAddress_mask() == 0xFF000000);
-        REQUIRE(netAddress_ofId(FAR_ID) == NETCARD_IP(FAR_ID));
-        REQUIRE(netAddress_toId(NETCARD_IP(FAR_ID)) == FAR_ID);
-        REQUIRE(netAddress_toId(ip("10.184.55.253")) == 0);
-        REQUIRE(netAddress_toId(ip("12.255.255.1")) == 0);
+        netAddress_set(NET_ADDRESS_OWN, own, OWN_ID);
+        REQUIRE(netAddress_pc() == ip("10.184.55.252"));
+        REQUIRE(netAddress_radio() == ip("10.184.255.1"));
+        REQUIRE(netAddress_mask() == 0xFFFF0000);
     }
+}
+
+TEST_CASE("Address 12.ID", "[net_address]")
+{
+    netAddress_set(NET_ADDRESS_ID, "", OWN_ID);
+    REQUIRE(netAddress_pc() == ip("12.35.55.252"));
+    REQUIRE(netAddress_radio() == ip("12.255.255.1"));
+    REQUIRE(netAddress_mask() == 0xFF000000);
+    REQUIRE(netAddress_ofId(FAR_ID) == NETCARD_IP(FAR_ID));
+    REQUIRE(netAddress_toId(NETCARD_IP(FAR_ID)) == FAR_ID);
+    REQUIRE(netAddress_toId(ip("10.184.55.253")) == 0);
+    REQUIRE(netAddress_toId(ip("12.255.255.1")) == 0);
     netAddress_set(NET_ADDRESS_ID, "", 0);
     REQUIRE(netAddress_pc() == ip("12.255.255.2"));
 }

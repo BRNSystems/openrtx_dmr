@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# http://12.255.255.1/table.rtx?of=7: a value of the address in a page. It
+# http://10.184.255.1/table.rtx?of=7: a value of the address in a page. It
 # comes escaped, so it cannot become a part of the page. In an attribute it
 # needs quotes: "..." around the text keeps the '...' in it.
 # A line is cut after 66 characters: leave room for the value.

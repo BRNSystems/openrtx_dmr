@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# http://12.255.255.1/tune.rtx: change the frequency from the browser. Needs
+# http://10.184.255.1/tune.rtx: change the frequency from the browser. Needs
 # "Page may change" on the radio. The token shows that the form is ours.
 
 ECHO <!DOCTYPE html><title>Tune</title>

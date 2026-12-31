@@ -1158,11 +1158,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "1 %|5 %|10 %|25 %|50 %"),
     [SETTING_NET_ADDRESS] =
         H(NW "Addresses",
-          "IP addresses on USB Network. 12.ID: radio N is 12.N, as DMR radios "
-          "do. 10.184: private, 10.184 and the end of the ID, for a PC that "
-          "needs 12.x. Own: the own address, others from /config/hosts.txt. "
+          "IP addresses on USB Network. 10.184: private, 10.184 and the end "
+          "of the ID. 12.ID: radio N is 12.N, as DMR radios do, not for a PC "
+          "that needs 12.x. Own: the own address, others from the file "
+          "/config/hosts.txt. "
           "On the air it is 12.ID always. From the next start of USB Network.",
-          "12.ID|10.184|Own"),
+          "10.184|12.ID|Own"),
     [SETTING_NET_IP] =
         H(NW "Own IP",
           "Address of the PC with Addresses on Own, like 44.1.2.3/24. Any is "

@@ -133,6 +133,7 @@ struct Bridge {
         memset(&state, 0x00, sizeof(state));
         state.settings.sqlDbm = -100;
         state.settings.usbNetTx = NETBRIDGE_TX_ON;
+        state.settings.netAddress = NET_ADDRESS_ID;
         level = -120;
         dmrMode = true;
         REQUIRE(netbridge_start(OWN_ID, MAC) == 0);

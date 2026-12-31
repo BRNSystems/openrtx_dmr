@@ -272,7 +272,7 @@ const settings_t default_settings =
     .netAirKnown = 0,
     .netAirTime = SCRIPT_TX_10S,        // At most 10 s a time
     .netAirShare = SCRIPT_TX_10_PERCENT, // and 10 % of the time
-    .netAddress = NET_ADDRESS_ID,       // Radio N is 12.N
+    .netAddress = NET_ADDRESS_PRIVATE,  // 12.x is of the Internet
     .netIp = "",
 #endif
 };
