@@ -124,7 +124,7 @@ CMD_CHANNEL = 0x6F
 CMD_SONDE = 0x70
 CMD_OOK_RX = 0x72
 CMD_NET = 0x5C      # core/hostlink_net.h
-NET_OPEN, NET_STATUS, NET_READ, NET_WRITE, NET_CLOSE = range(5)
+NET_OPEN, NET_STATUS, NET_READ, NET_WRITE, NET_CLOSE, NET_ADDRESSES = range(6)
 NET_CAN_WRITE, NET_UNREAD, NET_LIMITED = 1, 2, 4
 NET_STATES = ("idle", "looking up the name", "connecting", "open", "closed",
               "failed")
@@ -1854,6 +1854,26 @@ class RadioConnection:
 
     def close(self) -> None:
         self.link.command(CMD_NET, bytes([NET_CLOSE]))
+
+
+def net_addresses(link: Link) -> list[tuple[str, str]]:
+    """All addresses of the radio and its PC, and what answers where, as
+    the screen All addresses shows them."""
+    rows: list[tuple[str, str]] = []
+    while True:
+        try:
+            data = link.command(CMD_NET, bytes([NET_ADDRESSES, len(rows)]))
+        except LinkError as err:
+            if err.status == -ENOENT and rows:
+                return rows
+            raise
+        name, _, value = data.decode("ascii", "replace").partition("\0")
+        rows.append((name, value))
+
+
+def cmd_net(link: Link, args) -> None:
+    for name, value in net_addresses(link):
+        print(f"  {name:<15} {value}" if value else name)
 
 
 def cmd_nc(link: Link, args) -> None:
@@ -5475,6 +5495,9 @@ def build_parser() -> argparse.ArgumentParser:
                    ).set_defaults(func=cmd_xfer_status)
     sub.add_parser("xfer-cancel", help="cancel the radio's file transfer"
                    ).set_defaults(func=cmd_xfer_cancel)
+
+    sub.add_parser("net", help="all IP addresses of the radio and its PC, and "
+                   "which services answer where").set_defaults(func=cmd_net)
 
     p = sub.add_parser("nc", help="connect the radio to another station by "
                        "radio, standard input and output to it (it transmits)")
