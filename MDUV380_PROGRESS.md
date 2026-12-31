@@ -12,14 +12,24 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Newest (16:40): `mduv3x0p`** has net-services-air, net-private-default
-  (10.184.x.y on USB Network instead of 12.x, user's wish), m17-tx-start.
-  `decoders` is merged on the branch `merge-decoders`, full check running; then
-  field-more and everyday-more in the same way (keep both sides, ours first,
-  then `scripts/settings_doc.py`). Pager: `digimodes` (browser login, then all
-  modes of the radio that fit, code of the radio may be copied: GPL), `app-digi`
-  (Android app with VPN, 10.184). The main session alone uses the radio and the
-  USRP. `rtxctl.py config set` with a wrong section is accepted silently: fix.
+- **Newest (17:55): `mduv3x0p` at 90c0e701**, flashed, all 14 targets and
+  about 200 tests OK. Merged since net-services-air: decoders, quicker-checks (full
+  check now about a minute), field-more, everyday-more, config-set (one setting in
+  1 s), fec-interop, less-flash (voice codec tables, -49 KB),
+  no-settings-sector (settings only in `/config/settings.ini`, 976 KB for the
+  program), gaps-more, ook-rx, filters-rig, relay-more, afsk-level, net-clients.
+  Nothing pushed.
+  - Found on the air and fixed: FX.25/IL2P unreadable for others; tone modes
+    (APRS, RTTY, CW, Hell, DTMF, SSTV) sent with 0.85 kHz of deviation, now 2.8.
+  - Pager (`digimodes`, flashed db2f52f): its agent fixes frequency correction
+    learning from broken frames, APRS receive registers (19=00, 10=F8), DMR and
+    RTTY receive; then file transfer, mesh, DMR data, SSTV.
+  - Agents running: `emcom-tools`, `bug-hunt` (both from merge-ook), pager.
+  - Next: browser with login by radio, on-air tests of the merged features, a
+    second address for the radio's page while the PC is on, `size_report.py`
+    cannot read the new linker script, repeated encrypted text shows "Old
+    copy" when only the answer was lost.
+  - The radio is in a test state, see MDUV380_TESTS.md, "To restore".
 - **Saved 2026-12-31 (dark mode, RX after TX):** `mduv3x0p` at 9438fa71
   (merged: dark-mode, docs-guide, answers-test), 14 targets, 153 tests OK,
   flashed. **Fixed: after every transmission the receiver was off frequency**

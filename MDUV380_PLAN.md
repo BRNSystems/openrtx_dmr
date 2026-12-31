@@ -184,7 +184,7 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     docs/guide/ (docs-guide) and the pager as a test partner (its own repo,
     branch digimodes).
     A menu chooses what the pages expose (position, history, all files, ...).
-10i. network clients on the radio (user, 2026-12-31), after 10h: text web
+10i. merged 2026-12-31, not tried on the radio (net-clients): network clients, text web
     browser (HTTP only, no TLS: too much RAM; a proxy on the PC for https),
     telnet, raw TCP/UDP, IRC, DNS; and as servers a telnet/raw command line
     with the network password and a small chat room. Internet through the PC
@@ -196,8 +196,8 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     CC1101's bands.
 10j. done 2026-12-31: dark mode and replies-only transmitting: blackout
     "Everything", `standby_tx` "Answers".
-10e. memory (docs/memory-use.md): 142 KB flash free, but 2.5 KB of the fast
-    RAM; heap free 27 KB in DMR, 40 KB in M17, 70 KB in FM. New buffers on the heap only. RT-4D: 8
+10e. memory (docs/memory-use.md): about 125 KB flash free of 976 KB, but under
+    1 KB of the fast RAM; heap free 27 KB in DMR, 40 KB in M17, 70 KB in FM. New buffers on the heap only. RT-4D: 8
     bytes of flash free, shared code must not grow there.
 11. bug hunt over the whole tree; known:
     - fixed 2026-12-30: `rtxctl config set` right after a mode, frequency or
@@ -221,6 +221,10 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     - APRS: acknowledge messages to us (transmits: off by default); beacon
       on a frequency of its own
     - microphone VOX: done
+    - done 2026-12-31: frequency trim, F1 actions, APRS acknowledgements and
+      beacons, equalizer and notch, converter offset, rigctld, OOK decoders,
+      delivery marks, DMR roaming, relays, remote status, message encryption
+      (see Done). Running: EMCOM tools, bug hunt
     - frequency trim (reference oscillator offset)
     - diagnostics page on the screen (free heap low mark, stacks, last reset)
     - average level of an over in the event log (it has the strongest)
@@ -244,6 +248,18 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     inbox rows)
 
 ## Done (merged onto mduv3x0p)
+2026-12-31, evening; the specs are in docs/specs/:
+- net-clients: web browser, terminal, IRC, DNS; command line and chat room as
+  servers, off by default; `rtxctl.py nc`
+- afsk-level: deviation of APRS, RTTY, CW, Hell, DTMF, SSTV was 0.85 kHz
+- relay-more: parrot, text gateway, status by radio, encrypted texts
+- filters-rig: equalizer, tone filter, converter offset, rigctld on the PC
+- ook-rx: 433 MHz remotes and sensors, raw capture (`rtxctl.py ook`)
+- gaps-more: delivery marks, DMR roaming, position in DMR voice, voice level,
+  Fusion DG-ID, ISS presets, listen to all DMR
+- no-settings-sector (user's decision), less-flash: 177 KB more flash
+- fec-interop: FX.25 and IL2P as other stations read them
+- config-set, everyday-more, field-more, quicker-checks, decoders, m17-tx-start
 - fm-everyday (eb7d8419): busy FM channel, talkaround and reverse, battery
   beep; docs/specs/fm-everyday.md
 - dmr-calls (c0e4ab55): whom PTT calls in DMR (typed ID, contact picked, call

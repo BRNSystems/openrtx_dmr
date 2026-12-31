@@ -258,6 +258,28 @@ transmit there), receive on "TX/RX"; carrier offset
   off and slid into the preamble.
 - FM still starts clean. Not measured: VHF, other power levels.
 
+### Radio and pager in the other modes (2026-12-31, evening)
+
+433.5 MHz, radio 1 mW, pager -30 dBm.
+
+| Mode | Radio to pager | Pager to radio | By the SDR |
+|---|---|---|---|
+| APRS plain | 11 of 16 with registers set by hand, 0 without | 2 of 2 | Dire Wolf reads both |
+| APRS FX.25, IL2P | not tried again | 1 of 1 each | Dire Wolf: no errors |
+| POCSAG | not tried | yes | deviation 4.2 kHz |
+| RTTY | no, pager | yes, with "XX" behind | deviation 2.2 kHz |
+| CW | yes | not tried | |
+| DMR text | no, pager | not tried | |
+| M17 ping | 6 to 7 of 10; 1 of 10 after the pager's AFC went wrong | yes | |
+
+Deviation of APRS: 0.85 kHz before, 2.8 kHz (25 kHz) and 2.3 kHz (12.5 kHz) now.
+Settings kept over the removal of the settings sector: compared, all the same.
+
+**To restore after the tests:** `ui.display_timer=6`, `net_services=0`,
+`net_password=`, `net_change=0`, `net_air=0`, `dmr_ping_reply=0`,
+`net_page_*=0`, the files in `/www` and the note on the board; then FM, 430 MHz,
+25 kHz, 1 W, side A.
+
 ### M17 with the pager as the other station (2026-12-31)
 
 433.5 MHz, radio 1 mW, pager -30 dBm, a few metres apart; measured by the
