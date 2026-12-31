@@ -91,11 +91,6 @@ uint32_t uid_get(void)
     return 1;
 }
 
-uint32_t netServices_random(void)
-{
-    return 1;
-}
-
 int fs_rename(const char *, const char *)
 {
     return -EIO;

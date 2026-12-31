@@ -36,7 +36,7 @@ const char *_ui_relayMark(void)
     if (voice && text)
         return "P+GW";
     if (voice)
-        return "PARROT";
+        return "PAR";
     return text ? "GATE" : NULL;
 }
 

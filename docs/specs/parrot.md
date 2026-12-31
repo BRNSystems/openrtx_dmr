@@ -77,6 +77,6 @@ Whatever these rules miss is held by the share of time on the air.
 
 `core/relay_tx.h` the inhibits, the quiet channel and the airtime
 (`core/script_guard.h`), `core/parrot.h` the rest, run by the host link thread,
-its state on the heap while it is on. The main screen shows PARROT in the top
+its state on the heap while it is on. The main screen shows PAR in the top
 bar. `tests/unit/parrot.cpp` checks the limits, the loop rules and that no
 inhibit is passed; `tests/unit/recorder_over.cpp` the recording of overs.
