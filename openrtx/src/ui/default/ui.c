@@ -6561,10 +6561,21 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 _ui_tripKey(&ui_state, msg);
                 break;
 #endif
+#ifdef CONFIG_GPS_SKY
+            case GPS_SKY:
+                _ui_skyKey(msg);
+                break;
+#endif
             case MENU_GPS:
 #ifdef CONFIG_GPS_TRIP
                 if (msg.keys & KEY_3) {
                     _ui_tripEnter(&ui_state);
+                    break;
+                }
+#endif
+#ifdef CONFIG_GPS_SKY
+                if (msg.keys & KEY_5) {
+                    _ui_skyEnter();
                     break;
                 }
 #endif
@@ -9216,6 +9227,11 @@ bool ui_updateGUI()
 #ifdef CONFIG_GPS_TRIP
         case GPS_TRIP:
             _ui_drawTrip(&ui_state);
+            break;
+#endif
+#ifdef CONFIG_GPS_SKY
+        case GPS_SKY:
+            _ui_drawSky();
             break;
 #endif
 #endif

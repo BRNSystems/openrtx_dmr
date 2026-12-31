@@ -98,6 +98,7 @@ enum Mod17Flags {
 
 /* Trip computer of the GPS screen, core/gps_trip.h */
 #define CONFIG_GPS_TRIP
+#define CONFIG_GPS_SKY /* Satellites page: docs/specs/comfort.md */
 
 /* Main menu > Files, ui_files.c; needs CONFIG_FLASH_FS */
 #define CONFIG_FILE_BROWSER

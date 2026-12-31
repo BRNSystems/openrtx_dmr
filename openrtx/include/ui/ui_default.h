@@ -83,6 +83,9 @@ enum uiScreen
 #ifdef CONFIG_GPS_TRIP
     GPS_TRIP,
 #endif
+#ifdef CONFIG_GPS_SKY
+    GPS_SKY,
+#endif
     MENU_SETTINGS,
     MENU_BACKUP_RESTORE,
     MENU_BACKUP,
@@ -2013,6 +2016,24 @@ void _ui_tripKey(ui_state_t *ui_state, const kbd_msg_t msg);
  * @param ui_state: the UI state, for the selected row.
  */
 void _ui_drawTrip(ui_state_t *ui_state);
+
+/**
+ * Open the satellites page of the GPS screen, ui_sky.c.
+ */
+void _ui_skyEnter(void);
+
+/**
+ * Handle a key of the satellites page: Enter changes between the sky and the
+ * signals, Esc goes back to the GPS screen.
+ *
+ * @param msg: the key event.
+ */
+void _ui_skyKey(const kbd_msg_t msg);
+
+/**
+ * Draw the satellites page.
+ */
+void _ui_drawSky(void);
 
 /**
  * Leave the Last Heard screen, freeing the list.
