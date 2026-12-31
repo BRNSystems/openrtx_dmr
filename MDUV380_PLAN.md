@@ -183,6 +183,15 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     with an own setting and an airtime limit. All off by default. Then docs in
     docs/guide/ (docs-guide) and the pager as a test partner (its own repo,
     branch digimodes).
+    A menu chooses what the pages expose (position, history, all files, ...).
+10i. network clients on the radio (user, 2026-12-31), after 10h: text web
+    browser (HTTP only, no TLS: too much RAM; a proxy on the PC for https),
+    telnet, raw TCP/UDP, IRC, DNS; and as servers a telnet/raw command line
+    with the network password and a small chat room. Internet through the PC
+    over USB, or through another radio with a PC. Over the air telnet and IRC
+    keep the airtime limit; opening a page transmits, so only by the user.
+10j. dark mode and replies-only transmitting (branch dark-mode): blackout
+    "Everything", `standby_tx` "Answers".
 10e. memory (docs/memory-use.md): 142 KB flash free, but 2.5 KB of the fast
     RAM; heap free 27 KB in DMR, 40 KB in M17, 70 KB in FM. New buffers on the heap only. RT-4D: 8
     bytes of flash free, shared code must not grow there.
