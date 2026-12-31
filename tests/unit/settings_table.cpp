@@ -325,6 +325,11 @@ static const char *const NAMES[] = {
     "rec_missed",
     "cw_train_speed",
     "cw_train_lesson",
+    "parrot",
+    "parrot_pause",
+    "parrot_id",
+    "relay_time",
+    "relay_share",
 };
 
 static bool isNumber(const struct settingInfo *info)

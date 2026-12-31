@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 261 settings in use.
+There are 266 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -52,6 +52,7 @@ There are 261 settings in use.
 - [Settings > Radio > File transfer](#settings--radio--file-transfer)
 - [Tools > Scripts > Settings](#tools--scripts--settings)
 - [Tools > More tools > Settings](#tools--more-tools--settings)
+- [Tools > More tools > Relay](#tools--more-tools--relay)
 - [Set elsewhere](#set-elsewhere)
 - [Unused](#unused)
 
@@ -409,6 +410,16 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | No answer | `rec_missed` | recorder | 0 = Off<br>1 = List<br>2 = Record | 1 = List | Calls to the own ID or callsign that get no answer: a list of them, and their number on the screen. With Record each call to this radio is also recorded. It needs the event log. |
 | CW speed | `cw_train_speed` | cw | 0 = 8<br>1 = 12<br>2 = 16<br>3 = 24 | 1 = 12 | Speed of the CW letters of More tools, in words per minute (WPM). |
 | CW letters | `cw_train_lesson` | cw | 1 to 35 | 1 | How many letters the CW of More tools has: 1 is the first two, each step adds one. |
+
+## Tools > More tools > Relay
+
+| Entry | Key | Section | Values | Default | Meaning |
+|---|---|---|---|---|---|
+| Repeat voice | `parrot` | radio | 0 = Off<br>1 = Until off<br>2 = Always | 0 = Off | Each over received is recorded and sent again when the channel is quiet. With Until off this ends with the power. It transmits by itself. |
+| Wait | `parrot_pause` | radio | 0 = 0.5 s<br>1 = 1 s<br>2 = 2 s<br>3 = 5 s | 1 = 1 s | Time from the end of an over until it is sent again. |
+| CW ID | `parrot_id` | radio | 0 = Off<br>1 = On | 1 = On | In FM, send the callsign in CW after the first over sent again, then every 10 minutes. |
+| Longest TX | `relay_time` | radio | 0 = 5 s<br>1 = 10 s<br>2 = 30 s<br>3 = 1 min<br>4 = 2 min<br>5 = 3 min | 2 = 30 s | When a transmission is ended that sends again what was received. |
+| Share of time | `relay_share` | radio | 0 = 1 %<br>1 = 5 %<br>2 = 10 %<br>3 = 25 %<br>4 = 50 % | 2 = 10 % | How much of the time the radio may send again what it received. It is counted over five minutes. |
 
 ## Set elsewhere
 

@@ -461,6 +461,11 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_REC_MISSED] = NUM("rec_missed", 0, MISSED_NUM - 1),
     [SETTING_CW_TRAIN_SPEED] = NUM("cw_train_speed", 0, MORSE_SPEED_NUM - 1),
     [SETTING_CW_TRAIN_LESSON] = NUM("cw_train_lesson", 1, MORSE_LESSONS),
+    [SETTING_PARROT] = NUM("parrot", 0, RELAY_MODES - 1),
+    [SETTING_PARROT_PAUSE] = NUM("parrot_pause", 0, PARROT_PAUSES - 1),
+    [SETTING_PARROT_ID] = FLAG("parrot_id"),
+    [SETTING_RELAY_TIME] = NUM("relay_time", 0, SCRIPT_TX_TIMES - 1),
+    [SETTING_RELAY_SHARE] = NUM("relay_share", 0, SCRIPT_TX_SHARES - 1),
 };
 // clang-format on
 
@@ -964,6 +969,16 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->cwTrainSpeed;
         case SETTING_CW_TRAIN_LESSON:
             return s->cwTrainLesson;
+        case SETTING_PARROT:
+            return s->parrot;
+        case SETTING_PARROT_PAUSE:
+            return s->parrotPause;
+        case SETTING_PARROT_ID:
+            return s->parrotId;
+        case SETTING_RELAY_TIME:
+            return s->relayTime;
+        case SETTING_RELAY_SHARE:
+            return s->relayShare;
         case SETTING_M17_SPEED:
             return s->m17Speed;
         case SETTING_M17_PREAMBLE:
@@ -1627,6 +1642,21 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_CW_TRAIN_LESSON:
             s->cwTrainLesson = v;
+            break;
+        case SETTING_PARROT:
+            s->parrot = v;
+            break;
+        case SETTING_PARROT_PAUSE:
+            s->parrotPause = v;
+            break;
+        case SETTING_PARROT_ID:
+            s->parrotId = v;
+            break;
+        case SETTING_RELAY_TIME:
+            s->relayTime = v;
+            break;
+        case SETTING_RELAY_SHARE:
+            s->relayShare = v;
             break;
         case SETTING_M17_SPEED:
             s->m17Speed = v;

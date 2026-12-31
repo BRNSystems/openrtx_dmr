@@ -28,6 +28,7 @@
 #define PALETTE_NAMES                                               \
     "Black|White|Grey|Charcoal|Light grey|Red|Dark red|Green|Lime|" \
     "Dark green|Blue|Navy|Yellow|Amber|Orange|Cyan|Magenta|Pink"
+#define RL "Tools > More tools > Relay > "
 #define MT "Tools > More tools > Settings > "
 #define D "Settings > Display > "
 #define G "Settings > GPS > "
@@ -1290,6 +1291,28 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                   "How many letters the CW of More tools has: "
                                   "1 is the first two, each step adds one.",
                                   NULL),
+    [SETTING_PARROT] = H(RL "Repeat voice",
+                         "Each over received is recorded and sent again when "
+                         "the channel is quiet. With Until off this ends with "
+                         "the power. It transmits by itself.",
+                         "Off|Until off|Always"),
+    [SETTING_PARROT_PAUSE] = H(RL "Wait",
+                               "Time from the end of an over until it is "
+                               "sent again.",
+                               "0.5 s|1 s|2 s|5 s"),
+    [SETTING_PARROT_ID] = H(RL "CW ID",
+                            "In FM, send the callsign in CW after the first "
+                            "over sent again, then every 10 minutes.",
+                            OFF_ON),
+    [SETTING_RELAY_TIME] = H(RL "Longest TX",
+                             "When a transmission is ended that sends again "
+                             "what was received.",
+                             "5 s|10 s|30 s|1 min|2 min|3 min"),
+    [SETTING_RELAY_SHARE] = H(RL "Share of time",
+                              "How much of the time the radio may send again "
+                              "what it received. It is counted over five "
+                              "minutes.",
+                              "1 %|5 %|10 %|25 %|50 %"),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

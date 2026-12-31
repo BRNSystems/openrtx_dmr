@@ -418,6 +418,13 @@ typedef struct
             cwTrainSpeed   : 2,          // enum morseSpeed
             _reservedMc1   : 4;
     uint8_t cwTrainLesson;               // Of the Morse trainer, 1 to 35
+    uint8_t parrot         : 2,          // enum relayMode, parrot repeater
+            parrotPause    : 2,          // enum parrotPause
+            parrotId       : 1,          // Callsign in Morse, FM
+            _reservedPt1   : 3;
+    uint8_t relayTime      : 3,          // Longest TX, enum scriptTxTime
+            relayShare     : 3,          // Share of time, enum scriptTxShare
+            _reservedRl1   : 2;
 }
 __attribute__((packed)) settings_t;
 
@@ -974,6 +981,28 @@ enum missedMode {
     MISSED_LIST,    ///< Listed, with the recording if there is one.
     MISSED_RECORD,  ///< Every call to this radio is also recorded.
     MISSED_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * What relays by itself: the parrot repeater, core/parrot.h, and the text
+ * gateway.
+ */
+enum relayMode {
+    RELAY_OFF = 0, ///< Does nothing.
+    RELAY_ONCE,    ///< Until the radio is switched off.
+    RELAY_ALWAYS,  ///< Also after the next power-on.
+    RELAY_MODES,   ///< Number of choices, not a choice.
+};
+
+/**
+ * From an over to its repetition by the parrot.
+ */
+enum parrotPause {
+    PARROT_PAUSE_500MS = 0, ///< Half a second.
+    PARROT_PAUSE_1S,        ///< 1 second.
+    PARROT_PAUSE_2S,        ///< 2 seconds.
+    PARROT_PAUSE_5S,        ///< 5 seconds.
+    PARROT_PAUSES,          ///< Number of choices, not a choice.
 };
 
 /// Default range scripts may transmit in, Hz: the 433 MHz ISM band.

@@ -287,4 +287,9 @@ const settings_t default_settings =
     .recMissed = MISSED_LIST,              // Missed calls are listed
     .cwTrainSpeed = MORSE_SPEED_12,        // Morse trainer at 12 words a minute
     .cwTrainLesson = 1,                    // The first two letters
+    .parrot = RELAY_OFF,                   // Overs are not repeated
+    .parrotPause = PARROT_PAUSE_1S,        // A second after the over
+    .parrotId = true,                      // With the callsign in Morse
+    .relayTime = SCRIPT_TX_30S,            // Relayed for half a minute at most
+    .relayShare = SCRIPT_TX_10_PERCENT,    // and 10 % of the time
 };
