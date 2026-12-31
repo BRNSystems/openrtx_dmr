@@ -444,6 +444,9 @@ enum settingsRadioItems
     R_OFFSET,
     R_DIRECTION,
     R_STEP,
+#ifdef CONFIG_FREQ_TRIM
+    R_FREQ_TRIM,
+#endif
 #ifdef CONFIG_MASTER_TX_POWER
     R_TX_POWER,
     R_TX_POWER_CUSTOM,

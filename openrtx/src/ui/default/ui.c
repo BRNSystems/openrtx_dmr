@@ -78,6 +78,7 @@
 #include "core/tone_search.h"
 #include "core/roger_beep.h"
 #include "core/dtmf_keys.h"
+#include "core/freq_trim.h"
 #include "core/selcall.h"
 #include "core/rssi.h"
 #include "hwconfig.h"
@@ -490,6 +491,9 @@ const char *settings_radio_items[] =
     "Offset",
     "Direction",
     "Step",
+#ifdef CONFIG_FREQ_TRIM
+    "Frequency trim",
+#endif
 #ifdef CONFIG_MASTER_TX_POWER
     "TX Power Level",
     "Custom APC",
@@ -827,6 +831,9 @@ static const uint8_t radioTxItems[] = {
 #if defined(CONFIG_OOK) || defined(CONFIG_CW)
     R_PULSE_PA_HOLD,
     R_PULSE_PA_LEAD,
+#endif
+#ifdef CONFIG_FREQ_TRIM
+    R_FREQ_TRIM,
 #endif
 #ifdef CONFIG_TX_STATUS
     R_TX_STATUS,
@@ -6434,6 +6441,22 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                 state.step_index %= n_freq_steps;
                             }
                             break;
+#ifdef CONFIG_FREQ_TRIM
+                        case R_FREQ_TRIM:
+                            if (msg.keys & (KEY_UP | KEY_RIGHT | KNOB_RIGHT))
+                                state.settings.freqTrim =
+                                    _ui_stepClamp(state.settings.freqTrim, 1,
+                                                  -FREQ_TRIM_MAX,
+                                                  FREQ_TRIM_MAX);
+                            else if (msg.keys
+                                     & (KEY_DOWN | KEY_LEFT | KNOB_LEFT))
+                                state.settings.freqTrim =
+                                    _ui_stepClamp(state.settings.freqTrim, -1,
+                                                  -FREQ_TRIM_MAX,
+                                                  FREQ_TRIM_MAX);
+                            *sync_rtx = true;
+                            break;
+#endif
 #ifdef CONFIG_MASTER_TX_POWER
                         case R_TX_POWER:
                             if (msg.keys & KEY_UP || msg.keys & KEY_RIGHT ||

@@ -800,6 +800,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
                               "and 1 mW levels, which are estimates: raise "
                               "it if they measure low, lower it if high.",
                               NULL),
+    [SETTING_FREQ_TRIM] = H(T "Frequency trim",
+                            "Correction of the frequency of the radio, "
+                            "receiving and transmitting: raise it if the "
+                            "radio is low. A step is 43 Hz at 433 MHz.",
+                            NULL),
     [SETTING_KEY_F1] = H(AC "F1 short",
                          "What a short press of the side button F1 does on "
                          "the main screens. Default opens Messages, or "

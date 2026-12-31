@@ -117,6 +117,9 @@ typedef struct
 #ifdef CONFIG_FM_MIC_GAIN
     int8_t   fmMicGain;     /**< FM microphone gain, dB        */
 #endif
+#ifdef CONFIG_FREQ_TRIM
+    int8_t   freqTrim;      /**< Oscillator trim, 0.1 ppm      */
+#endif
 #ifdef CONFIG_TX_FREQ_SHIFT
     int16_t  dmrTxShift;    /**< DMR TX shift, Hz              */
     int16_t  pocsagTxShift; /**< POCSAG UHF TX shift, Hz       */

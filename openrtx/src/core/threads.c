@@ -454,6 +454,9 @@ void *ui_threadFunc(void *arg)
 #ifdef CONFIG_FM_MIC_GAIN
             rtx_cfg.fmMicGain     = state.settings.fmMicGain;
 #endif
+#ifdef CONFIG_FREQ_TRIM
+            rtx_cfg.freqTrim      = state.settings.freqTrim;
+#endif
 #ifdef CONFIG_TX_FREQ_SHIFT
             rtx_cfg.dmrTxShift    = state.settings.dmrTxShift
                                   * TX_SHIFT_UNIT_HZ;

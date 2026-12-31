@@ -871,6 +871,15 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
         case R_STEP:
             value = freq_steps[last_state.step_index];
             break;
+#ifdef CONFIG_FREQ_TRIM
+        case R_FREQ_TRIM: {
+            const int8_t trim = last_state.settings.freqTrim;
+            const uint8_t size = (trim < 0) ? -trim : trim;
+            sniprintf(buf, max_len, "%c%u.%u ppm", (trim < 0) ? '-' : '+',
+                      size / 10U, size % 10U);
+            return 0;
+        }
+#endif
 #ifdef CONFIG_MASTER_TX_POWER
         case R_TX_POWER:
             sniprintf(buf, max_len, "%s",

@@ -26,7 +26,7 @@ make more sense", "make the usb mass storage less hidden").
 - **Settings > Radio** lists sections; Enter opens one, Esc goes back to the
   list on the section left. The title is the section's name.
   - TX & shift: Offset, Direction, Step, Shift Region, Auto Shift, TX Power
-    Level, Custom APC, Low pwr trim, Pulse PA Hold, Pulse PA Lead, TX Status,
+    Level, Custom APC, Low pwr trim, Pulse PA Hold, Pulse PA Lead, Frequency trim, TX Status,
     TX Timer, Timer ends TX, Timer alert, PTT toggle.
   - Scan: the scan settings.
   - Dual watch: the dual watch settings.

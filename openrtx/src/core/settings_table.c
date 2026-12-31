@@ -20,6 +20,7 @@
 #include "core/rssi.h"
 #include "core/roger_beep.h"
 #include "core/dtmf_keys.h"
+#include "core/freq_trim.h"
 #include "core/fm_rxid.h"
 #include "core/mdc_tx.h"
 #include "core/selcall.h"
@@ -414,6 +415,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_RX_SAVE_SLEEP] = NUM("rx_save_sleep", 0, RX_SAVE_SLEEP_NUM - 1),
     [SETTING_DMR_PREAMBLE] = NUM("dmr_preamble", 0, 7),
     [SETTING_DTMF_KEYS] = NUM("dtmf_keys", 0, DTMF_KEYS_NUM - 1),
+    [SETTING_FREQ_TRIM] = NUM("freq_trim", -FREQ_TRIM_MAX, FREQ_TRIM_MAX),
 };
 // clang-format on
 
@@ -535,6 +537,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
         return s->txLowTrim;
     if (id == SETTING_BATTERY_TRIM)
         return s->vbatTrim;
+    if (id == SETTING_FREQ_TRIM)
+        return s->freqTrim;
     if ((id >= SETTING_OOK1_NAME) && (id <= SETTING_OOK4_CONFIGURED))
         return ookGet(s, id);
     if ((id >= SETTING_SCAN_LISTEN_FM) && (id <= SETTING_SCAN_LISTEN_YSF))
@@ -1414,6 +1418,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_DMR_CALL_ALERT_ACK:
             s->dmrCallAlertAck = v;
+            break;
+        case SETTING_FREQ_TRIM:
+            s->freqTrim = v;
             break;
         case SETTING_DTMF_KEYS:
             s->dtmfKeys = v;

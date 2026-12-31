@@ -42,6 +42,7 @@ right.
 | [mic-vox.md](mic-vox.md) | VOX on the microphone | later |
 | [repeater-shift.md](repeater-shift.md) | repeater shift and band plan | M12 |
 | [tx-status.md](tx-status.md) | line shown while transmitting, TX timer | M12 |
+| [freq-trim.md](freq-trim.md) | correction of the reference oscillator | later |
 | [tx-power-low.md](tx-power-low.md) | power below 50 mW | later |
 
 ## Digital modes

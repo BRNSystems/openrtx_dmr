@@ -11,6 +11,7 @@
 #include "calibration/calibInfo_MDx.h"
 #include "hwconfig.h"
 #include <algorithm>
+#include "core/freq_trim.h"
 #include "core/utils.h"
 #include "core/tx_power.h"
 #include "radioUtils.h"
@@ -231,6 +232,14 @@ static constexpr uint8_t MCU_4FSK_Q_PERCENT = 100;
 
 static constexpr uint16_t DAC_MAX = 4095U;   // 12-bit APC DAC
 static constexpr uint8_t DAC_SHIFT = 4U;     // Left-aligned DAC register
+
+/*
+ * Tune the AT1846S, corrected for the error of the reference oscillator.
+ */
+static void setTrimmedFrequency(const freq_t freq)
+{
+    at1846s.setFrequency(freqTrim_apply(freq, config->freqTrim));
+}
 
 /*
  * Send the channel's TX CTCSS tone or DCS code.
@@ -810,7 +819,7 @@ void radio_enableRx()
     // next configuration, and the HR_C6000 decoded nothing
     C6000.setModOffset(rxModBias);
     at1846s.setFuncMode(AT1846S_FuncMode::OFF);
-    at1846s.setFrequency(config->rxFrequency);
+    setTrimmedFrequency(config->rxFrequency);
     at1846s.setFuncMode(AT1846S_FuncMode::RX);
 
     if(currRxBand == BND_VHF)
@@ -874,7 +883,7 @@ void radio_enableTx()
     }
 #endif
 
-    at1846s.setFrequency(txFrequency);
+    setTrimmedFrequency(txFrequency);
 
     DAC->DHR12L1 = apcDriveFromConfig();
 
@@ -1049,7 +1058,7 @@ void radio_setTxLineIn(const bool line)
 #ifdef CONFIG_BAND_SCOPE
 void radio_setRxFrequency(const freq_t freq)
 {
-    at1846s.setFrequency(freq);
+    setTrimmedFrequency(freq);
 }
 #endif
 

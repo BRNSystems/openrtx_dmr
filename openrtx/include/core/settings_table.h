@@ -352,6 +352,7 @@ enum settingId {
     SETTING_RX_SAVE_SLEEP,
     SETTING_DMR_PREAMBLE,
     SETTING_DTMF_KEYS,
+    SETTING_FREQ_TRIM,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

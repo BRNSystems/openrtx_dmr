@@ -385,6 +385,7 @@ typedef struct
             rxSaveSleep    : 2,          // enum rxSaveSleep
             dmrPreamble    : 3,          // Preamble of data, dmr_signal.h
             _reservedRs1   : 1;
+    int8_t  freqTrim;                    // Oscillator trim, core/freq_trim.h
 }
 __attribute__((packed)) settings_t;
 

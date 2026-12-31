@@ -155,6 +155,7 @@ Only in the `_mod` builds, for modified radios.
 | Timer alert | `tot_alert` | radio | 0 = Off<br>1 = 10 s before<br>2 = 30 s before | 0 = Off | Beep before the TX timer runs out. |
 | PTT toggle | `ptt_toggle` | radio | 0 = Off<br>1 = On | 0 = Off | FM: a short PTT press keeps transmitting and the next press ends it; a long press transmits while held. |
 | Low pwr trim | `tx_low_trim` | radio | -8 to 8 | 0 | Power-control steps added to the 25, 10, 5 and 1 mW levels, which are estimates: raise it if they measure low, lower it if high. |
+| Frequency trim | `freq_trim` | radio | -100 to 100 | 0 | Correction of the frequency of the radio, receiving and transmitting: raise it if the radio is low. A step is 43 Hz at 433 MHz. |
 
 ## Settings > Selcall
 
