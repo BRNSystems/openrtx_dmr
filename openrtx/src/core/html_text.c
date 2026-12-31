@@ -212,16 +212,24 @@ static void putAscii(struct htmlText *h, const char ch)
         widen(h, GAP_SPACE);
 }
 
-/*
- * A Unicode character: the display has ASCII only.
- */
-static void putCode(struct htmlText *h, const uint32_t code)
+char htmlText_fold(const uint32_t code)
 {
     // U+00C0 to U+017F without their accents
     static const char folded[] =
         "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYTsaaaaaaaceeeeiiiidnooooo/ouuuuyty"
         "AaAaAaCcCcCcCcDdDdEeEeEeEeEeGgGgGgGgHhHhIiIiIiIiIiIiJjKkkLlLlLlLlLl"
         "NnNnNnnNnOoOoOoOoRrRrRrSsSsSsSsTtTtTtUuUuUuUuUuUuWwYyYZzZzZzs";
+
+    return ((code >= FOLD_FIRST) && (code <= FOLD_LAST)) ?
+               folded[code - FOLD_FIRST] :
+               '\0';
+}
+
+/*
+ * A Unicode character: the display has ASCII only.
+ */
+static void putCode(struct htmlText *h, const uint32_t code)
+{
     static const struct {
         uint16_t first;
         uint16_t last;
@@ -242,8 +250,9 @@ static void putCode(struct htmlText *h, const uint32_t code)
         putAscii(h, code);
         return;
     }
-    if ((code >= FOLD_FIRST) && (code <= FOLD_LAST)) {
-        putAscii(h, folded[code - FOLD_FIRST]);
+    const char letter = htmlText_fold(code);
+    if (letter != '\0') {
+        putAscii(h, letter);
         return;
     }
     for (size_t i = 0; i < ARRAY_SIZE(others); i++) {
