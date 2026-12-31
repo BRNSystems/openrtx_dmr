@@ -8,6 +8,7 @@
 #include "protocols/data/dmr_sms.h"
 
 #include <errno.h>
+#include <pthread.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
@@ -576,6 +577,8 @@ void sms_history_date(uint32_t minutes, uint16_t *year, uint8_t *month,
 
 static struct sms_history_store defaultStore;
 static bool defaultStoreInitialized;
+/// The UI and the web pages read it, and share its cache.
+static pthread_mutex_t defaultMutex = PTHREAD_MUTEX_INITIALIZER;
 
 /*
  * A mounted file system covers the whole flash, this region included: the
@@ -642,8 +645,10 @@ int sms_history_default_append(const struct sms_history_entry *entry)
     if (!defaultStoreInitialized)
         return -ENODEV;
 
+    pthread_mutex_lock(&defaultMutex);
     const bool wasForeign = defaultStore.foreign;
     const int ret = sms_history_append(&defaultStore, entry);
+    pthread_mutex_unlock(&defaultMutex);
 #ifdef ENABLE_STDIO
     if (defaultStore.foreign && !wasForeign)
         printf("sms history: other data at 0x%08X, inbox not stored\r\n",
@@ -658,7 +663,11 @@ int sms_history_default_span(struct sms_history_span *span)
 {
     if (!defaultStoreInitialized)
         return -ENODEV;
-    return sms_history_span(&defaultStore, span);
+
+    pthread_mutex_lock(&defaultMutex);
+    const int ret = sms_history_span(&defaultStore, span);
+    pthread_mutex_unlock(&defaultMutex);
+    return ret;
 }
 
 int sms_history_default_read_from(const uint16_t slot, const bool older,
@@ -667,15 +676,23 @@ int sms_history_default_read_from(const uint16_t slot, const bool older,
 {
     if (!defaultStoreInitialized)
         return -ENODEV;
-    return sms_history_read_from(&defaultStore, slot, older, entries, capacity,
-                                 count);
+
+    pthread_mutex_lock(&defaultMutex);
+    const int ret = sms_history_read_from(&defaultStore, slot, older, entries,
+                                          capacity, count);
+    pthread_mutex_unlock(&defaultMutex);
+    return ret;
 }
 
 int sms_history_default_clear(void)
 {
     if (!defaultStoreInitialized)
         return -ENODEV;
-    return sms_history_clear(&defaultStore);
+
+    pthread_mutex_lock(&defaultMutex);
+    const int ret = sms_history_clear(&defaultStore);
+    pthread_mutex_unlock(&defaultMutex);
+    return ret;
 }
 
 int sms_history_default_read_recent(struct sms_history_entry *entries,
@@ -683,6 +700,10 @@ int sms_history_default_read_recent(struct sms_history_entry *entries,
 {
     if (!defaultStoreInitialized)
         return -ENODEV;
-    return sms_history_read_recent(&defaultStore, entries, capacity, count);
+
+    pthread_mutex_lock(&defaultMutex);
+    const int ret = sms_history_read_recent(&defaultStore, entries, capacity, count);
+    pthread_mutex_unlock(&defaultMutex);
+    return ret;
 }
 #endif
