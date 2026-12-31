@@ -6,6 +6,7 @@
 
 #include "core/script_cmd.h"
 #include "core/hostlink.h"
+#include "core/hostlink_config.h"
 #include "core/hostlink_foxhunt.h"
 #include "core/hostlink_recorder.h"
 #include "core/hostlink_scan.h"
@@ -558,6 +559,18 @@ static int encodeXferCancel(const char *args, const size_t argc,
     return 0;
 }
 
+/*
+ * Switch to a settings profile, without what it must ask for.
+ */
+static int encodeProfile(const char *args, const size_t argc,
+                         struct scriptRequest *r)
+{
+    (void)argc;
+    add(r, HOSTLINK_CONFIG_PROFILE_LOAD);
+    add(r, 0);
+    return addText(r, args);
+}
+
 static int hexDigit(const char ch)
 {
     if ((ch >= '0') && (ch <= '9'))
@@ -632,6 +645,7 @@ static const struct {
     { "sstv-send", encodeSstvSend, HOSTLINK_CMD_SSTV, 1, 1 },
     { "xfer-send", encodeXferSend, HOSTLINK_CMD_XFER, 2, 2 },
     { "xfer-cancel", encodeXferCancel, HOSTLINK_CMD_XFER, 0, 0 },
+    { "profile", encodeProfile, HOSTLINK_CMD_CONFIG, 1, 1 },
     { "raw", encodeRaw, 0, 1, UINT8_MAX },
 };
 

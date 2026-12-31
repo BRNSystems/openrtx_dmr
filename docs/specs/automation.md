@@ -104,7 +104,7 @@ pair useful and needs nothing more here.
 `fox start|stop`, `rec start [--mic]|stop|pause|play F|send F`,
 `config set NAME=VALUE`, `sms ID TEXT`, `rtty`, `pocsag`, `aprs`, `m17`,
 `cw`, `hell`, `dtmf`, `selcall`, `ptt SECONDS`, `sstv-send PATH`,
-`xfer-send ID PATH`, `xfer-cancel`, and `raw HEX...`, any command of the
+`xfer-send ID PATH`, `xfer-cancel`, `profile NAME`, and `raw HEX...`, any command of the
 host link by its bytes. Each becomes a host link command and runs through
 the same table as one from the PC.
 

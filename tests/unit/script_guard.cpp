@@ -12,6 +12,7 @@
 #include <string>
 
 #include "core/hostlink.h"
+#include "core/hostlink_config.h"
 #include "core/hostlink_kiss.h"
 #include "core/hostlink_m17.h"
 #include "core/hostlink_recorder.h"
@@ -85,6 +86,17 @@ TEST_CASE("Dangerous and unknown commands are always refused", "[script]")
     REQUIRE(access(0xFE, 0) == SCRIPT_ACCESS_DENIED);
     REQUIRE(scriptGuard_access(HOSTLINK_CMD_RECORDER, nullptr, 0)
             == SCRIPT_ACCESS_DENIED);
+
+    // A profile, without what it must ask for
+    const uint8_t load[] = { HOSTLINK_CONFIG_PROFILE_LOAD, 0, 'a' };
+    const uint8_t loadAll[] = { HOSTLINK_CONFIG_PROFILE_LOAD, 1, 'a' };
+    REQUIRE(scriptGuard_access(HOSTLINK_CMD_CONFIG, load, sizeof(load))
+            == SCRIPT_ACCESS_ALLOWED);
+    REQUIRE(scriptGuard_access(HOSTLINK_CMD_CONFIG, loadAll, sizeof(loadAll))
+            == SCRIPT_ACCESS_DENIED);
+    REQUIRE(access(HOSTLINK_CMD_CONFIG, HOSTLINK_CONFIG_SET)
+            == SCRIPT_ACCESS_DENIED);
+
     // An operation past the mask is not taken for a low one
     REQUIRE(access(HOSTLINK_CMD_RECORDER, 32) == SCRIPT_ACCESS_DENIED);
 }
