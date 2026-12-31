@@ -7,11 +7,7 @@
 #include "protocols/data/SameDecoder.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstring>
-
-/// The filters forget a little, so that rounding errors die out.
-static constexpr float DECAY = 0.9995f;
 
 /// ZCZC as the last 32 bits, low bit of each character first.
 static constexpr uint32_t START_BITS = 0x435A435A;
@@ -19,49 +15,21 @@ static constexpr uint32_t START_BITS = 0x435A435A;
 SameDecoder::SameDecoder()
     : bursts{}
     , last{}
-    , line{}
-    , phase(0.0f)
+    , slicer(MARK_HZ, SPACE_HZ, BIT_SAMPLES, WINDOW)
     , shift(0)
     , waited(0)
-    , linePos(0)
     , burstCount(0)
     , length(0)
     , end(0)
     , charBits(0)
     , badChars(0)
-    , level(false)
     , receiving(false)
     , sure(false)
 {
-    initTone(mark, MARK_HZ);
-    initTone(space, SPACE_HZ);
 }
 
 SameDecoder::~SameDecoder()
 {
-}
-
-void SameDecoder::initTone(struct Tone &tone, const float frequency)
-{
-    const float step = 2.0f * 3.14159265f * frequency / SAMPLE_RATE;
-    const float faded = powf(DECAY, WINDOW);
-
-    tone.stepRe = DECAY * cosf(step);
-    tone.stepIm = DECAY * sinf(step);
-    tone.endRe = faded * cosf(step * WINDOW);
-    tone.endIm = faded * sinf(step * WINDOW);
-    tone.re = 0.0f;
-    tone.im = 0.0f;
-}
-
-float SameDecoder::filter(struct Tone &tone, const float in, const float out)
-{
-    const float re = (tone.re * tone.stepRe) - (tone.im * tone.stepIm);
-    const float im = (tone.re * tone.stepIm) + (tone.im * tone.stepRe);
-
-    tone.re = re + in - (out * tone.endRe);
-    tone.im = im - (out * tone.endIm);
-    return (tone.re * tone.re) + (tone.im * tone.im);
 }
 
 bool SameDecoder::accept(const Text &text, const bool isSure)
@@ -164,23 +132,8 @@ bool SameDecoder::takeBit(const bool bit)
 
 bool SameDecoder::sample(const float in)
 {
-    const float out = line[linePos];
-    line[linePos] = in;
-    linePos = (linePos + 1) % WINDOW;
-
-    const bool now = filter(mark, in, out) > filter(space, in, out);
-    if (now != level) {
-        // The filters change half a bit after the bit: phase 0 is there
-        phase -= LOOP_GAIN * ((phase > 0.5f) ? (phase - 1.0f) : phase);
-        level = now;
-    }
-
-    const float before = phase;
-    phase += 1.0f / BIT_SAMPLES;
-    if ((before < 0.5f) && (phase >= 0.5f))
-        return takeBit(now);
-    if (phase >= 1.0f)
-        phase -= 1.0f;
+    if (slicer.update(in))
+        return takeBit(slicer.bit());
 
     if (receiving || (burstCount == 0))
         return false;
