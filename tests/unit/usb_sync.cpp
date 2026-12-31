@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <unistd.h>
 
 extern "C" {
 #include "core/cps.h"
@@ -46,6 +47,9 @@ static void start()
         REQUIRE(cps_open((char *)cps.c_str()) == 0);
         opened = true;
     }
+    // A save the last test started
+    while (state_settingsSaving())
+        usleep(500);
     if (fs_isMounted())
         REQUIRE(fs_unmount() == 0);
     REQUIRE(fs_format() == 0);

@@ -275,6 +275,35 @@ TEST_CASE("File system: a file over many blocks, and usage", "[fs]")
     REQUIRE(usage.blocksUsed < emptyUsed + 2);
 }
 
+TEST_CASE("File system: a discarded file stays as it was", "[fs]")
+{
+    const std::string data(9000, 'x'); // More than two blocks
+    struct fsFile *f;
+    char buf[8];
+
+    if (!fs_isMounted())
+        REQUIRE(fs_format() == 0);
+    for (const char *path : { "/discard", "/discard-new" }) {
+        const bool old = strcmp(path, "/discard") == 0;
+        if (old) {
+            REQUIRE(fs_open(&f, path, FS_O_WRITE | FS_O_CREATE) == 0);
+            REQUIRE(fs_write(f, "old", 3) == 3);
+            REQUIRE(fs_close(f) == 0);
+        }
+        REQUIRE(fs_open(&f, path, FS_O_WRITE | FS_O_CREATE | FS_O_TRUNC) == 0);
+        REQUIRE(fs_write(f, data.data(), data.size()) == (int)data.size());
+        fs_discard(f);
+
+        // Nothing is open any more
+        REQUIRE(fs_unmount() == 0);
+        REQUIRE(fs_mount() == 0);
+        REQUIRE(fs_open(&f, path, FS_O_READ) == 0);
+        REQUIRE(fs_size(f) == (old ? 3 : 0));
+        REQUIRE(fs_read(f, buf, sizeof(buf)) == (old ? 3 : 0));
+        REQUIRE(fs_close(f) == 0);
+    }
+}
+
 TEST_CASE("File system: format empties the volume", "[fs]")
 {
     freshVolume();

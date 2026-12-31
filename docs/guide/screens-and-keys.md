@@ -128,7 +128,9 @@ In a help page F1 reads the text aloud if [voice files](recorder.md#voice-prompt
 are on the radio. A few entries have no help.
 
 Changes are used at once and saved about two seconds later. **Settings > Save
-Settings** saves now. It reads "Done" when there is nothing to save.
+Settings** saves now. It reads "Done" when there is nothing to save, and "Save"
+until a save, about a second long, is over. Nothing is saved while you transmit:
+it is done afterwards.
 
 ## Menu tree
 

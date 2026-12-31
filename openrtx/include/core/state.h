@@ -197,30 +197,58 @@ void state_init();
 
 /**
  * Terminate the radio state saving persistent settings to flash and destroy
- * the state mutex.
+ * the state mutex. A save that runs is waited for; if it was of the settings
+ * as they are, they are not written again.
  */
 void state_terminate();
 
 /**
  * Save settings and VFO to nonvolatile memory once a change has been stable
  * for a couple of seconds. Call periodically from the UI thread, which owns
- * the settings and the VFO, outside the state lock. Nothing is written while
+ * the settings and the VFO, outside the state lock. Nothing is started while
  * transmitting, or while the squelch is open or a digital call is received,
  * since a flash erase stalls the CPU.
+ *
+ * With CONFIG_SETTINGS_INI a copy of both is written in a thread of its own,
+ * for which this call does not wait. When the radio begins to transmit it
+ * gives up and is repeated later; until it is done the old file stays and
+ * state_settingsPending() is true. Without memory for the thread it is done
+ * before this call returns.
  *
  * @param vfo: the VFO channel; in memory mode it is not state.channel.
  */
 void state_flushSettings(const channel_t *vfo);
 
 /**
- * Save the settings and the VFO at once if they changed since the last
- * save, as before the PC gets the files (USB Files). From the UI thread,
- * outside the state lock.
+ * Save the settings and the VFO if they changed since the last save, and
+ * wait for it, as before a restart. From the UI thread, outside the state
+ * lock.
  *
  * @param vfo: the VFO channel, as for state_flushSettings().
  * @return 0, or the error of the save.
  */
 int state_saveSettingsNow(const channel_t *vfo);
+
+/**
+ * Save the settings and the VFO, if they changed since the last save, without
+ * waiting for the delay of state_flushSettings(). From the UI thread, outside
+ * the state lock.
+ *
+ * @param vfo: the VFO channel, as for state_flushSettings().
+ * @return true while there is a save to wait for, running or put off by
+ * state_holdSettings(): call again. False with nothing to do, when the same
+ * content could not be saved just before, or when the save ended, well or
+ * not, before this call returned.
+ */
+bool state_startSettingsSave(const channel_t *vfo);
+
+/**
+ * Whether a save runs. Call periodically from the UI thread: it also takes
+ * the result of one that ended, and frees its memory.
+ *
+ * @return true while the settings are being written.
+ */
+bool state_settingsSaving(void);
 
 /**
  * @param vfo: the VFO channel, as for state_flushSettings().
@@ -243,6 +271,16 @@ struct textReport;
  * configFile_load(). On an error nothing changes: the caller may try again.
  */
 int state_reloadSettings(struct textReport *report);
+
+/**
+ * Keep the settings file from being written, before it is replaced for the PC
+ * or the volume is formatted: a save that runs is stopped, none starts for
+ * some seconds, until state_reloadSettings() or until this is taken back.
+ * Waits for the write in progress; not from the UI or the rtx thread.
+ *
+ * @param hold: false to allow saves again.
+ */
+void state_holdSettings(const bool hold);
 #endif
 
 /**

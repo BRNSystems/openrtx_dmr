@@ -660,6 +660,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/text_file.c',
              'openrtx/src/core/config_sync.c',
              'openrtx/src/core/usb_sync.c',
+             'openrtx/src/core/file_job.c',
              'openrtx/src/core/csv.c',
              'openrtx/src/core/ook_presets.c',
              'openrtx/src/core/waypoints.c',
@@ -922,6 +923,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/text_file.c',
                'openrtx/src/core/config_sync.c',
                'openrtx/src/core/usb_sync.c',
+               'openrtx/src/core/file_job.c',
                'openrtx/src/core/csv.c',
                'openrtx/src/core/ook_presets.c',
                'openrtx/src/core/waypoints.c',
@@ -2467,6 +2469,10 @@ usb_sync_test = executable('usb_sync_test',
                            sources : unit_test_src + ['tests/unit/usb_sync.cpp'],
                            kwargs  : unit_test_opts + {'link_args' : linux_l_args + ['-Wl,--wrap=rtx_isTransmitting']})
 
+settings_save_test = executable('settings_save_test',
+                                sources : unit_test_src + ['tests/unit/settings_save.cpp'],
+                                kwargs  : unit_test_opts + {'link_args' : linux_l_args + ['-Wl,--wrap=rtx_isTransmitting,--wrap=fs_write,--wrap=getTick,--wrap=getCurrentFreeHeap']})
+
 hostlink_config_test = executable('hostlink_config_test',
                                   sources : unit_test_src + ['tests/unit/hostlink_config.cpp'],
                                   kwargs  : unit_test_opts + {'link_args' : linux_l_args + ['-Wl,--wrap=rtx_isTransmitting']})
@@ -3202,6 +3208,7 @@ test('Codeplug File Test', cps_fs_test)
 test('Host Link Codeplug Test', hostlink_cps_test)
 test('Host link settings Test', hostlink_config_test)
 test('USB Files Sync Test', usb_sync_test)
+test('Settings Save Test', settings_save_test)
 test('MTP Test', mtp_test)
 test('NCM Test', ncm_test)
 test('Network Card Test', netcard_test)

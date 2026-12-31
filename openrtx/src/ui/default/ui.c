@@ -155,6 +155,7 @@
 #include "core/pocsag_rx.h"
 #endif
 #ifdef CONFIG_SCREENSHOT
+#include "core/file_job.h"
 #include "core/screenshot.h"
 #endif
 #ifdef CONFIG_APRS
@@ -2622,9 +2623,17 @@ enum screenshotState {
     SHOT_NONE = 0, ///< Nothing asked.
     SHOT_ASKED,    ///< Waiting for a screen without the MONI menu.
     SHOT_DRAWN,    ///< That screen is rendered: save it.
+    SHOT_SAVING,   ///< It is being written.
 };
 
+/*
+ * As the log thread (core/threads.h): a rename that compacts a directory.
+ */
+#define SCREENSHOT_STACK_SIZE 2560U
+
 static uint8_t screenshotState = SHOT_NONE;
+static struct fileJob screenshotJob;
+static int screenshotResult; ///< Of screenshot_save(), once the job is done.
 
 /*
  * MONI with the key of the Screenshot setting asks for a screenshot.
@@ -2640,23 +2649,44 @@ static bool _ui_screenshotKey(kbd_msg_t msg)
     if ((key == 0) || msg.long_press || ((msg.keys & key) == 0))
         return false;
 
-    screenshotState = SHOT_ASKED;
+    // One at a time
+    if (screenshotState != SHOT_SAVING)
+        screenshotState = SHOT_ASKED;
     return true;
+}
+
+static void _ui_screenshotSave(void)
+{
+    screenshotResult = screenshot_save(NULL);
 }
 
 /*
  * From ui_updateGUI(): save the frame rendered after the last call, then
- * beep high when saved, low when not.
+ * beep high when saved, low when not. The keys work meanwhile, or not at all
+ * without memory for the thread.
+ *
+ * @return true while the frame is being written: it must not be drawn over.
  */
-static void _ui_screenshotTask(void)
+static bool _ui_screenshotTask(void)
 {
-    if (screenshotState != SHOT_DRAWN)
-        return;
+    if (screenshotState == SHOT_DRAWN) {
+        screenshotState = SHOT_SAVING;
+        if (!fileJob_start(&screenshotJob, "picture", _ui_screenshotSave,
+                           SCREENSHOT_STACK_SIZE))
+            _ui_screenshotSave();
+    }
 
+    if (screenshotState != SHOT_SAVING)
+        return false;
+    if (screenshotJob.active && !fileJob_isDone(&screenshotJob))
+        return true;
+
+    fileJob_join(&screenshotJob);
     screenshotState = SHOT_NONE;
-    const int ret = screenshot_save(NULL);
-    vp_beep((ret == 0) ? BEEP_FUNCTION_LATCH_ON : BEEP_FUNCTION_LATCH_OFF,
+    vp_beep((screenshotResult == 0) ? BEEP_FUNCTION_LATCH_ON :
+                                      BEEP_FUNCTION_LATCH_OFF,
             SHORT_BEEP);
+    return false;
 }
 #endif
 
@@ -8960,6 +8990,9 @@ bool _ui_settingsSaved(void)
 
 void ui_flushSettings(void)
 {
+    // One that runs ends also where nothing new is saved
+    const bool saving = state_settingsSaving();
+
 #ifdef CONFIG_SCAN
     // Not the channels passing by, nor a flash erase during the scan
     if (ui_scanRunning())
@@ -8987,9 +9020,10 @@ void ui_flushSettings(void)
 #endif
 
     // Settings > Save Settings; not while sending, a flash erase stalls
-    if (saveAsked && !platform_getPttStatus() && !rtx_isTransmitting()) {
+    if (saveAsked && !saving && !platform_getPttStatus()
+        && !rtx_isTransmitting()) {
         saveAsked = false;
-        state_saveSettingsNow(vfo);
+        state_startSettingsSave(vfo);
     }
 #ifdef CONFIG_BOOTLOADER_ENTRY
     // Settings kept, then the restart; it returns only if that failed
@@ -9035,7 +9069,8 @@ bool ui_updateGUI()
 {
     theme_apply(last_state.settings.theme, last_state.settings.themeCustom);
 #ifdef CONFIG_SCREENSHOT
-    _ui_screenshotTask();
+    if (_ui_screenshotTask())
+        return false;
 #endif
 #ifdef CONFIG_SMS_HISTORY
     static uint8_t previous_progress = 0;
@@ -9471,6 +9506,10 @@ bool ui_pushEvent(const uint8_t type, const uint32_t data)
 
 void ui_terminate()
 {
+#ifdef CONFIG_SCREENSHOT
+    // Its thread reads the framebuffer, which goes next
+    fileJob_join(&screenshotJob);
+#endif
 #ifdef CONFIG_SCAN
     // The channel it began on is the one saved
     pthread_mutex_lock(&state_mutex);

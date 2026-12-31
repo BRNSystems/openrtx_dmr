@@ -9,6 +9,7 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <unistd.h>
 
 extern "C" {
 #include "core/cps.h"
@@ -56,6 +57,9 @@ static void start()
         nvm_init();
         opened = true;
     }
+    // A save the last test started
+    while (state_settingsSaving())
+        usleep(500);
     if (fs_isMounted())
         REQUIRE(fs_unmount() == 0);
     REQUIRE(fs_format() == 0);
@@ -404,6 +408,8 @@ TEST_CASE("The radio listens to the channel of a schedule", "[schedule]")
             now += 25;
             ui_flushSettings();
         }
+        while (state_settingsSaving())
+            usleep(500);
         CHECK(savedVfo() == HOME);
         CHECK(onNet());
     }
