@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # MD-UV390 Plus 10 W: what is done and what remains
 
-State of 2026-12-31, `mduv3x0p` at c0e4ab55, which the radio
+State of 2026-12-31, `mduv3x0p` at eb7d8419, which the radio
 runs. Details of each item are in
 `MDUV380_PLAN.md`, the checks to run in `MDUV380_TESTS.md`.
 
@@ -15,18 +15,18 @@ runs. Details of each item are in
 - The planned features are built up to item 10 of 12 in the plan's "Future"
   list, except the parrot repeater,
   FleetSync sending and importing the factory codeplug's scan lists.
-- The software builds for all 14 targets and its 146 tests pass. This firmware
+- The software builds for all 14 targets and its 147 tests pass. This firmware
   is on the radio and runs without a recorded crash.
 - **Most of what transmits, and most of what decodes a signal, has not been
   tried on the air.** Tests on the PC cannot replace that. It needs the USRP
   or a second radio.
-- Nothing has been pushed since 2026-12-25: 418 commits exist only on this PC.
+- Nothing has been pushed since 2026-12-25: 422 commits exist only on this PC.
 
 ## Memory left on the radio
 
 | | Free | Enough? |
 |---|---|---|
-| Flash | 142 of 848 KB | yes: most features took 2 to 15 KB |
+| Flash | 137 of 848 KB | yes: most features took 2 to 15 KB |
 | Working memory, FM | 69 of 88 KB | yes |
 | Working memory, M17 | 39 of 88 KB | yes |
 | Working memory, DMR | 27 of 88 KB | yes, with care: the tightest mode |
@@ -162,7 +162,7 @@ Small pieces left out so far:
    If so, the gain is encoded wrongly and I fix it.
 3. Are other message screens still cluttered, such as the list of 13 modes
    after New Message?
-4. Push of the 418 commits, when you want it. Before any pull request you have
+4. Push of the 422 commits, when you want it. Before any pull request you have
    to sign off the commits yourself.
 
 ### Tidying up

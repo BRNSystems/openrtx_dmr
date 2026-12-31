@@ -151,8 +151,9 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     2026-12-31; whole list in `docs/feature-matrix.md` 6 on `mduv3x0p`):
     - done (dmr-calls): typed DMR target, reply time, PTT refused on a busy
       DMR channel, DMR tones
-    - next, small: talkaround and reverse key, low battery warnings, fixed
-      position, busy channel lockout in FM, DTMF from the keypad in TX
+    - done (fm-everyday): PTT refused on a busy FM channel, talkaround and
+      reverse (MONI+0 on a channel), low battery beeps
+    - next, small: fixed position, DTMF from the keypad in TX
     - then: APRS beacons by time or movement and SOS (transmit by
       themselves: off by default), receive battery saver (measure the
       current), position in DMR voice, DMR voice level, locator and sun
@@ -207,6 +208,8 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     inbox rows)
 
 ## Done (merged onto mduv3x0p)
+- fm-everyday (eb7d8419): busy FM channel, talkaround and reverse, battery
+  beep; docs/specs/fm-everyday.md
 - dmr-calls (c0e4ab55): whom PTT calls in DMR (typed ID, contact picked, call
   heard last), refused PTT on a busy channel, tones; docs/specs/dmr-calls.md.
   `rtxctl.py screenshot`, `BUILD_CM4` of build_all.sh

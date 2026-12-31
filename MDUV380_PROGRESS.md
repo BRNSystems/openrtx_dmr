@@ -12,6 +12,13 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-31 (FM everyday):** `mduv3x0p` at eb7d8419 plus a docs
+  commit (merged: fm-everyday), 14 targets, 147 tests OK, flashed. Seen on the
+  radio: DIRECT and REVERSE on a repeater channel, frequencies and tone. Only
+  in unit tests: the refused PTT and the battery beep (TESTS 36). RT-4D
+  251896 of 251904 B: even a longer help text there overflows, use a CONFIG_
+  guard. Next: fixed position, DTMF in TX, then 10f.
+
 - **Saved 2026-12-31 (DMR calls, survey):** `mduv3x0p` at c0e4ab55 (merged:
   dmr-calls), 14 targets, 146 tests OK, flashed. Seen on the radio: typing a
   target, picking a contact, the main screen line, SET_DMR. Not tried on the

@@ -196,6 +196,10 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
     again later? Busy channel: is PTT refused during the other's call, and
     not in the same press after it? Call tones All: is the start tone early
     enough, and is none of it transmitted?
+36. FM, by hand: Settings > FM > Busy ch. Refuse, PTT on a channel in use
+    (it must not transmit): low tone, "busy" on the screen, still refused
+    when the channel gets free, until PTT is released. Settings >
+    Accessibility > Battery beep On: two low beeps at 20, 10 and 5 %.
 
 ## C. Needs your hands or other equipment
 
