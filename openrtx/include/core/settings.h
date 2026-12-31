@@ -468,6 +468,8 @@ typedef struct
             netShell       : 2,          // enum netShell, command line
             netChat        : 1,          // Chat room
             _reservedNc1   : 4;
+    uint8_t netAirUsb;                   // enum netAirUsb
+    uint32_t netAirId;                   // Second DMR ID for IP, 0: none
 #endif
 }
 __attribute__((packed)) settings_t;
@@ -1039,6 +1041,16 @@ enum netAddressing {
     NET_ADDRESS_ID,      ///< Radio N is 12.N: hides real Internet addresses.
     NET_ADDRESS_OWN,     ///< settings_t.netIp, and the user's list.
     NET_ADDRESS_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * Who answers other stations while USB Network is open, settings_t.netAirUsb.
+ */
+enum netAirUsb {
+    NET_AIR_USB_PC = 0,   ///< The PC, which has the own ID.
+    NET_AIR_USB_SERVICES, ///< The radio on the ports of its services.
+    NET_AIR_USB_SECOND,   ///< The radio at settings_t.netAirId, always.
+    NET_AIR_USB_NUM,      ///< Number of choices, not a choice.
 };
 
 /**

@@ -1188,7 +1188,7 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "The services also answer other stations over DMR and M17 data. "
           "The radio then TRANSMITS BY ITSELF, also with nobody near it, "
           "whenever a station asks its DMR ID. USB Network need not be open; "
-          "while it is, the PC has the ID.",
+          "while it is, see While PC is on.",
           OFF_ON),
     [SETTING_NET_AIR_CHANGE] =
         H(NWA "Changes",
@@ -1493,6 +1493,18 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "each to all the others. By radio only with Answer on: then the "
           "radio TRANSMITS BY ITSELF what others write.",
           OFF_ON),
+    [SETTING_NET_AIR_USB] =
+        H(NWA "While PC is on",
+          "Who answers other stations while USB Network is open. PC: the PC "
+          "alone. Services: the radio on the ports of its services, the PC on "
+          "all others. Second ID: the radio has a DMR ID of its own for "
+          "this, also without the PC. Only with Answer on.",
+          "PC|Services|Second ID"),
+    [SETTING_NET_AIR_ID] =
+        H(NWA "Second ID",
+          "Another DMR ID, which only the network services of the radio use. "
+          "Never use the ID of another station. 0: none.",
+          NULL),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

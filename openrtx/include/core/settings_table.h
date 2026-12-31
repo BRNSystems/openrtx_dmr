@@ -414,6 +414,8 @@ enum settingId {
     SETTING_NET_WAY,
     SETTING_NET_SHELL,
     SETTING_NET_CHAT,
+    SETTING_NET_AIR_USB,
+    SETTING_NET_AIR_ID,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 
