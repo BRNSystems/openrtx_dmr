@@ -4,20 +4,29 @@
 //
 // The shell: connection, view tabs, status polling, PTT, toasts.
 
-import { Link, LinkError, EVENTS, PTT_KEEPALIVE_MS } from './hostlink.js';
+import { Link, LinkError, EVENTS, MODE_NAMES, PTT_KEEPALIVE_MS } from './hostlink.js';
 import {
   SerialTransport, WebSocketTransport, hasWebSerial, bridgeInfo, bridgeUrl,
 } from './transport.js';
-import { h, clear } from './ui.js';
+import { h, ask, mhz, pairs } from './ui.js';
 import * as dashboard from './views/dashboard.js';
 import * as screen from './views/screen.js';
-import * as settings from './views/settings.js';
-import * as files from './views/files.js';
+import * as messages from './views/messages.js';
 import * as codeplug from './views/codeplug.js';
-import * as tools from './views/tools.js';
+import * as heard from './views/heard.js';
+import * as receive from './views/receive.js';
+import * as pictures from './views/pictures.js';
+import * as recordings from './views/recordings.js';
+import * as scripts from './views/scripts.js';
+import * as satellites from './views/satellites.js';
+import * as files from './views/files.js';
+import * as transfer from './views/transfer.js';
+import * as settings from './views/settings.js';
 import * as audio from './views/audio.js';
+import * as service from './views/service.js';
 
-const VIEWS = [dashboard, screen, settings, files, codeplug, tools, audio];
+const VIEWS = [dashboard, screen, messages, codeplug, heard, receive, pictures,
+  recordings, scripts, satellites, files, transfer, settings, audio, service];
 
 export const app = {
   link: null,
@@ -27,7 +36,7 @@ export const app = {
   txAllowed: false,
   views: [],
   current: null,
-  handlers: { connect: [], disconnect: [], status: [], bridge: [] },
+  handlers: { connect: [], disconnect: [], status: [], bridge: [], allow: [] },
   eventWants: new Map(),
 
   on(name, fn) { this.handlers[name].push(fn); },
@@ -54,6 +63,26 @@ export const app = {
     }
   },
 
+  /**
+   * Show what is about to go out and ask. rows: [[name, value]] of what and to
+   * whom; the frequency, mode and power are read from the radio now. mode is
+   * the one the radio changes to for it, when it does.
+   */
+  async confirmTx(title, rows, mode = null) {
+    if (!this.link) { this.toast('Not connected', true); return false; }
+    if (!this.txAllowed) {
+      this.toast('Turn on "Allow transmit" at the top first: this goes on the air.', true);
+      return false;
+    }
+    const st = await this.run(() => this.link.status());
+    if (!st) return false;
+    return ask(title, [pairs([...rows,
+      ['Frequency', `${mhz(st.tx + (st.converter || 0))} MHz`],
+      ['Mode', mode || MODE_NAMES[st.mode] || String(st.mode)],
+      ['Power', st.power >= 1000 ? `${st.power / 1000} W` : `${st.power} mW`]]),
+    st.op === 2 ? 'The radio is transmitting now.' : 'Listen first that the channel is free.'], 'Transmit', true);
+  },
+
   /** Views ask for the events they need; the union is sent to the radio. */
   async wantEvents(owner, mask) {
     if (mask) this.eventWants.set(owner, mask);
@@ -68,6 +97,7 @@ export const app = {
   async connectWith(transport) {
     const link = new Link(transport);
     this.link = link;
+    link.txAllowed = () => this.txAllowed;
     link.onClose = () => this.disconnected();
     try {
       this.info = await link.ping();
@@ -88,7 +118,16 @@ export const app = {
   },
 
   async connectBridge() {
-    await this.run(async () => this.connectWith(await WebSocketTransport.open(bridgeUrl())));
+    await this.run(async () => {
+      let transport;
+      try {
+        transport = await WebSocketTransport.open(bridgeUrl());
+      } catch (err) {
+        const info = await bridgeInfo();   // The bridge knows why
+        throw info?.error ? new Error(`Bridge: ${info.error}`) : err;
+      }
+      await this.connectWith(transport);
+    });
   },
 
   async disconnect() {
@@ -189,6 +228,7 @@ function setupHeader() {
     btn.hidden = !app.txAllowed;
     document.body.classList.toggle('tx-allowed', app.txAllowed);
     if (!app.txAllowed) ptt.release();
+    app.emit('allow', app.txAllowed);
     app.emit('status', app.status);
   });
   btn.addEventListener('pointerdown', (e) => {
@@ -218,16 +258,29 @@ function setupViews() {
   const tabs = document.getElementById('tabs');
   const main = document.getElementById('views');
   for (const v of VIEWS) {
-    const root = h('section', { class: 'view', id: 'view-' + v.id });
+    const root = h('section', { class: 'view', id: 'view-' + v.id, role: 'tabpanel',
+      'aria-labelledby': 'tab-' + v.id });
     main.append(root);
     const api = v.init(root, app) || {};
     const view = { id: v.id, root, show: api.show || v.show, hide: api.hide || v.hide };
     app.views.push(view);
-    const tab = h('button', { role: 'tab', 'aria-selected': 'false',
-      onclick: () => select(v.id) }, v.title);
+    const tab = h('button', { role: 'tab', id: 'tab-' + v.id, 'aria-controls': 'view-' + v.id,
+      'aria-selected': 'false', onclick: () => select(v.id) }, v.title);
     view.tab = tab;
     tabs.append(tab);
   }
+  tabs.addEventListener('keydown', (e) => {
+    const at = app.views.findIndex((v) => v.id === app.current), n = app.views.length;
+    const to = { ArrowRight: (at + 1) % n, ArrowLeft: (at + n - 1) % n, Home: 0, End: n - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    select(app.views[to].id);
+    app.views[to].tab.focus();
+  });
+  window.addEventListener('hashchange', () => {
+    const id = location.hash.slice(1);
+    if (app.views.some((v) => v.id === id)) select(id);
+  });
   const first = location.hash.slice(1);
   select(app.views.some((v) => v.id === first) ? first : 'dashboard');
 }
@@ -236,7 +289,9 @@ function select(id) {
   for (const v of app.views) {
     const on = v.id === id;
     v.root.classList.toggle('active', on);
-    v.tab.setAttribute('aria-selected', on);
+    v.tab.setAttribute('aria-selected', String(on));
+    v.tab.tabIndex = on ? 0 : -1;
+    if (on) v.tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (on && app.current !== id) v.show?.();
     if (!on && app.current === v.id) v.hide?.();
   }

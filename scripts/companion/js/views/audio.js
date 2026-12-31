@@ -278,7 +278,7 @@ export function init(root, app) {
     if (needsTx()) { app.toast('Turn on Allow transmit first', true); return; }
     if (!buffer) { app.toast('Choose an audio file first', true); return; }
     if (!app.link) { app.toast('Not connected', true); return; }
-    if (!confirm(`Transmit this file (${buffer.duration.toFixed(1)} s) on the radio's current frequency?`)) return;
+    if (!(await app.confirmTx('Transmit this file?', [['Length', `${buffer.duration.toFixed(1)} s`]]))) return;
     if (!(await app.ptt.hold('audio'))) return;
     await new Promise((r) => setTimeout(r, PRE_PTT_MS));
     if (!app.ptt.held) return;

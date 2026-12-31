@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { fsJoin, textOf } from '../hostlink.js';
-import { h, clear, download, pickFiles, dropZone, bytesText } from '../ui.js';
+import { ask, h, clear, download, pickFiles, dropZone, bytesText } from '../ui.js';
 
 export const id = 'files';
 export const title = 'Files';
@@ -108,7 +108,7 @@ export function init(root, app) {
   }
 
   async function remove(full, e) {
-    if (!confirm(`Delete ${full}${e.isDir ? ' and everything in it' : ''}?`)) return;
+    if (!await ask('Delete?', `${full}${e.isDir ? ' and everything in it' : ''}`, 'Delete', true)) return;
     await app.run(() => app.link.fsRemoveTree(full));
     go(path);
   }
