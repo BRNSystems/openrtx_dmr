@@ -5,6 +5,7 @@
  */
 
 #include "core/hostlink_net.h"
+#include "core/net_overview.h"
 #include "core/net_services.h"
 #include "core/net_socket.h"
 #include "core/utils.h"
@@ -60,11 +61,33 @@ static void status(uint8_t *resp, size_t *respLen)
     *respLen = 4;
 }
 
+static int addressRow(const uint8_t *arg, const size_t len, uint8_t *resp,
+                      size_t *respLen)
+{
+    char value[NET_OVERVIEW_TEXT];
+    char *name = (char *)resp;
+
+    if (len != 1)
+        return -EINVAL;
+    const int ret = netOverview_row(arg[0], name, value);
+    if (ret != 0)
+        return ret;
+
+    const size_t nameSize = strlen(name) + 1;
+    const size_t valueLen = strlen(value);
+    memcpy(resp + nameSize, value, valueLen);
+    *respLen = nameSize + valueLen;
+    return 0;
+}
+
 int hostlink_netCommand(const uint8_t *arg, const size_t len,
                         const uint32_t now, uint8_t *resp, size_t *respLen)
 {
     if (len == 0)
         return -EINVAL;
+
+    if (arg[0] == HOSTLINK_NET_ADDRESSES)
+        return addressRow(arg + 1, len - 1, resp, respLen);
 
     lastCommand = now;
     if (arg[0] == HOSTLINK_NET_OPEN)
