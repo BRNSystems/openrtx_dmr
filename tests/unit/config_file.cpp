@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits.h>
+#include <random>
 #include <string>
 #include <unistd.h>
 
@@ -225,6 +226,134 @@ TEST_CASE("Settings file round trip", "[config]")
     REQUIRE(vfo2.rx_frequency == 145500000);
     REQUIRE(vfo2.fm.txToneEn == 1);
     REQUIRE(vfo2.fm.txTone == 8);
+}
+
+/*
+ * Save, read back and save again: every line is taken, and what is read
+ * writes the same file.
+ */
+static void checkReadBack(const settings_t &s, const channel_t &vfo)
+{
+    REQUIRE(configFile_save(&s, &vfo, nullptr) == 0);
+    const std::string text = readText(CONFIG_SETTINGS_PATH);
+
+    settings_t s2 = default_settings;
+    channel_t vfo2 = cps_getDefaultChannel();
+    struct textReport report;
+    REQUIRE(configFile_load(&s2, &vfo2, &report) == 0);
+    size_t at = 0;
+    for (uint16_t n = 1; n < report.firstBad; n++)
+        at = text.find('\n', at) + 1;
+    INFO("line " << report.firstBad << ": "
+                 << text.substr(at, text.find('\n', at) - at));
+    REQUIRE(report.skipped == 0);
+
+    // A field left out reads as its default: not compared, but settled
+    REQUIRE(configFile_save(&s2, &vfo2, nullptr) == 0);
+    settings_t s3 = default_settings;
+    channel_t vfo3 = cps_getDefaultChannel();
+    REQUIRE(configFile_load(&s3, &vfo3, &report) == 0);
+    REQUIRE(report.skipped == 0);
+    REQUIRE(memcmp(&s2, &s3, sizeof(s2)) == 0);
+    REQUIRE(memcmp(&vfo2, &vfo3, sizeof(vfo2)) == 0);
+}
+
+/*
+ * A value the table takes: its ends, or any other.
+ */
+static void setAny(settings_t *s, const uint16_t id, std::mt19937 &random)
+{
+    const struct settingInfo *info = settings_info(id);
+    uint8_t data[256];
+
+    if ((info->flags & SETTING_READ_ONLY) != 0)
+        return;
+
+    if ((info->type == SETTING_INT) || (info->type == SETTING_UINT)) {
+        const bool uns = (info->type == SETTING_UINT);
+        const int64_t min = uns ? (uint32_t)info->min : info->min;
+        const int64_t max = uns ? (uint32_t)info->max : info->max;
+        const int64_t steps = (max - min) / info->step;
+        const uint32_t pick = random();
+        const int64_t step = ((pick % 4) == 0) ?
+                                 0 :
+                             ((pick % 4) == 1) ?
+                                 steps :
+                                 (int64_t)random() % (steps + 1);
+        // Some refuse more than the range tells: the old value stays then
+        settings_setNumber(s, id, min + (step * info->step));
+        return;
+    }
+
+    const bool text = (info->type == SETTING_STRING);
+    size_t len = (size_t)info->max;
+    REQUIRE(len < sizeof(data));
+    if (text)
+        len = ((random() % 2) == 0) ? len - 1 : random() % len;
+    static const char special[] = " \"\\;#[=";
+    for (size_t i = 0; i < len; i++) {
+        data[i] = (uint8_t)random();
+        if (text)
+            data[i] = ((random() % 2) == 0) ?
+                          (uint8_t)special[random() % strlen(special)] :
+                          (uint8_t)(' ' + (data[i] % 95));
+        if (text && ((info->flags & SETTING_DIGITS) != 0))
+            data[i] = (uint8_t)('0' + (random() % 10));
+    }
+    settings_setData(s, id, data, len);
+}
+
+TEST_CASE("Any settings are read back without a skipped line", "[config]")
+{
+    std::mt19937 random(1);
+    channel_t vfo = cps_getDefaultChannel();
+
+    freshVolume();
+    for (int round = 0; round < 20; round++) {
+        settings_t s = default_settings;
+        for (uint16_t id = 0; id < SETTING_COUNT; id++)
+            setAny(&s, id, random);
+        checkReadBack(s, vfo);
+    }
+}
+
+TEST_CASE("Any VFO is read back without a skipped line", "[config]")
+{
+    std::mt19937 random(2);
+    settings_t s = default_settings;
+    channel_t vfo = cps_getDefaultChannel();
+
+    freshVolume();
+
+    SECTION("switched to another mode with the keys")
+    {
+        // Only the mode changes: its fields are what the last mode left
+        for (uint8_t mode = OPMODE_NONE; mode <= OPMODE_SONDE; mode++) {
+            vfo = cps_getDefaultChannel();
+            vfo.mode = mode;
+            s.dualVfoB = vfo;
+            checkReadBack(s, vfo);
+        }
+        vfo = cps_getDefaultChannel();
+        vfo.mode = OPMODE_DMR;
+        REQUIRE(format(&vfo, "timeslot") == "1");
+    }
+    SECTION("holding anything")
+    {
+        for (int round = 0; round < 60; round++) {
+            uint8_t raw[sizeof(channel_t)];
+            for (uint8_t &byte : raw)
+                byte = (uint8_t)random();
+            memcpy(&vfo, raw, sizeof(vfo));
+            vfo.mode = (uint8_t)(round % (OPMODE_SONDE + 2));
+            for (char &c : vfo.name)
+                c = (char)(' ' + (random() % 95));
+            if ((round % 8) == 0)
+                vfo.tx_frequency = 0;
+            s.dualVfoB = vfo;
+            checkReadBack(s, vfo);
+        }
+    }
 }
 
 TEST_CASE("A save that is stopped leaves the old file", "[config]")

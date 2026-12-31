@@ -106,21 +106,31 @@ static bool isDmr(const channel_t *ch)
 }
 
 /*
- * "off", a CTCSS tone in Hz with one decimal, or a DCS code.
+ * "off", a CTCSS tone in Hz with one decimal, or a DCS code. A tone out of
+ * its table, left by another mode in the same bytes, is off: no reader would
+ * take it.
  */
 static void formatTone(char *buf, const bool on, const uint8_t type,
                        const uint8_t index)
 {
-    if (!on) {
+    if (!on || !dcs_toneValid(type, index)) {
         strcpy(buf, "off");
     } else if (type == TONE_CTCSS) {
-        const uint16_t tone = (index < CTCSS_FREQ_NUM) ? ctcss_tone[index] : 0;
+        const uint16_t tone = ctcss_tone[index];
         snprintf(buf, CHTEXT_VALUE_MAX, "%u.%u", tone / 10U, tone % 10U);
     } else {
-        const uint16_t code = (index < DCS_CODE_NUM) ? dcs_codes[index] : 0;
-        snprintf(buf, CHTEXT_VALUE_MAX, "D%03o%c", code,
+        snprintf(buf, CHTEXT_VALUE_MAX, "D%03o%c", dcs_codes[index],
                  (type == TONE_DCS_INV) ? 'I' : 'N');
     }
+}
+
+/*
+ * A frequency in Hz; nothing for none, which a reader refuses.
+ */
+static void formatFrequency(char *buf, const freq_t frequency)
+{
+    if (frequency != 0)
+        snprintf(buf, CHTEXT_VALUE_MAX, "%lu", (unsigned long)frequency);
 }
 
 /*
@@ -131,7 +141,7 @@ static void formatText(char *buf, const char *text)
 {
     size_t len = 0;
 
-    while ((len < CPS_STR_SIZE) && (len < (CHTEXT_VALUE_MAX - 1))
+    while ((len < (CPS_STR_SIZE - 1)) && (len < (CHTEXT_VALUE_MAX - 1))
            && (text[len] >= ' ') && (text[len] <= '~')) {
         buf[len] = text[len];
         len++;
@@ -154,12 +164,10 @@ void chtext_format(const channel_t *ch, const size_t field, char *buf)
             strcpy(buf, chtext_modeName(ch->mode));
             break;
         case F_RX_HZ:
-            snprintf(buf, CHTEXT_VALUE_MAX, "%lu",
-                     (unsigned long)ch->rx_frequency);
+            formatFrequency(buf, ch->rx_frequency);
             break;
         case F_TX_HZ:
-            snprintf(buf, CHTEXT_VALUE_MAX, "%lu",
-                     (unsigned long)ch->tx_frequency);
+            formatFrequency(buf, ch->tx_frequency);
             break;
         case F_BANDWIDTH:
             strcpy(buf, (ch->bandwidth == BW_25) ? "25" : "12.5");
@@ -189,8 +197,10 @@ void chtext_format(const channel_t *ch, const size_t field, char *buf)
                 snprintf(buf, CHTEXT_VALUE_MAX, "%u", ch->dmr.txColorCode);
             break;
         case F_TIMESLOT:
+            // A VFO switched to DMR holds 0 until a slot is chosen: slot 1,
+            // as dmrCall_slot() has it
             if (dmr)
-                snprintf(buf, CHTEXT_VALUE_MAX, "%u", ch->dmr.dmr_timeslot);
+                strcpy(buf, (ch->dmr.dmr_timeslot == 2) ? "2" : "1");
             break;
         case F_RX_CAN:
             if (m17)
