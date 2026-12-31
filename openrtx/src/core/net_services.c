@@ -6,7 +6,9 @@
 
 #include "hwconfig.h"
 #include "core/net_services.h"
+#include "core/fs.h"
 #include "core/http_server.h"
+#include "core/net_address.h"
 #include "core/netcard.h"
 #include "core/settings.h"
 #include "core/state.h"
@@ -207,7 +209,7 @@ size_t netServices_tcp(const uint32_t srcIp, const uint8_t *seg,
     if (ns != NULL)
         answer = tcp_input(&ns->tcp, srcIp, seg, len, now, out);
     else
-        answer = tcp_refuse(NETCARD_RADIO_IP, srcIp, seg, len, out);
+        answer = tcp_refuse(netAddress_radio(), srcIp, seg, len, out);
     pthread_mutex_unlock(&mutex);
 
     return answer;
@@ -238,10 +240,27 @@ void netServices_pause(const uint32_t ms)
     pthread_mutex_unlock(&mutex);
 }
 
+void netServices_readHosts(void)
+{
+    struct fsFile *file;
+
+    if (fs_open(&file, NET_ADDRESS_FILE, FS_O_READ) < 0)
+        return;
+
+    char *text = (char *)malloc(NET_ADDRESS_FILE_MAX);
+    if (text != NULL) {
+        const ssize_t len = fs_read(file, text, NET_ADDRESS_FILE_MAX);
+        if (len > 0)
+            netAddress_addHosts(text, len);
+    }
+    free(text);
+    fs_close(file);
+}
+
 static uint32_t linkIp(const uint8_t link)
 {
     return (link == NET_LINK_AIR) ? NETCARD_IP(state.settings.dmr_id) :
-                                    NETCARD_RADIO_IP;
+                                    netAddress_radio();
 }
 
 static void release(void)

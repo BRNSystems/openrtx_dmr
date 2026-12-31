@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/net_address.h"
 #include "core/net_hostlink.h"
 #include "core/net_services.h"
 #include "core/netcard.h"
@@ -89,6 +90,12 @@ int netbridge_start(const uint32_t ownId, const uint8_t *mac)
         free(b);
         return ret;
     }
+#ifdef CONFIG_NET_SERVICES
+    netAddress_set(state.settings.netAddress, state.settings.netIp, ownId);
+    netServices_readHosts();
+#else
+    netAddress_set(NET_ADDRESS_ID, "", ownId);
+#endif
     netcard_init(&b->net, ownId, mac);
 
     pthread_mutex_lock(&mutex);
@@ -128,6 +135,7 @@ static void queueTx(const struct netcardResult *result)
         struct packet *p = &br->tx[(br->txRd + br->txCount) % TX_PACKETS];
         p->dst = result->dst;
         p->len = netcard_fragment(result->data, result->len, i, p->data);
+        netAddress_toAir(p->data, p->len);
         br->txCount++;
     }
     pthread_mutex_unlock(&mutex);
@@ -195,13 +203,14 @@ size_t netbridge_fromPc(const uint8_t *frame, const size_t len, uint8_t *out)
  */
 static size_t endTx(const int result, uint8_t *out)
 {
-    const struct packet *p = &br->tx[br->txRd];
+    struct packet *p = &br->tx[br->txRd];
     size_t len = 0;
 
     if (result != 0) {
         enum netcardRefusal why = NETCARD_HOST_UNREACHABLE;
         if ((result == -EPERM) || (result == -EACCES))
             why = NETCARD_PROHIBITED;
+        netAddress_toCable(p->data, p->len);
         len = netcard_refuse(&br->net, p->data, p->len, why, out);
     }
 

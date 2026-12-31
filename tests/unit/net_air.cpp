@@ -806,3 +806,23 @@ TEST_CASE("Host link by radio", "[net_air]")
         REQUIRE_FALSE(netHostlink_active(true));
     }
 }
+
+TEST_CASE("Page by radio under the address the other PC has for it",
+          "[net_air]")
+{
+    Radio radio;
+
+    strcpy(state.settings.netIp, "44.1.2.3/24");
+    const std::string low = std::to_string((OWN >> 8) & 0xFF) + "."
+                          + std::to_string(OWN & 0xFF);
+    for (const std::string &host :
+         { "10.184." + low, std::string("44.1.2.3"), std::string("44.1.2.4"),
+           std::string("radio.example") }) {
+        INFO(host);
+        Peer peer(radio, "GET /radio/status.json HTTP/1.1\r\nHost: " + host
+                             + "\r\n\r\n");
+        REQUIRE(peer.run(120000));
+        const bool own = (host != "44.1.2.4") && (host != "radio.example");
+        REQUIRE((peer.received.find(" 200 ") != std::string::npos) == own);
+    }
+}

@@ -83,6 +83,8 @@ enum toneTailTime {
  */
 #define SETTINGS_NET_PASSWORD_MIN 6
 #define SETTINGS_NET_PASSWORD_MAX 20
+#define SETTINGS_NET_IP_MIN 7  ///< "1.2.3.4"
+#define SETTINGS_NET_IP_MAX 18 ///< "255.255.255.255/24"
 
 /**
  * Tuning settings: limits, and defaults that keep today's behaviour
@@ -401,7 +403,8 @@ typedef struct
     uint16_t netPages;                   // Bit per enum netPage: may be read
     uint8_t netAirTime     : 3,          // Longest TX, enum scriptTxTime
             netAirShare    : 3,          // Share of time, enum scriptTxShare
-            _reservedNw2   : 2;
+            netAddress     : 2;          // enum netAddressing, USB Network
+    char    netIp[SETTINGS_NET_IP_MAX + 1]; // Own address, "44.1.2.3/24"
 #endif
 }
 __attribute__((packed)) settings_t;
@@ -895,6 +898,16 @@ enum netServices {
     NET_SERVICES_WEB,     ///< The web pages.
     NET_SERVICES_TEST,    ///< And echo, discard, chargen and the time.
     NET_SERVICES_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * IP addresses on USB Network, settings_t.netAddress.
+ */
+enum netAddressing {
+    NET_ADDRESS_ID = 0,  ///< Radio N is 12.N.
+    NET_ADDRESS_PRIVATE, ///< 10.184 and the lower 16 bits of the ID.
+    NET_ADDRESS_OWN,     ///< settings_t.netIp, and the user's list.
+    NET_ADDRESS_NUM,     ///< Number of choices, not a choice.
 };
 
 /**

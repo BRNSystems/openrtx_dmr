@@ -14,6 +14,8 @@
 #include "core/hostlink.h"
 #include "core/net_auth.h"
 #include "core/net_services.h"
+#include "core/inet.h"
+#include "core/net_address.h"
 #include "core/net_hostlink.h"
 #include "core/netbridge.h"
 #include "core/netcard.h"
@@ -52,6 +54,9 @@ void sleepFor(unsigned int, unsigned int)
 // The services, seen from here: port 7 echoes, the rest is closed
 static std::vector<uint8_t> segment; ///< The next one to send.
 
+void netServices_readHosts(void)
+{
+}
 uint32_t netServices_random(void)
 {
     return 4;
@@ -534,7 +539,7 @@ TEST_CASE("Network bridge sends a long packet whole or not at all",
     for (uint8_t i = 1; i <= 3; i++)
         b.send(PEER_ID, 7, 10, i);
     REQUIRE(b.send(PEER_ID, 7, 1472, 9) == 0);
-    REQUIRE(b.send(PEER_ID, 7, 900, 4) == 0); // Two fragments fit
+    REQUIRE(b.send(PEER_ID, 7, 900) == 0); // Two fragments fit
 
     const uint16_t lengths[] = { 38, 38, 38, 500, 448 };
     for (uint16_t len : lengths) {
@@ -614,4 +619,76 @@ TEST_CASE("Network bridge gives packets to confirm together", "[netbridge]")
     }
     b.poll(1000);
     REQUIRE(netbridge_takeTx(&b.pkt) == false);
+}
+
+static uint32_t get(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3];
+}
+
+TEST_CASE("Network bridge translates the addresses of the PC", "[netbridge]")
+{
+    static constexpr uint32_t PC = 0x0AB837FC;   // 10.184.55.252
+    static constexpr uint32_t PEER = 0x0AB837FD; // 10.184.55.253
+    static constexpr size_t SRC = 14 + 12;       // Of a frame
+    Bridge b;
+
+    netbridge_stop();
+    state.settings.netAddress = NET_ADDRESS_PRIVATE;
+    REQUIRE(netbridge_start(OWN_ID, MAC) == 0);
+
+    // The frame of the test has 12.x addresses, and no UDP checksum
+    std::vector<uint8_t> f = frame(OWN_ID, PEER_ID, 7, 40, 0x55);
+    const std::vector<uint8_t> wire(f.begin() + 14, f.end());
+    netAddress_toCable(f.data() + 14, f.size() - 14);
+    REQUIRE(get(f.data() + SRC) == PC);
+    REQUIRE(get(f.data() + SRC + 4) == PEER);
+
+    SECTION("sent, and received")
+    {
+        REQUIRE(netbridge_fromPc(f.data(), f.size(), b.out) == 0);
+        b.poll(1000);
+        REQUIRE(netbridge_takeTx(&b.pkt));
+        REQUIRE(b.pkt.dst == PEER_ID);
+        REQUIRE(get(b.pkt.data + 12) == (0x0C000000 | OWN_ID));
+        REQUIRE(get(b.pkt.data + 16) == (0x0C000000 | PEER_ID));
+        REQUIRE(inet_checksum(b.pkt.data, 20) == 0);
+        netbridge_txDone(0);
+
+        const std::vector<uint8_t> in = frame(PEER_ID, OWN_ID, 7, 40, 0x66);
+        struct dmrDataPacket pkt = {};
+        pkt.src = PEER_ID;
+        pkt.dst = OWN_ID;
+        pkt.sap = DMR_SAP_IP;
+        pkt.len = in.size() - 14;
+        memcpy(pkt.data, in.data() + 14, pkt.len);
+        netbridge_rx(&pkt, OWN_ID);
+        REQUIRE(b.poll(1000) == in.size());
+        REQUIRE(get(b.out + SRC) == PEER);
+        REQUIRE(get(b.out + SRC + 4) == PC);
+        REQUIRE(inet_checksum(b.out + 14, 20) == 0);
+    }
+    SECTION("refused, with the addresses the PC knows")
+    {
+        level = -60;
+        REQUIRE(netbridge_fromPc(f.data(), f.size(), b.out) == 0);
+        REQUIRE(b.poll(11000) != 0);
+        REQUIRE(b.refused(NETCARD_HOST_UNREACHABLE));
+        REQUIRE(get(b.out + SRC + 4) == PC);
+        REQUIRE(get(b.out + 42 + 12) == PC);
+        REQUIRE(get(b.out + 42 + 16) == PEER);
+        REQUIRE(inet_checksum(b.out + 34, 8 + 28) == 0);
+    }
+    SECTION("an address of the home network is not sent")
+    {
+        f[14 + 17] = 1; // 10.1.55.253
+        f[14 + 10] = f[14 + 11] = 0;
+        const uint16_t sum = inet_checksum(f.data() + 14, 20);
+        f[14 + 10] = sum >> 8;
+        f[14 + 11] = sum & 0xFF;
+        REQUIRE(netbridge_fromPc(f.data(), f.size(), b.out) == 0);
+        b.poll(1000);
+        REQUIRE(netbridge_takeTx(&b.pkt) == false);
+    }
+    netAddress_set(NET_ADDRESS_ID, "", OWN_ID);
 }

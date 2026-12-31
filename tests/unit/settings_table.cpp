@@ -312,6 +312,8 @@ static const char *const NAMES[] = {
     "net_air_contacts",
     "net_air_time",
     "net_air_share",
+    "net_address",
+    "net_ip",
 };
 
 static bool isNumber(const struct settingInfo *info)
@@ -587,6 +589,11 @@ TEST_CASE("Settings table strings and bytes", "[settings]")
     REQUIRE(settings_setData(&s, SETTING_NET_PASSWORD, password, 21)
             == -EINVAL);
     REQUIRE(strcmp(s.netPassword, "correct horse batter") == 0);
+
+    const uint8_t ip[] = "44.128.100.200/24";
+    REQUIRE(settings_setData(&s, SETTING_NET_IP, ip, sizeof(ip) - 1) == 0);
+    REQUIRE(strcmp(s.netIp, "44.128.100.200/24") == 0);
+    REQUIRE(settings_setData(&s, SETTING_NET_IP, ip, 0) == 0);
 
     const uint8_t name[] = "Gate";
     REQUIRE(settings_setData(&s, SETTING_OOK2_NAME, name, 4) == 0);

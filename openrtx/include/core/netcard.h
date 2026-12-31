@@ -19,9 +19,10 @@ extern "C" {
  * The network a PC sees when the radio is a USB network card, see
  * docs/specs/ip-over-dmr.md: Ethernet frames in, and either an answer of the
  * radio itself (ARP, DHCP, ICMP), a packet for a service of the radio
- * (core/net_services.h), or an IP packet for another radio. Radio N has the address 12.N, the PC that of the own ID,
- * and the radio itself 12.255.255.1, which is no valid ID. Hardware
- * agnostic; nothing here transmits.
+ * (core/net_services.h), or an IP packet for another radio. Radio N has the
+ * address 12.N, the PC that of the own ID and the radio itself 12.255.255.1,
+ * which is no valid ID, or others at the cable (core/net_address.h, to be
+ * set first). Hardware agnostic; nothing here transmits.
  */
 
 #define NETCARD_FRAME_MAX 1514     ///< Bytes of an Ethernet frame.
@@ -42,7 +43,8 @@ enum netcardAction {
     NETCARD_DROP = 0, ///< Nothing.
     NETCARD_REPLY,    ///< Send the answer, a frame, to the PC.
     NETCARD_SEND,     ///< Transmit data, an IP packet, to radio dst: in
-                      ///< fragments when it is longer than NETCARD_MTU.
+                      ///< fragments when it is longer than NETCARD_MTU, and
+                      ///< with the addresses of the air.
     NETCARD_UDP,      ///< data came for a UDP port of the radio.
     NETCARD_TCP,      ///< data is a TCP segment for the radio.
 };

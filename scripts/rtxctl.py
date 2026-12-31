@@ -397,6 +397,7 @@ KEYS.update({
 DEFAULT_PORTS = ("/tmp/openrtx_hostlink", "/dev/ttyACM0")
 # The radio itself while it is a USB network card, core/netcard.h
 RADIO_ADDRESS = "12.255.255.1"
+CABLE_ADDRESSES = (RADIO_ADDRESS, "10.184.255.1", "127.0.0.1")
 HOSTLINK_UDP_PORT = 4007
 
 # enum hostlinkStatus: Linux errno numbers, whatever the PC runs
@@ -612,7 +613,8 @@ class UdpPort:
     def __init__(self, host: str) -> None:
         self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.socket.connect((host or RADIO_ADDRESS, HOSTLINK_UDP_PORT))
-        self.by_radio = host.startswith("12.") and host != RADIO_ADDRESS
+        # Not the end of a cable, or an own address, which may be either
+        self.by_radio = bool(host) and host not in CABLE_ADDRESSES
         if self.by_radio:
             self.LOGIN_TIMEOUT_S = self.AIR_TIMEOUT_S
         self.key: Optional[bytes] = None  # None: no session

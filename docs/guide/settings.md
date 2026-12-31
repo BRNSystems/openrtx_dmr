@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 248 settings in use.
+There are 250 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -423,6 +423,8 @@ says, in the file, or with `rtxctl.py config set`.
 | USB Network > By radio > Contacts only | `net_air_contacts` | storage | 0 = Off<br>1 = On | 0 = Off | By radio answer only DMR IDs that are in the contacts. An ID is easily forged: this saves time on the air, it protects nothing. |
 | USB Network > By radio > Longest answer | `net_air_time` | storage | 0 = 5 s<br>1 = 10 s<br>2 = 30 s<br>3 = 1 min<br>4 = 2 min<br>5 = 3 min | 1 = 10 s | When a transmission of the services is ended. |
 | USB Network > By radio > Share of time | `net_air_share` | storage | 0 = 1 %<br>1 = 5 %<br>2 = 10 %<br>3 = 25 %<br>4 = 50 % | 2 = 10 % | How much of the time the services and the answers to pings may be on the air, counted over five minutes. After that: silence. |
+| USB Network > Addresses | `net_address` | storage | 0 = 12.ID<br>1 = 10.184<br>2 = Own | 0 = 12.ID | IP addresses on USB Network. 12.ID: radio N is 12.N, as DMR radios do. 10.184: private, 10.184 and the end of the ID, for a PC that needs 12.x. Own: the own address, others from /config/hosts.txt. On the air it is 12.ID always. From the next start of USB Network. |
+| USB Network > Own IP | `net_ip` | storage | text, up to 18 characters | empty | Address of the PC with Addresses on Own, like 44.1.2.3/24. Any is taken; 44.x is for licensed amateurs who were given it. The radio itself is the last one of that network. \* is the dot, # the slash. |
 | USB Network > Web pages > Position | `net_page_position` | storage | 0 = Off<br>1 = On | 0 = Off | Show the GPS position on the web page. Needs the password. |
 | USB Network > Web pages > Messages | `net_page_messages` | storage | 0 = Off<br>1 = On | 0 = Off | Show the messages received and sent on the web page. Needs the password. |
 | USB Network > Web pages > Calls | `net_page_calls` | storage | 0 = Off<br>1 = On | 0 = Off | Show the stations heard and the calls on the web page. Needs the password. |

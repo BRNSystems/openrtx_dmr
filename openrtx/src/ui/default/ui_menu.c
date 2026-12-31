@@ -6,6 +6,7 @@
 
 #include "core/settings_table.h"
 #include "core/settings_help.h"
+#include "core/net_address.h"
 #include "core/http_pages.h"
 #include "core/battery.h"
 #include "core/dcs.h"
@@ -3238,6 +3239,8 @@ uint16_t _ui_usbNetSetting(const uint8_t item)
         [USB_NET_ITEM_ADDRESS] = SETTING_COUNT,
         [USB_NET_ITEM_TX] = SETTING_USB_NET_TX,
 #ifdef CONFIG_NET_SERVICES
+        [USB_NET_ITEM_ADDRESSES] = SETTING_NET_ADDRESS,
+        [USB_NET_ITEM_OWN_IP] = SETTING_NET_IP,
         [USB_NET_ITEM_SERVICES] = SETTING_NET_SERVICES,
         [USB_NET_ITEM_CHANGE] = SETTING_NET_CHANGE,
         [USB_NET_ITEM_PASSWORD] = SETTING_NET_PASSWORD,
@@ -3255,6 +3258,8 @@ static int usbNetName(char *buf, uint8_t max_len, uint8_t index)
         [USB_NET_ITEM_ADDRESS] = "PC",
         [USB_NET_ITEM_TX] = "USB net TX",
 #ifdef CONFIG_NET_SERVICES
+        [USB_NET_ITEM_ADDRESSES] = "Addresses",
+        [USB_NET_ITEM_OWN_IP] = "Own IP",
         [USB_NET_ITEM_SERVICES] = "Services",
         [USB_NET_ITEM_CHANGE] = "Page may change",
         [USB_NET_ITEM_PASSWORD] = "Password",
@@ -3272,15 +3277,16 @@ static int usbNetName(char *buf, uint8_t max_len, uint8_t index)
 
 static void usbNetAddress(char *buf, const uint8_t max_len)
 {
-    const uint32_t id = last_state.settings.dmr_id;
+    const uint32_t ip = netAddress_pc();
 
     if (usbNet_active() == false)
         sniprintf(buf, max_len, "Not started");
-    else if (id == 0)
+    else if (last_state.settings.dmr_id == 0)
         sniprintf(buf, max_len, "No DMR ID");
     else
-        sniprintf(buf, max_len, "12.%u.%u.%u", (unsigned int)((id >> 16) & 0xFF),
-                  (unsigned int)((id >> 8) & 0xFF), (unsigned int)(id & 0xFF));
+        sniprintf(buf, max_len, "%u.%u.%u.%u", (unsigned int)(ip >> 24),
+                  (unsigned int)((ip >> 16) & 0xFF),
+                  (unsigned int)((ip >> 8) & 0xFF), (unsigned int)(ip & 0xFF));
 }
 
 #ifdef CONFIG_NET_SERVICES
@@ -3289,7 +3295,7 @@ static void usbNetAddress(char *buf, const uint8_t max_len)
  */
 static void usbNetPassword(char *buf, const uint8_t max_len)
 {
-    if (radioUi->edit_mode)
+    if (radioUi->edit_mode && (radioUi->menu_selected == USB_NET_ITEM_PASSWORD))
         sniprintf(buf, max_len, "%s", radioUi->new_sms_text);
     else
         sniprintf(buf, max_len, "%s",
@@ -3309,6 +3315,13 @@ static int usbNetValue(char *buf, uint8_t max_len, uint8_t index)
         case USB_NET_ITEM_PASSWORD:
             usbNetPassword(buf, max_len);
             return 0;
+        case USB_NET_ITEM_OWN_IP:
+            sniprintf(buf, max_len, "%s",
+                      (radioUi->edit_mode
+                       && (radioUi->menu_selected == USB_NET_ITEM_OWN_IP)) ?
+                          radioUi->new_sms_text :
+                          last_state.settings.netIp);
+            return 0;
         case USB_NET_ITEM_PAGES:
         case USB_NET_ITEM_AIR:
             buf[0] = '\0';
@@ -3322,13 +3335,19 @@ static int usbNetValue(char *buf, uint8_t max_len, uint8_t index)
 
 void _ui_drawUsbNet(ui_state_t *ui_state)
 {
+    const char *title = currentLanguage->usbNet;
+
     radioUi = ui_state;
+#ifdef CONFIG_NET_SERVICES
+    if (ui_state->edit_mode)
+        title = (ui_state->menu_selected == USB_NET_ITEM_OWN_IP) ?
+                    "* is .   # is /" :
+                    "6 to 20 letters";
+#endif
 
     gfx_clearScreen();
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-              theme_color(THEME_TEXT), "%s",
-              ui_state->edit_mode ? "6 to 20 letters" :
-                                    currentLanguage->usbNet);
+              theme_color(THEME_TEXT), "%s", title);
     _ui_drawMenuListValue(ui_state, ui_state->menu_selected, usbNetName,
                           usbNetValue);
 }

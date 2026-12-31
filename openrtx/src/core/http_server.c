@@ -5,6 +5,7 @@
  */
 
 #include "core/http_server.h"
+#include "core/net_address.h"
 #include "core/fs.h"
 #include "core/net_guard.h"
 #include "core/sha256.h"
@@ -94,9 +95,7 @@ void httpServer_init(struct httpServer *h, uint32_t (*random)(void),
 {
     memset(h, 0x00, sizeof(*h));
     h->air = air;
-    sniprintf(h->host, sizeof(h->host), "%u.%u.%u.%u", (unsigned int)(ip >> 24),
-              (unsigned int)((ip >> 16) & 0xFF),
-              (unsigned int)((ip >> 8) & 0xFF), (unsigned int)(ip & 0xFF));
+    h->ip = ip;
     httpAuth_init(&h->auth, random);
     const unsigned long high = random();
     const unsigned long low = random();
@@ -133,17 +132,23 @@ static bool changesOn(const struct httpServer *h)
 
 /*
  * Whether a text is the radio's address, with the port or without, up to an
- * end character.
+ * end character. By radio the PC of the other station may know another one.
  */
 static bool isOwnHost(const struct httpServer *h, const char *text,
                       const char *ends)
 {
     static const char port[] = ":80";
-    const size_t len = strlen(h->host);
+    uint32_t ip;
 
-    if (strncmp(text, h->host, len) != 0)
+    text = netAddress_read(text, &ip);
+    if (text == NULL)
         return false;
-    text += len;
+    if ((ip != h->ip)
+        && ((h->air == false)
+            || (netAddress_isOwn(ip, state.settings.dmr_id,
+                                 state.settings.netIp)
+                == false)))
+        return false;
     if (strncmp(text, port, sizeof(port) - 1) == 0)
         text += sizeof(port) - 1;
 

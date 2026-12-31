@@ -57,6 +57,12 @@ int netServices_udp(const uint8_t link, const uint16_t srcPort,
                     uint8_t *out);
 
 /**
+ * Read the user's list of stations into core/net_address.h. No file is no
+ * list.
+ */
+void netServices_readHosts(void);
+
+/**
  * Link thread: a TCP segment to the radio's own address, from a single
  * station.
  *

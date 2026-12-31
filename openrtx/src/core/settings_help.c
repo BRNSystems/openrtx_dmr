@@ -1156,6 +1156,19 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "How much of the time the services and the answers to pings may be "
           "on the air, counted over five minutes. After that: silence.",
           "1 %|5 %|10 %|25 %|50 %"),
+    [SETTING_NET_ADDRESS] =
+        H(NW "Addresses",
+          "IP addresses on USB Network. 12.ID: radio N is 12.N, as DMR radios "
+          "do. 10.184: private, 10.184 and the end of the ID, for a PC that "
+          "needs 12.x. Own: the own address, others from /config/hosts.txt. "
+          "On the air it is 12.ID always. From the next start of USB Network.",
+          "12.ID|10.184|Own"),
+    [SETTING_NET_IP] =
+        H(NW "Own IP",
+          "Address of the PC with Addresses on Own, like 44.1.2.3/24. Any is "
+          "taken; 44.x is for licensed amateurs who were given it. The radio "
+          "itself is the last one of that network. * is the dot, # the slash.",
+          NULL),
     [SETTING_NET_PAGE(NET_PAGE_POSITION)] =
         H(NWP "Position",
           "Show the GPS position on the web page. Needs the password.",

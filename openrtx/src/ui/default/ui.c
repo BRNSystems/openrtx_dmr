@@ -127,6 +127,7 @@
 #endif
 #ifdef CONFIG_FILE_BROWSER
 #include "core/fs.h"
+#include "core/net_address.h"
 #endif
 #ifdef CONFIG_OOK
 #include <errno.h>
@@ -3146,6 +3147,45 @@ static void _ui_netStepKey(const kbd_msg_t msg, const uint16_t id)
 
 #ifdef CONFIG_NET_SERVICES
 /*
+ * Typing the own address, with * for the dot and # for the slash. One that
+ * is not valid is not taken and stays to go on with.
+ */
+static void _ui_netIpKey(const kbd_msg_t msg)
+{
+    char *buf = ui_state.new_sms_text;
+    const size_t len = strlen(buf);
+    char c = '\0';
+
+    if (msg.keys & KEY_ESC) {
+        ui_state.edit_mode = false;
+    } else if (msg.keys & KEY_ENTER) {
+        uint32_t ip;
+        uint32_t mask;
+        if (((len == 0) || netAddress_parse(buf, &ip, &mask))
+            && (settings_setData(&state.settings, SETTING_NET_IP,
+                                 (const uint8_t *)buf, len)
+                == 0))
+            ui_state.edit_mode = false;
+    } else if (msg.keys & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) {
+        if (len > 0)
+            buf[len - 1] = '\0';
+    } else if (msg.keys & KEY_STAR) {
+        c = '.';
+    } else if (msg.keys & KEY_HASH) {
+        c = '/';
+    } else if (input_isNumberPressed(msg)) {
+        c = '0' + input_getPressedNumber(msg);
+    }
+    if ((c != '\0') && (len < SETTINGS_NET_IP_MAX)) {
+        buf[len] = c;
+        buf[len + 1] = '\0';
+    }
+
+    if (ui_state.edit_mode == false)
+        memset(buf, 0, sizeof(ui_state.new_sms_text));
+}
+
+/*
  * Typing the network password: nothing typed removes it, one too short is
  * not taken and stays to go on with.
  */
@@ -3189,7 +3229,17 @@ static void _ui_usbNetKey(const kbd_msg_t msg)
 {
 #ifdef CONFIG_NET_SERVICES
     if (ui_state.edit_mode) {
-        _ui_netPasswordKey(msg);
+        if (ui_state.menu_selected == USB_NET_ITEM_OWN_IP)
+            _ui_netIpKey(msg);
+        else
+            _ui_netPasswordKey(msg);
+        return;
+    }
+    if ((msg.keys & KEY_ENTER)
+        && (ui_state.menu_selected == USB_NET_ITEM_OWN_IP)) {
+        sniprintf(ui_state.new_sms_text, sizeof(ui_state.new_sms_text), "%s",
+                  state.settings.netIp);
+        ui_state.edit_mode = true;
         return;
     }
     if ((msg.keys & KEY_ENTER)

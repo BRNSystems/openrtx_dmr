@@ -5,6 +5,7 @@
  */
 
 #include "core/inet.h"
+#include "core/net_address.h"
 #include "core/netcard.h"
 
 #include <string.h>
@@ -16,9 +17,6 @@
 #define ARP_BYTES 28
 #define FRAME_MIN 60            ///< Shortest Ethernet frame, without its FCS.
 
-#define NETWORK 0x0C000000U     ///< 12.0.0.0/8, radio N is 12.N.
-#define NETWORK_MASK 0xFF000000U
-#define PC_IP_NO_ID 0x0CFFFF02U ///< 12.255.255.2, without an own ID.
 #define IP_BROADCAST 0xFFFFFFFFU
 #define IP_DONT_FRAGMENT 0x4000
 #define IP_FRAGMENT_MASK 0x3FFF ///< More fragments, and the offset.
@@ -102,20 +100,14 @@ static void putBe32(uint8_t *p, const uint32_t value)
     putBe16(p + 2, value & 0xFFFF);
 }
 
-static uint32_t pcIp(const struct netcard *net)
-{
-    return (net->ownId != 0) ? (NETWORK | net->ownId) : PC_IP_NO_ID;
-}
-
 /*
  * True for the address of a single radio other than the own one.
  */
 static bool isOtherRadio(const struct netcard *net, const uint32_t ip)
 {
-    const uint32_t id = ip & ~NETWORK_MASK;
+    const uint32_t id = netAddress_toId(ip);
 
-    return ((ip & NETWORK_MASK) == NETWORK) && (id != 0)
-        && (id <= NETCARD_ID_MAX) && (id != net->ownId);
+    return (id != 0) && (id != net->ownId);
 }
 
 /*
@@ -168,7 +160,7 @@ static size_t closeIp(struct netcard *net, uint8_t *out,
     putBe16(ip + 4, net->ipId++);
     ip[8] = IP_TTL;
     ip[9] = protocol;
-    putBe32(ip + 12, NETCARD_RADIO_IP);
+    putBe32(ip + 12, netAddress_radio());
     putBe32(ip + 16, dst);
     putBe16(ip + 10, inet_checksum(ip, IP_HEADER));
 
@@ -206,7 +198,7 @@ static size_t answerArp(const struct netcard *net, const uint8_t *arp,
         return 0;
 
     const uint32_t wanted = getBe32(arp + 24);
-    if ((wanted != NETCARD_RADIO_IP) && (isOtherRadio(net, wanted) == false))
+    if ((wanted != netAddress_radio()) && (isOtherRadio(net, wanted) == false))
         return 0;
 
     uint8_t *out = answer + ETH_HEADER;
@@ -257,8 +249,7 @@ static uint8_t *putOption32(uint8_t *p, const enum dhcpOption option,
 /*
  * Type of the answer to a DHCP message, 0 for none.
  */
-static uint8_t dhcpAnswerType(const struct netcard *net, const uint8_t *msg,
-                              const size_t len)
+static uint8_t dhcpAnswerType(const uint8_t *msg, const size_t len)
 {
     const uint8_t *type = dhcpOption(msg, len, OPTION_TYPE, 1);
     const uint8_t *server = dhcpOption(msg, len, OPTION_SERVER, 4);
@@ -275,11 +266,11 @@ static uint8_t dhcpAnswerType(const struct netcard *net, const uint8_t *msg,
             return DHCP_ACK;
 
         case DHCP_REQUEST: {
-            if ((server != NULL) && (getBe32(server) != NETCARD_RADIO_IP))
+            if ((server != NULL) && (getBe32(server) != netAddress_radio()))
                 return 0;
             // A renewal has the address in use, ciaddr, instead
             const uint32_t ip = getBe32((wanted != NULL) ? wanted : msg + 12);
-            return (ip == pcIp(net)) ? DHCP_ACK : DHCP_NAK;
+            return (ip == netAddress_pc()) ? DHCP_ACK : DHCP_NAK;
         }
 
         default:
@@ -298,7 +289,7 @@ static size_t answerDhcp(struct netcard *net, const uint8_t *msg,
         || (getBe32(msg + DHCP_FIXED) != DHCP_COOKIE))
         return 0;
 
-    const uint8_t type = dhcpAnswerType(net, msg, len);
+    const uint8_t type = dhcpAnswerType(msg, len);
     if (type == 0)
         return 0;
 
@@ -316,17 +307,17 @@ static size_t answerDhcp(struct netcard *net, const uint8_t *msg,
     if (inform)
         memcpy(out + 12, msg + 12, 4);
     else if (type != DHCP_NAK)
-        putBe32(out + 16, pcIp(net));
+        putBe32(out + 16, netAddress_pc());
 
     uint8_t *p = out + DHCP_OPTIONS;
     *p++ = OPTION_TYPE;
     *p++ = 1;
     *p++ = type;
-    p = putOption32(p, OPTION_SERVER, NETCARD_RADIO_IP);
+    p = putOption32(p, OPTION_SERVER, netAddress_radio());
     if (type != DHCP_NAK) {
         if (inform == false)
             p = putOption32(p, OPTION_LEASE, DHCP_LEASE_S);
-        p = putOption32(p, OPTION_MASK, NETWORK_MASK);
+        p = putOption32(p, OPTION_MASK, netAddress_mask());
         *p++ = OPTION_MTU;
         *p++ = 2;
         putBe16(p, NETCARD_MTU);
@@ -429,14 +420,13 @@ static int udpLength(const uint8_t *ip, const uint8_t *udp, const size_t size)
  * A packet for a service: from the PC itself only, but for the host link,
  * which has its password. A network behind the PC gets no answer.
  */
-static void forService(const struct netcard *net, const uint8_t *ip,
-                       const uint8_t *payload, const size_t len,
-                       struct netcardResult *result)
+static void forService(const uint8_t *ip, const uint8_t *payload,
+                       const size_t len, struct netcardResult *result)
 {
     result->srcIp = getBe32(ip + 12);
     result->data = payload;
     result->len = len;
-    const bool fromPc = (result->srcIp == pcIp(net));
+    const bool fromPc = (result->srcIp == netAddress_pc());
 
     if (ip[9] == IP_TCP) {
         if (fromPc)
@@ -479,12 +469,12 @@ static struct netcardResult forUs(struct netcard *net, const uint8_t *ip,
         && (getBe16(payload + 2) == PORT_DHCP_SERVER)) {
         answerLen = answerDhcp(net, payload + UDP_HEADER,
                                udpLength(ip, payload, size), answer);
-    } else if (getBe32(ip + 16) == NETCARD_RADIO_IP) {
+    } else if (getBe32(ip + 16) == netAddress_radio()) {
         if (ip[9] == IP_ICMP)
             answerLen = answerPing(net, payload, size, getBe32(ip + 12),
                                    answer);
         else if ((ip[9] == IP_UDP) || (ip[9] == IP_TCP))
-            forService(net, ip, payload, size, &result);
+            forService(ip, payload, size, &result);
         else
             answerLen = netcard_refuse(net, ip, len, NETCARD_NO_PROTOCOL,
                                        answer);
@@ -540,11 +530,11 @@ struct netcardResult netcard_fromPc(struct netcard *net, const uint8_t *frame,
         return result;
 
     const uint32_t dst = getBe32(data + 16);
-    if ((dst == NETCARD_RADIO_IP) || (dst == IP_BROADCAST))
+    if ((dst == netAddress_radio()) || (dst == IP_BROADCAST))
         return forUs(net, data, size, answer);
 
     // Only from our own address, and never a broadcast or a talkgroup
-    if ((net->ownId == 0) || (getBe32(data + 12) != pcIp(net))
+    if ((net->ownId == 0) || (getBe32(data + 12) != netAddress_pc())
         || (isOtherRadio(net, dst) == false))
         return result;
 
@@ -568,7 +558,7 @@ struct netcardResult netcard_fromPc(struct netcard *net, const uint8_t *frame,
     result.action = NETCARD_SEND;
     result.data = data;
     result.len = size;
-    result.dst = dst & ~NETWORK_MASK;
+    result.dst = netAddress_toId(dst);
     return result;
 }
 
@@ -630,11 +620,16 @@ size_t netcard_fromRadio(struct netcard *net, const uint8_t *packet,
 {
     const size_t size = ipLength(packet, len);
 
-    if ((size == 0) || (size > (NETCARD_FRAME_MAX - ETH_HEADER))
-        || (isOtherRadio(net, getBe32(packet + 12)) == false))
+    if ((size == 0) || (size > (NETCARD_FRAME_MAX - ETH_HEADER)))
+        return 0;
+
+    const uint32_t src = getBe32(packet + 12);
+    const uint32_t id = src - NETCARD_IP(0);
+    if ((src < NETCARD_IP(1)) || (id > NETCARD_ID_MAX) || (id == net->ownId))
         return 0;
 
     memcpy(out + ETH_HEADER, packet, size);
+    netAddress_toCable(out + ETH_HEADER, size);
     return closeFrame(net, out, ETHER_IPV4, ETH_HEADER + size);
 }
 

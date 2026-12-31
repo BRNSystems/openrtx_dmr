@@ -441,6 +441,11 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_NET_AIR_KNOWN] = FLAG("net_air_contacts"),
     [SETTING_NET_AIR_TIME] = NUM("net_air_time", 0, SCRIPT_TX_TIMES - 1),
     [SETTING_NET_AIR_SHARE] = NUM("net_air_share", 0, SCRIPT_TX_SHARES - 1),
+    [SETTING_NET_ADDRESS] = NUM("net_address", 0, NET_ADDRESS_NUM - 1),
+    [SETTING_NET_IP] = { .name = "net_ip",
+                         .min = SETTINGS_NET_IP_MIN,
+                         .max = FIELD_SIZE(netIp),
+                         .type = SETTING_STRING },
 };
 // clang-format on
 
@@ -920,6 +925,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->netAirTime;
         case SETTING_NET_AIR_SHARE:
             return s->netAirShare;
+        case SETTING_NET_ADDRESS:
+            return s->netAddress;
         case SETTING_M17_SPEED:
             return s->m17Speed;
         case SETTING_M17_PREAMBLE:
@@ -1548,6 +1555,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_NET_AIR_SHARE:
             s->netAirShare = v;
             break;
+        case SETTING_NET_ADDRESS:
+            s->netAddress = v;
+            break;
         case SETTING_M17_SPEED:
             s->m17Speed = v;
             break;
@@ -1691,6 +1701,8 @@ static const uint8_t *fieldData(const settings_t *s, const uint16_t id)
             return (const uint8_t *)s->pin;
         case SETTING_NET_PASSWORD:
             return (const uint8_t *)s->netPassword;
+        case SETTING_NET_IP:
+            return (const uint8_t *)s->netIp;
         default:
             return (const uint8_t *)&s->dualVfoB;
     }

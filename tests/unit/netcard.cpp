@@ -11,6 +11,8 @@
 #include <vector>
 
 #include "core/netcard.h"
+#include "core/net_address.h"
+#include "core/settings.h"
 
 using Bytes = std::vector<uint8_t>;
 
@@ -114,6 +116,7 @@ struct Card {
 
     explicit Card(const uint32_t ownId = OWN_ID)
     {
+        netAddress_set(NET_ADDRESS_ID, "", ownId);
         netcard_init(&net, ownId, RADIO_MAC);
     }
 
@@ -235,6 +238,30 @@ TEST_CASE("Network card gives the PC its address", "[netcard]")
     Card noId(0);
     REQUIRE(noId.giveIp(dhcp(1, 0)) == NETCARD_REPLY);
     REQUIRE(get(noId.answer + NETCARD_UDP_OFFSET + 16, 4) == 0x0CFFFF02);
+}
+
+TEST_CASE("Network card gives the PC a private address", "[netcard]")
+{
+    static constexpr uint32_t RADIO = 0x0AB8FF01; // 10.184.255.1
+    Card card;
+    const uint8_t *msg = card.answer + NETCARD_UDP_OFFSET;
+
+    netAddress_set(NET_ADDRESS_PRIVATE, "", OWN_ID);
+    const uint32_t pc = 0x0AB80000 | (OWN_ID & 0xFFFF);
+    REQUIRE(card.giveIp(dhcp(1, 0)) == NETCARD_REPLY);
+    REQUIRE(get(card.answer + 26, 4) == RADIO);
+    REQUIRE(get(msg + 16, 4) == pc);
+    REQUIRE(option(card, 54) == RADIO);
+    REQUIRE(option(card, 1) == 0xFFFF0000); // Not all of 10.x
+    REQUIRE(option(card, 3) == 0);
+    // It renews what it had before the setting was changed
+    REQUIRE(card.giveIp(dhcp(3, PC_IP)) == NETCARD_REPLY);
+    REQUIRE(option(card, 53) == 6);
+
+    REQUIRE(card.give(ethernet(0x0806, arp(pc, 0x0A000001))) == NETCARD_DROP);
+    REQUIRE(card.give(ethernet(0x0806, arp(pc, 0x0AB80005)))
+            == NETCARD_REPLY);
+    netAddress_set(NET_ADDRESS_ID, "", OWN_ID);
 }
 
 TEST_CASE("Network card answers a ping to the radio", "[netcard]")
