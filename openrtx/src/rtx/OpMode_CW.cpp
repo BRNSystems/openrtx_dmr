@@ -285,11 +285,16 @@ void OpMode_CW::updateRx(rtxStatus_t *const status)
     char text[16];
     const size_t count = cw_decoder_process(&decoder, block.data, block.len,
                                             text, sizeof(text));
-    size_t length = strnlen(status->cwRxText, sizeof(status->cwRxText));
-    for (size_t i = 0U; (i < count) && (length + 1U < sizeof(status->cwRxText));
-         i++)
-        status->cwRxText[length++] = text[i];
-    status->cwRxText[length] = '\0';
+    static constexpr size_t MAX = sizeof(status->cwRxText) - 1U;
+    size_t length = strnlen(status->cwRxText, MAX);
+    // When it is full the oldest characters go
+    if ((length + count) > MAX) {
+        const size_t drop = length + count - MAX;
+        memmove(status->cwRxText, status->cwRxText + drop, length - drop);
+        length -= drop;
+    }
+    memcpy(status->cwRxText + length, text, count);
+    status->cwRxText[length + count] = '\0';
 }
 
 void OpMode_CW::stopRx()

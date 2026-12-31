@@ -464,3 +464,47 @@ TEST_CASE("A schedule waits for a message of the user", "[schedule]")
     rtx_task();
     rtx_terminate();
 }
+
+TEST_CASE("A VFO read from the file is the one in use", "[own_channel][vfo]")
+{
+    static constexpr freq_t FILE_A = 433600000;
+    static constexpr freq_t FILE_B = 433700000;
+
+    start();
+    channel_t a = state.channel;
+    a.rx_frequency = FILE_A;
+    // Not what was saved last, for the volume is new in each section
+    static freq_t runs = 0;
+    a.tx_frequency = FILE_A + (++runs * 12500);
+    state.settings.dualVfoB = state.channel;
+    state.settings.dualVfoB.rx_frequency = FILE_B;
+    state.settings.dualVfoB.fm.txToneEn = 1;
+    REQUIRE(state_saveSettingsNow(&a) == 0);
+
+    // Both sides are tuned elsewhere meanwhile
+    state.settings.dualVfoB = state.channel;
+    memset(&state.dualOther, 0, sizeof(state.dualOther));
+    state.dualOther.channel = state.channel;
+    state.dualOther.vfo = state.channel;
+    const channel_t &other = state.dualOther.channel;
+
+    SECTION("with side A shown")
+    {
+        state.dualSideB = 0;
+        REQUIRE(state_reloadSettings(nullptr) == 0);
+        CHECK(state.channel.rx_frequency == FILE_A);
+        CHECK(other.rx_frequency == FILE_B);
+        CHECK(other.fm.txToneEn == 1);
+    }
+    SECTION("with side B shown")
+    {
+        state.dualSideB = 1;
+        REQUIRE(state_reloadSettings(nullptr) == 0);
+        CHECK(state.channel.rx_frequency == FILE_B);
+        CHECK(state.channel.fm.txToneEn == 1);
+        CHECK(other.rx_frequency == FILE_A);
+    }
+
+    state.dualSideB = 0;
+    end();
+}

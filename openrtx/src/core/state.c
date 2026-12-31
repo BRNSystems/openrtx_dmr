@@ -458,6 +458,7 @@ static int reload(struct reload *copy, struct textReport *report,
     gateway_comeBack();
     copy->settings = state.settings;
     ui_hostVfoGet(false, &copy->vfo);
+    ui_hostVfoGet(true, &copy->settings.dualVfoB); // For a file without it
     const uint16_t crc = settingsCrc(&copy->vfo);
     pthread_mutex_unlock(&state_mutex);
 
@@ -473,6 +474,7 @@ static int reload(struct reload *copy, struct textReport *report,
     if (last || (settingsCrc(&vfo) == crc)) {
         state.settings = copy->settings;
         ui_hostVfoSet(false, &copy->vfo);
+        ui_hostVfoSet(true, &copy->settings.dualVfoB);
     } else {
         ret = -EAGAIN;
     }

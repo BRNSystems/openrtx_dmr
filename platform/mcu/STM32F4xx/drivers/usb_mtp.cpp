@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <miosix.h>
+#include "hwconfig.h"
 
 extern "C" {
 #include "usbd_core.h"
@@ -309,7 +310,7 @@ static uint8_t *manufacturerString(uint8_t speed, uint16_t *length)
 static uint8_t *productString(uint8_t speed, uint16_t *length)
 {
     (void)speed;
-    return stringDescriptor("OpenRTX", length);
+    return stringDescriptor(CONFIG_USB_PRODUCT, length);
 }
 
 static uint8_t *serialString(uint8_t speed, uint16_t *length)
