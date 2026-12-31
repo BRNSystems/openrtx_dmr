@@ -221,7 +221,7 @@ fit a narrow screen.
 - **Own pages**: put them into `/www` on the radio with USB Files, and turn on
   the switch for it. `/www/index.html` becomes the first page.
 - **Pages made by a script**: `/www/NAME.rtx`. Examples are in
-  `scripts/examples/www/`.
+  `scripts/examples/www/` and in [the demo](demo.md).
 - **Chat**: a room for any number of people in the browser. Type a name, then
   write. It is the same room as *Group messages*, and you take part on the radio
   with **Tools > Terminal > Kind: Own chat**. The last lines stay in the radio's

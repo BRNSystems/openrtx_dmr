@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The first script to try: text on the screen, tones, the light and keys.
+# Start it in Tools > Scripts and stay on that screen: digits do nothing
+# there, so they are free for the script.
+
+NOTIFY Hello! This radio is in $mode, battery $charge %
+FUNCTION tone hz
+BEEP $hz 120
+DELAY 0.15
+END
+CALL tone 523
+CALL tone 659
+CALL tone 784
+CALL tone 1047
+LED 2
+DELAY 3
+
+SET n = 1
+LOOP 5
+NOTIFY Press any digit, $n of 5
+WAIT key TIMEOUT 20
+IF ($ok == 0)
+BREAK
+END
+NOTIFY That was the key $event.text
+BEEP (400 + $n * 120) 150
+DELAY 1.2
+SET n = $n + 1
+END
+NOTIFY Bye! Now try demo-simon

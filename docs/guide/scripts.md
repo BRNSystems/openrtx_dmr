@@ -67,7 +67,8 @@ The list is empty until you load a script. The firmware brings none.
 
 ## Examples
 
-These files are in `scripts/examples/automation/`.
+These files are in `scripts/examples/automation/`. More to try, with games and
+background scripts, comes with [the demo](demo.md).
 
 ### Keep a log of all messages
 

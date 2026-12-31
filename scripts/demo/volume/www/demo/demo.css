@@ -1,0 +1,19 @@
+/* SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+:root { color-scheme: light dark; --bg: #fff; --ink: #191919; --dim: #666;
+  --line: #ddd; --mark: #257de0; --box: #f4f4f4; }
+@media (prefers-color-scheme: dark) { :root { --bg: #191919; --ink: #efefef;
+  --dim: #9c9c9c; --line: #3a3a3a; --mark: #338ced; --box: #262626; } }
+body { font: 16px/1.5 sans-serif; margin: 0 auto; max-width: 42em;
+  padding: 0 1em 2em; background: var(--bg); color: var(--ink); }
+h1 { font-size: 1.5em; } h2 { font-size: 1.15em; margin-top: 1.6em; }
+a { color: var(--mark); }
+small, .dim { color: var(--dim); }
+table { border-collapse: collapse; } td, th { padding: .25em .7em .25em 0;
+  text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.wide { overflow-x: auto; }
+input, button { font: inherit; padding: .4em .7em; }
+svg { display: block; width: 100%; max-width: 30em; } svg text { fill: var(--dim); }
+.tiles { display: flex; flex-wrap: wrap; gap: .6em; }
+.tiles div { background: var(--box); padding: .5em .9em; border-radius: 8px; }
+.tiles b { display: block; font-size: 1.5em; }

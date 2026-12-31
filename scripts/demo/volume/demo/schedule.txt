@@ -1,0 +1,3 @@
+# Example of /config/schedule.txt: time, days, minutes, where, note
+19:00,mon-fri,30,433.500,Demo: evening net
+12:00,daily,5,,Demo: check the batteries

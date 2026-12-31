@@ -141,6 +141,7 @@ right.
 | [tools.md](tools.md) | calculator, ciphers, formulas | later |
 | [automation.md](automation.md) | scripts on the radio | scripts on the radio |
 | [standby.md](standby.md) | staying on with the knob off | later |
+| [demo-files.md](demo-files.md) | scripts, pages and samples to show the radio | demo |
 | [key-lock.md](key-lock.md) | key lock | later |
 | [tx-everywhere.md](tx-everywhere.md) | transmitting from any screen | later |
 | [pin-lock.md](pin-lock.md) | PIN | later |

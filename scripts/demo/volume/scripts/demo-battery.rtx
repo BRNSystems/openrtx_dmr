@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Runs in the background and writes the battery to a table each minute:
+#   time, percent, millivolts
+# The time is written by LOG itself, and the blank and comma after it make
+# the log a CSV file: /scripts/log/demo-battery.log. The page
+# /demo/logs.html draws it as a graph. Stop it when you have seen enough:
+# each line is a write to the flash.
+
+LOG ,$charge,$battery
+NOTIFY Battery log started, see /demo/logs.html
+EVERY 60
+LOG ,$charge,$battery
+IF ($charge < 10)
+NOTIFY Battery: only $charge % left
+BEEP 400 300
+END
+END

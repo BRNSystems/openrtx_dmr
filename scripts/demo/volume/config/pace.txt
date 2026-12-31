@@ -1,0 +1,6 @@
+# Where to call when a channel fails: More tools > PACE plan
+# letter, where (channel name, #number or MHz and mode), note
+P,433.500,Demo: call here first
+A,145.500,Then here
+C,433.450 dmr,Then digital
+E,#1,Last: the first memory channel

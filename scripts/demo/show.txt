@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The PC leads the radio through a small show. Nothing is transmitted.
+#   scripts/rtxctl.py run scripts/demo/show.txt
+# Each line is a command of rtxctl.py. Look at the screen of the radio.
+
+ECHO The state of the radio
+status
+
+ECHO Three frequencies
+freq 145.500
+DELAY 1.5
+freq 433.920
+DELAY 1.5
+freq 433.500
+DELAY 1.5
+
+ECHO The band around it
+scope start
+DELAY 6
+scope stop
+DELAY 1
+
+ECHO The menu, by keys from the PC
+key enter down down down
+DELAY 2
+key esc
+
+ECHO A picture of the screen is in screen.png
+screenshot screen.png

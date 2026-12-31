@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# A quiz about radio: 1 is yes, 2 is no. One function asks all questions.
+# Stay in Tools > Scripts: on the main screen the digits would tune.
+
+SET points = 0
+
+FUNCTION ask question answer
+NOTIFY $question 1=yes 2=no
+WAIT key TIMEOUT 20 WHERE $event.text == 1 OR $event.text == 2
+IF ($ok == 0)
+NOTIFY Too slow
+ELIF ($event.text == $answer)
+SET points = $points + 1
+NOTIFY Right!
+BEEP 1200 150
+ELSE
+NOTIFY No, sorry
+BEEP 200 400
+END
+DELAY 1.5
+END
+
+# The screen has room for two lines of about 25 letters
+CALL ask "Is a 70 cm wave shorter than 2 m?" 1
+CALL ask "Twice the power: twice the range?" 2
+CALL ask "Is SOS sent without gaps?" 1
+CALL ask "Can DMR carry 2 calls at once?" 1
+CALL ask "Is -60 dBm weaker than -100?" 2
+NOTIFY $points of 5 points

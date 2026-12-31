@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# THIS ONE TRANSMITS, the only one of the demos: your callsign once as
+# Morse. Not by itself: you press 7, then 9, and have 10 seconds to stop it.
+# It needs "May transmit" in Tools > Scripts > Settings, which is off, and
+# the limits set there for frequency and time count.
+#
+# Start it in Tools > Scripts and stay there for the two keys: on the main
+# screen the digits would tune.
+
+SET call = $setting.callsign
+IF ($call == "" OR $call == "N0CALL")
+NOTIFY Set your callsign first
+STOP
+END
+
+SET where = $txfreq
+NOTIFY SEND $call at ($where / 1000) kHz, $power mW? 7 = yes
+WAIT key TIMEOUT 15
+IF ($ok == 0 OR $event.text != 7)
+NOTIFY Nothing was sent
+STOP
+END
+NOTIFY Antenna on? Channel free? 9 = SEND
+WAIT key TIMEOUT 15
+IF ($ok == 0 OR $event.text != 9)
+NOTIFY Nothing was sent
+STOP
+END
+
+# The radio sends from its main screen only, as delivered
+SET left = 10
+LOOP 10
+NOTIFY Esc to the main screen! Sending in $left s
+DELAY 1
+SET left = $left - 1
+END
+IF ($txfreq != $where)
+NOTIFY Not sent: the frequency was changed
+STOP
+END
+
+IF cw "DEMO DE $call"
+NOTIFY Sending: DEMO DE $call
+ELSE
+NOTIFY Not sent: $error
+END

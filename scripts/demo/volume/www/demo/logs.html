@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Shows what the scripts demo-overs and demo-battery wrote to their logs. -->
+<html lang="en"><meta charset="utf-8"><link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width">
+<title>Logs</title><link rel="stylesheet" href="demo.css">
+<p><a href="index.html">Demo</a>
+<h1>What the scripts noted</h1>
+<h2>Last overs</h2>
+<div id="overs">Reading...</div>
+<h2>Battery, percent</h2>
+<div id="battery">Reading...</div>
+<script>
+const $ = id => document.getElementById(id);
+
+// Lines "2026-12-31 12:00:00 ,a,b" as [time, a, b]; .old is the file before
+async function readLog(name) {
+  let text = "";
+  for (const end of [".old", ".log"]) {
+    const answer = await fetch("/radio/scripts/log/" + name + end);
+    if (answer.ok) text += await answer.text();
+    else if (answer.status != 404) throw answer.status;
+  }
+  return text.split("\n").filter(line => line.includes(" ,"))
+    .map(line => line.split(",").map(field => field.trim()));
+}
+
+function overs(rows) {
+  const table = document.createElement("table");
+  table.innerHTML = "<tr><th>Time<th>MHz<th>Seconds<th>dBm<th>Who";
+  for (const [time, hz, seconds, dbm, who] of rows.slice(-50).reverse()) {
+    const row = table.insertRow();
+    const mhz = (hz / 1e6).toFixed(5);
+    for (const value of [time.slice(5), mhz, seconds, dbm, who || ""])
+      row.insertCell().textContent = value;
+    row.cells[0].style.whiteSpace = "nowrap";
+  }
+  $("overs").className = "wide";
+  $("overs").replaceChildren(table);
+}
+
+function battery(rows) {
+  const used = rows.slice(-600).map(r => ({ time: r[0], percent: +r[1],
+                                            mv: +r[2] }));
+  const last = used[used.length - 1];
+  const x = i => 40 + i * 310 / Math.max(1, used.length - 1);
+  const y = percent => 170 - percent * 1.6;
+  let svg = `<svg viewBox="0 0 360 200" font-size="12" role="img"
+    aria-label="Battery">`;
+  for (const p of [0, 50, 100])
+    svg += `<path d="M40 ${y(p)}H350" stroke="var(--line)"/><text x="34"
+      y="${y(p) + 4}" text-anchor="end">${p}</text>`;
+  svg += `<path fill="none" stroke="var(--mark)" stroke-width="2" d="${
+    used.map((u, i) => (i ? "L" : "M") + x(i).toFixed(1) + " "
+                       + y(u.percent).toFixed(1)).join("")}"/>
+    <text x="40" y="192" id="first"></text>
+    <text x="350" y="192" text-anchor="end" id="last"></text></svg>
+    <p class="dim" id="value"></p>`;
+  $("battery").innerHTML = svg;
+  $("first").textContent = used[0].time.slice(5, 16);
+  $("last").textContent = last.time.slice(5, 16);
+  const tell = u => $("value").textContent =
+    `${u.time}: ${u.percent} %, ${(u.mv / 1000).toFixed(2)} V`;
+  tell(last);
+  $("battery").firstChild.onpointermove = event => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const at = (event.clientX - box.left) * 360 / box.width;
+    const i = Math.round((at - 40) * (used.length - 1) / 310);
+    if (used[i]) tell(used[i]);
+  };
+}
+
+async function show(id, name, draw) {
+  try {
+    const rows = await readLog(name);
+    if (rows.length) draw(rows);
+    else $(id).textContent = `Nothing yet. Start ${name} on the radio, in `
+      + "Tools > Scripts, and come back later.";
+  } catch (why) {
+    $(id).textContent = "Not allowed: USB Network > Web pages > Scripts must be "
+      + "on, and a network password set. (" + why + ")";
+  }
+}
+
+show("overs", "demo-overs", overs).then(() =>
+  show("battery", "demo-battery", battery));
+</script>

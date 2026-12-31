@@ -112,6 +112,9 @@ All of these transmit (TX).
 | `rtxctl.py rm /rec/old.wav` | delete, `-r` for a directory |
 | `rtxctl.py mkdir /test` | |
 | `rtxctl.py df` | free space |
+| `rtxctl.py demo-install` | scripts, web pages and samples, see [The demo](demo.md) |
+| `rtxctl.py demo-settings on` | switch on what its web pages need, `off`: back |
+| `rtxctl.py demo-remove` | take the demo away |
 | `rtxctl.py voice` | load the voice files |
 | `rtxctl.py sstv-list` | received pictures |
 | `rtxctl.py sstv-save picture.png --saved latest` | copy one |

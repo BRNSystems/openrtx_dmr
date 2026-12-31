@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# http://10.184.255.1/demo/oracle.rtx: an answer to any question, and dice.
+# There are no random numbers in this language: values that change all the
+# time are mixed.
+
+SET n = $heap / 8 % 997 + $uptime % 997 * 7 + $battery - $rssi * 13 + $second
+SET n = $n * 137 % 9973
+
+ECHO <!DOCTYPE html><html lang=en><meta charset=utf-8>
+ECHO <meta name=viewport content=width=device-width>
+ECHO <title>Oracle</title><link rel=stylesheet href=demo.css>
+ECHO <p><a href=index.html>Demo</a><h1>Ask the radio</h1>
+ECHO <form><input name=q maxlength=40 placeholder='"Your question"'>
+ECHO <button>Ask</button></form>
+
+IF ($form.q != "")
+SET a = $n % 7
+IF ($a == 0)
+SET t = "Yes, over."
+ELIF ($a == 1)
+SET t = "Negative."
+ELIF ($a == 2)
+SET t = "Too much noise. Ask again."
+ELIF ($a == 3)
+SET t = "Affirmative, 59."
+ELIF ($a == 4)
+SET t = "Only with a better antenna."
+ELIF ($a == 5)
+SET t = "Stand by."
+ELSE
+SET t = "Not on this frequency."
+END
+ECHO <p>$form.q
+ECHO <h2>$t</h2>
+END
+
+SET one = $n / 7 % 6 + 1
+SET two = $n / 43 % 6 + 1
+ECHO <h2>Two dice</h2><div class=tiles>
+ECHO <div><b>$one</b></div><div><b>$two</b></div></div>
+SET sum = $one + $two
+ECHO <p>Together $sum. <a href=oracle.rtx>Roll again</a>

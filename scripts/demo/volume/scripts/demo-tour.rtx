@@ -1,0 +1,56 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The radio shows itself, about a minute, then all is as before. Start it
+# and go to the main screen. It only listens.
+#
+# If you stop it halfway, the channel, the mode or the colours of that
+# moment stay.
+
+SET listen = $freq
+SET talk = $txfreq
+SET how = $mode
+SET look = $setting.theme
+
+NOTIFY This is OpenRTX. A short tour...
+DELAY 3
+
+SET n = 0
+LOOP 5
+config set theme=$n
+NOTIFY Colours: theme $n
+DELAY 1.5
+SET n = $n + 1
+END
+config set theme=$look
+
+FUNCTION show name text
+IF mode $name
+NOTIFY $text
+DELAY 3
+END
+END
+CALL show dmr "DMR: digital voice and texts"
+CALL show m17 "M17: open digital voice"
+CALL show sstv "SSTV: pictures by radio"
+CALL show pocsag "POCSAG: pager messages"
+CALL show cw "CW: Morse"
+mode $how
+freq $listen $talk
+
+IF scope start
+NOTIFY The band around the channel
+DELAY 8
+TRY scope stop
+END
+DELAY 1
+IF fox start
+NOTIFY Fox hunt: find a transmitter
+DELAY 6
+TRY fox stop
+END
+DELAY 1
+mode $how
+freq $listen $talk
+NOTIFY That was the tour. Look into the menu!

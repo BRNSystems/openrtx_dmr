@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Shows all that happens in the radio as it happens: keys, signals, calls,
+# messages, channel, battery. Any of these names can start a block of your
+# own script, as ON message or ON key.
+
+NOTIFY Now press keys, tune, receive...
+ON any
+NOTIFY $event.name $event.text $event.kind $event.value
+ECHO $event.name $event.text $event.kind $event.value
+END

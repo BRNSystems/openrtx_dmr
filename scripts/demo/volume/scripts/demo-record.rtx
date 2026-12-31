@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Records four seconds of the microphone and plays them back. Nothing is
+# sent. The recording stays in Menu > Recorder until you delete it.
+
+# An event may come before WAIT listens, so a block keeps the name
+SET file = ""
+ON record WHERE $event.value == 1
+SET file = $event.text
+END
+
+NOTIFY Speak after the tone, for 4 seconds
+DELAY 2
+BEEP 1000 200
+DELAY 0.4
+rec start --mic
+LED 4
+DELAY 4
+rec stop
+DELAY 1
+IF ($file != "")
+NOTIFY You said:
+rec play $file
+END
+STOP

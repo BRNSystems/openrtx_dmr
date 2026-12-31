@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+     SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- A game in one file. It runs in the browser, the radio only stores it. -->
+<html lang="en"><meta charset="utf-8"><link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width">
+<title>Fox hunt</title><link rel="stylesheet" href="demo.css">
+<style>
+#field { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px;
+  max-width: 26em; }
+#field button { aspect-ratio: 1; padding: 0; border: 0; border-radius: 6px;
+  background: var(--box); color: var(--ink); font-size: .85em; }
+#field .heard { outline: 1px solid var(--mark); }
+#field .fox { background: var(--mark); color: #fff; }
+</style>
+<p><a href="index.html">Demo</a>
+<h1>Fox hunt</h1>
+<p>Somewhere in this field a transmitter is hidden. Tap a place to measure the
+signal there: it gets stronger the closer you are, but trees and hills make it
+uncertain. Find it with few measurements.
+<p id="note" aria-live="polite"></p>
+<div id="field"></div>
+<p><button id="again">New fox</button> <span id="best" class="dim"></span>
+<script>
+const SIZE = 8;
+const $ = id => document.getElementById(id);
+let fox, tries, best = 0;
+
+function measure(cell, col, row) {
+  if (fox === null || cell.className) return;
+  tries++;
+  const distance = Math.hypot(col - fox.col, row - fox.row);
+  if (distance === 0) {
+    fox = null;
+    cell.className = "fox";
+    cell.textContent = "FOX";
+    best = best ? Math.min(best, tries) : tries;
+    $("best").textContent = "Best: " + best;
+    $("note").textContent = `Found with ${tries} measurement`
+      + (tries == 1 ? ". Lucky!" : "s.");
+    return;
+  }
+  // 20 dB for ten times the distance, and up to 3 dB of trees and hills
+  const dbm = Math.round(-50 - 20 * Math.log10(distance)
+                         - Math.random() * 3);
+  cell.className = "heard";
+  cell.textContent = dbm;
+  $("note").textContent = `${dbm} dBm. Measurements: ${tries}`;
+}
+
+function start() {
+  const random = () => Math.floor(Math.random() * SIZE);
+  fox = { col: random(), row: random() };
+  tries = 0;
+  $("note").textContent = "Where do you start?";
+  $("field").replaceChildren();
+  for (let i = 0; i < SIZE * SIZE; i++) {
+    const cell = document.createElement("button");
+    const col = i % SIZE, row = Math.floor(i / SIZE);
+    cell.setAttribute("aria-label", `Column ${col + 1}, row ${row + 1}`);
+    cell.onclick = () => {
+      measure(cell, col, row);
+      if (cell.textContent) cell.removeAttribute("aria-label");
+    };
+    $("field").append(cell);
+  }
+}
+
+$("again").onclick = start;
+start();
+</script>

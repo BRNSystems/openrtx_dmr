@@ -236,6 +236,7 @@ More in [Scripts](scripts.md) and [More tools](more-tools.md).
 |---|---|---|---|
 | Scripts on the radio | react to messages, signals, times | Tools > Scripts, `rtxctl script` | **On the radio** |
 | Start at power-on | without a PC | Tools > Scripts > Settings | **On the radio** |
+| [Demo](demo.md) | scripts, web pages and samples for the flash | `rtxctl demo-install` | **Tests only** |
 | Scripts that transmit | with limits of time and band | Tools > Scripts > Settings > May transmit | **On the air**: SDR, FM, cut off at the limit |
 | Command files | commands run by the PC | `rtxctl run` | **Tests only** |
 | Schedules | alarm, tunes to a net, only listens | More tools > Schedules | **On the radio** |
