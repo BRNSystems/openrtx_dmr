@@ -21,6 +21,7 @@
 #include "core/utils.h"
 #include "interfaces/delays.h"
 #include "ui/ui_default.h"
+#include "ui/ui_field.h"
 
 #define TEXT_MAX 96       ///< Characters of a text typed in.
 #define ROW_MAX 48        ///< Bytes of a row drawn, on the UI stack.
@@ -58,6 +59,9 @@ static const char *const menuNames[] = { "Calculator", "Ciphers",
 #ifdef CONFIG_NET_TOOLS
                                          "Ping", "Packets heard",
 #endif
+#ifdef CONFIG_FIELD_TOOLS
+                                         "More tools",
+#endif
 #ifdef CONFIG_SCRIPT
                                          "Scripts",
 #endif
@@ -75,6 +79,9 @@ enum toolsMenu {
 #ifdef CONFIG_NET_TOOLS
     MENU_PING,
     MENU_HEARD,
+#endif
+#ifdef CONFIG_FIELD_TOOLS
+    MENU_FIELD,
 #endif
 #ifdef CONFIG_SCRIPT
     MENU_SCRIPTS,
@@ -95,6 +102,7 @@ enum toolsView {
     VIEW_HEARD,
     VIEW_SCRIPTS,
     VIEW_DMR_CALL,
+    VIEW_FIELD,
 };
 
 enum cipherRow { ROW_KIND = 0, ROW_KEY, ROW_TEXT, CIPHER_ROWS };
@@ -164,6 +172,9 @@ void _ui_toolsExit(void)
 #endif
 #ifdef CONFIG_SCRIPT
     _ui_scriptsExit();
+#endif
+#ifdef CONFIG_FIELD_TOOLS
+    _ui_fieldExit();
 #endif
     free(tl);
     tl = NULL;
@@ -302,6 +313,12 @@ static bool menuKey(const kbd_msg_t msg)
         case MENU_HEARD:
             if (_ui_netToolsEnter() == 0)
                 tl->view = (tl->menu == MENU_PING) ? VIEW_PING : VIEW_HEARD;
+            break;
+#endif
+#ifdef CONFIG_FIELD_TOOLS
+        case MENU_FIELD:
+            if (_ui_fieldEnter() == 0)
+                tl->view = VIEW_FIELD;
             break;
 #endif
 #ifdef CONFIG_DMR
@@ -654,6 +671,12 @@ bool _ui_toolsKey(const kbd_msg_t msg, bool *sync_rtx)
             tl->view = VIEW_MENU;
             break;
 #endif
+#ifdef CONFIG_FIELD_TOOLS
+        case VIEW_FIELD:
+            if (!_ui_fieldKey(msg, sync_rtx))
+                tl->view = VIEW_MENU;
+            break;
+#endif
 #ifdef CONFIG_DMR
         case VIEW_DMR_CALL:
             if (!_ui_dmrCallKey(msg, sync_rtx))
@@ -931,6 +954,11 @@ void _ui_drawTools(void)
             break;
         case VIEW_HEARD:
             _ui_drawHeard();
+            break;
+#endif
+#ifdef CONFIG_FIELD_TOOLS
+        case VIEW_FIELD:
+            _ui_drawField();
             break;
 #endif
 #ifdef CONFIG_DMR

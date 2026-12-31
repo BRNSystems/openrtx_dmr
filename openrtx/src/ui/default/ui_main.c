@@ -17,6 +17,7 @@
 #include "ui/ui_default.h"
 #include "ui/ui_scan.h"
 #include "ui/ui_dual.h"
+#include "ui/ui_field.h"
 #include <string.h>
 #include "ui/ui_strings.h"
 #include "core/utils.h"
@@ -137,6 +138,10 @@ void _ui_drawMainTop(ui_state_t * ui_state)
                   theme_color(THEME_WARNING), "%s", dir);
         middleUsed = true;
     }
+#endif
+#ifdef CONFIG_FIELD_TOOLS
+    if (middleUsed == false)
+        middleUsed = _ui_fieldDrawTop();
 #endif
 #ifdef CONFIG_RTC
     // Print clock on top bar, not over the talkaround or reverse mark

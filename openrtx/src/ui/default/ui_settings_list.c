@@ -73,6 +73,11 @@ static bool choiceName(char *buf, const uint8_t max_len, const char *choices,
     return true;
 }
 
+void _ui_settingsListLabel(char *buf, uint8_t max_len, const uint16_t id)
+{
+    snprintf(buf, max_len, "%s", label(id));
+}
+
 int _ui_settingsListEntryName(char *buf, uint8_t max_len, uint8_t index)
 {
     if (index >= listCount)

@@ -54,6 +54,7 @@
 #include "ui/ui_default.h"
 #include "ui/ui_scan.h"
 #include "ui/ui_dual.h"
+#include "ui/ui_field.h"
 #include "rtx/rtx.h"
 #include "interfaces/platform.h"
 #include "interfaces/display.h"
@@ -4475,6 +4476,10 @@ void ui_updateFSM(bool *sync_rtx)
 #ifdef CONFIG_NET_TOOLS
     // Whatever the screen: pings of others may have to be answered
     if (dmrNet_poll((uint32_t)getTick()) && !standby)
+        redraw_needed = true;
+#endif
+#ifdef CONFIG_FIELD_TOOLS
+    if (_ui_fieldTick(sync_rtx) && !standby)
         redraw_needed = true;
 #endif
 #ifdef CONFIG_SCRIPT

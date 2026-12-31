@@ -234,6 +234,10 @@ extern const struct Adc adc1;
 /* Ping and packets heard in the Tools menu, docs/specs/net-tools.md */
 #define CONFIG_NET_TOOLS
 
+/* Tools > More tools, ui/ui_field.h */
+#define CONFIG_FIELD_TOOLS
+#define CONFIG_SATELLITES /* Passes, Doppler: docs/specs/satellites.md */
+
 /* Scripts on the radio, core/script_run.h, docs/specs/automation.md */
 #define CONFIG_SCRIPT
 
