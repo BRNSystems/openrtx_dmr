@@ -85,6 +85,7 @@ enum toneTailTime {
 #define SETTINGS_NET_PASSWORD_MAX 20
 #define SETTINGS_NET_IP_MIN 7  ///< "1.2.3.4"
 #define SETTINGS_NET_IP_MAX 18 ///< "255.255.255.255/24"
+#define SETTINGS_NET_DNS_MAX 15 ///< "255.255.255.255"
 
 /**
  * Tuning settings: limits, and defaults that keep today's behaviour
@@ -461,6 +462,13 @@ typedef struct
     uint8_t remoteStatus   : 2,          // enum remoteStatusMode
             msgEncrypt     : 1,          // Texts to contacts with a key
             _reservedRs2   : 5;
+#ifdef CONFIG_NET_SERVICES
+    char    netDns[SETTINGS_NET_DNS_MAX + 1]; // DNS server; empty: the PC
+    uint8_t netWay         : 1,          // enum netWay, of the network tools
+            netShell       : 2,          // enum netShell, command line
+            netChat        : 1,          // Chat room
+            _reservedNc1   : 4;
+#endif
 }
 __attribute__((packed)) settings_t;
 
@@ -1031,6 +1039,26 @@ enum netAddressing {
     NET_ADDRESS_ID,      ///< Radio N is 12.N: hides real Internet addresses.
     NET_ADDRESS_OWN,     ///< settings_t.netIp, and the user's list.
     NET_ADDRESS_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * How the browser and the other clients of the radio reach the network,
+ * settings_t.netWay.
+ */
+enum netWay {
+    NET_WAY_AIR = 0, ///< Other stations, over DMR and M17 data.
+    NET_WAY_USB,     ///< Through the PC, on USB Network.
+    NET_WAY_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * Command line over telnet, settings_t.netShell.
+ */
+enum netShell {
+    NET_SHELL_OFF = 0,
+    NET_SHELL_CHALLENGE, ///< The password is proven, not sent.
+    NET_SHELL_PLAIN,     ///< It may also be typed: others can read it.
+    NET_SHELL_NUM,       ///< Number of choices, not a choice.
 };
 
 /**

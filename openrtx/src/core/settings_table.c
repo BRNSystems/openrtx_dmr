@@ -503,6 +503,12 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_GATEWAY_CHANNEL] = NUM("gateway_channel", 0, 9999),
     [SETTING_REMOTE_STATUS] = NUM("remote_status", 0, REMOTE_STATUS_NUM - 1),
     [SETTING_MSG_ENCRYPT] = FLAG("msg_encrypt"),
+    [SETTING_NET_DNS] = { .name = "net_dns",
+                          .max = FIELD_SIZE(netDns),
+                          .type = SETTING_STRING },
+    [SETTING_NET_WAY] = NUM("net_way", 0, NET_WAY_NUM - 1),
+    [SETTING_NET_SHELL] = NUM("net_shell", 0, NET_SHELL_NUM - 1),
+    [SETTING_NET_CHAT] = FLAG("net_chat"),
 };
 // clang-format on
 
@@ -1020,6 +1026,12 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->netAirShare;
         case SETTING_NET_ADDRESS:
             return s->netAddress;
+        case SETTING_NET_WAY:
+            return s->netWay;
+        case SETTING_NET_SHELL:
+            return s->netShell;
+        case SETTING_NET_CHAT:
+            return s->netChat;
         case SETTING_SAT_DOPPLER:
             return s->satDoppler;
         case SETTING_SAT_MIN_ELEVATION:
@@ -1761,6 +1773,15 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
         case SETTING_NET_ADDRESS:
             s->netAddress = v;
             break;
+        case SETTING_NET_WAY:
+            s->netWay = v;
+            break;
+        case SETTING_NET_SHELL:
+            s->netShell = v;
+            break;
+        case SETTING_NET_CHAT:
+            s->netChat = v;
+            break;
         case SETTING_SAT_DOPPLER:
             s->satDoppler = v;
             break;
@@ -1990,6 +2011,8 @@ static const uint8_t *fieldData(const settings_t *s, const uint16_t id)
             return (const uint8_t *)s->netPassword;
         case SETTING_NET_IP:
             return (const uint8_t *)s->netIp;
+        case SETTING_NET_DNS:
+            return (const uint8_t *)s->netDns;
         default:
             return (const uint8_t *)&s->dualVfoB;
     }

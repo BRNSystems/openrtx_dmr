@@ -1468,6 +1468,31 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "that only who has the key can read it, or not at all. Off: all "
           "in clear. Warning: by law amateurs may almost never do this.",
           OFF_ON),
+    [SETTING_NET_DNS] =
+        H(NW "Name search",
+          "IP address of who finds the address of a name for the radio, like "
+          "9.9.9.9. Empty: the PC is asked. By radio it is a station, as a "
+          "DMR ID or an address; without one only addresses are used by radio.",
+          NULL),
+    [SETTING_NET_WAY] =
+        H("Tools > Web pages > Network",
+          "How the network tools of the radio reach others. Radio: other "
+          "stations over DMR and M17 data, which TRANSMITS. PC: through the "
+          "USB port, if the PC lets the radio use its network.",
+          "Radio|PC"),
+    [SETTING_NET_SHELL] =
+        H(NW "Command line",
+          "Take commands as text from the network, on port 23. It needs the "
+          "password. Safe: the password itself is never sent. Password: it "
+          "may also be sent as text, and EVERYONE WHO LISTENS CAN READ IT. By "
+          "radio it only reads, and only with Answer on.",
+          "Off|Safe|Password"),
+    [SETTING_NET_CHAT] =
+        H(NW "Group messages",
+          "Port 87 takes lines of text from everyone on the network and sends "
+          "each to all the others. By radio only with Answer on: then the "
+          "radio TRANSMITS BY ITSELF what others write.",
+          OFF_ON),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {
