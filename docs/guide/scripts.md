@@ -215,6 +215,7 @@ $altitude $speed $sats $heap $ok $error`
 | `record` | the recorder |
 | `battery` | the charge changed |
 | `gps_fix`, `gps_lost` | position found, lost |
+| `ook` | a remote or sensor heard in the mode OOK: `$event.kind`, `$event.from` (its ID), `$event.text`, `$event.value` (tenths of a degree) |
 | `key` | a key. Value 1 is a long press |
 | `power_off`, `power_on` | the switch of the volume knob |
 | `any` | all of these |

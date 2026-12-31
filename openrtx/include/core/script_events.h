@@ -29,6 +29,7 @@ struct scriptWatch {
     uint32_t stations;     ///< aprsHeardGeneration.
     uint32_t freq;         ///< RX frequency of the channel, Hz.
     uint32_t recorder;     ///< recorder_changes().
+    uint32_t ook;          ///< ookRx_generation().
     char caller[12];       ///< fmRxId.
     uint8_t mode;          ///< Of the channel.
     uint8_t scan;          ///< scanReport.generation.

@@ -84,6 +84,7 @@ statement, a command or another argument.
 | `record` | value: enum recorderState, text: the file |
 | `battery` | value: charge in percent, when it changes |
 | `gps_fix`, `gps_lost` | |
+| `ook` | from, kind, text, value (0.1 degrees C), freq, rssi: heard in the mode OOK |
 | `key` | text: 0-9 star hash enter esc up down left right moni f1..., value 1 for a long press |
 | `power_off`, `power_on` | the power switch of the volume knob |
 
