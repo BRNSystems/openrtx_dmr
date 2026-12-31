@@ -5,11 +5,8 @@
  */
 
 #include "interfaces/delays.h"
-#include "interfaces/platform.h"
 #include "interfaces/radio.h"
 #include "core/ambe.h"
-#include "core/dmr_codec.h"
-#include "core/hostlink.h"
 #include "core/recorder.h"
 #include "core/trace.h"
 #include "rtx/OpMode_NXDN.hpp"
@@ -19,12 +16,6 @@
 #ifdef CONFIG_NXDN
 
 using namespace NXDN;
-
-/*
- * Wait for the vocoder: a poll every 5 ms, up to five frames of 80 ms.
- */
-static constexpr uint32_t VOICE_POLL_MS = 5;
-static constexpr uint32_t VOICE_TIMEOUT_POLLS = 80;
 
 /*
  * Bit synchronisation before the preamble, table 4.4-1: symbols, 100 ms, which
@@ -48,23 +39,11 @@ static constexpr bool TX_INVERTED = false;
 #endif
 
 /*
- * The PTT of live speech: the key, or the PC's over the host link.
- */
-static bool livePtt()
-{
-#ifdef CONFIG_HOSTLINK
-    return platform_getPttStatus() || hostlink_ptt();
-#else
-    return platform_getPttStatus();
-#endif
-}
-
-/*
  * Whether a call may be started: PTT, no inhibit, and an own ID to send.
  */
 static bool txWanted(const rtxStatus_t *const status)
 {
-    return livePtt() && (rtx_txDisabled(status) == false)
+    return ModemVoice::livePtt() && (rtx_txDisabled(status) == false)
         && (status->nxdnOwnId != 0);
 }
 
@@ -93,12 +72,7 @@ static void recordVoice(const ambe_t &ambe, const uint16_t source,
 }
 
 OpMode_NXDN::OpMode_NXDN()
-    : rxAudioPath(-1)
-    , txAudioPath(-1)
-    , rate(Rate::BPS_4800)
-    , codecOk(false)
-    , callActive(false)
-    , callEnding(false)
+    : rate(Rate::BPS_4800), callActive(false), callEnding(false)
 {
 }
 
@@ -109,20 +83,14 @@ OpMode_NXDN::~OpMode_NXDN()
 
 void OpMode_NXDN::enable()
 {
-    codecOk = (dmrCodec_init(&ambe_ops) == 0);
+    voicePath.enable(ambe_ops);
     callActive = false;
 }
 
 void OpMode_NXDN::disable()
 {
     callActive = false;
-    dmrCodec_stop();
-    dmrCodec_terminate();
-    codecOk = false;
-    audioPath_release(rxAudioPath);
-    audioPath_release(txAudioPath);
-    rxAudioPath = -1;
-    txAudioPath = -1;
+    voicePath.disable();
     receiver.reset();
     transmitter.reset();
     radio_disableRtx();
@@ -170,7 +138,8 @@ void OpMode_NXDN::offState(rtxStatus_t *const status)
 {
     radio_disableRtx();
 
-    if (codecOk && txWanted(status) && startTransmission(status)) {
+    if (voicePath.isAvailable() && txWanted(status)
+        && startTransmission(status)) {
         status->opStatus = TX;
         return;
     }
@@ -199,10 +168,10 @@ void OpMode_NXDN::rxState(rtxStatus_t *const status)
 
     // Ended or lost: let the decoder play what is queued, then stop
     const bool gone = callEnding || !receiver->demodulator.isReceiving();
-    if (callActive && gone && (dmrCodec_queued() == 0))
+    if (callActive && gone && voicePath.isPlayed())
         endCall(status);
 
-    if (codecOk && txWanted(status)) {
+    if (voicePath.isAvailable() && txWanted(status)) {
         stopReceiver(status);
         status->opStatus = OFF;
     }
@@ -212,7 +181,7 @@ void OpMode_NXDN::txState(rtxStatus_t *const status)
 {
     std::array<ambe_t, 4> voice;
     FrameEncoder &encoder = transmitter->encoder;
-    bool more = livePtt() && (rtx_overDisabled(status) == false);
+    bool more = ModemVoice::livePtt() && (rtx_overDisabled(status) == false);
 
     if (more && encoder.wantsVoice())
         more = popVoice(voice);
@@ -242,8 +211,7 @@ bool OpMode_NXDN::startTransmission(const rtxStatus_t *const status)
     if (!transmitter)
         return false;
 
-    txAudioPath = audioPath_request(SOURCE_MIC, SINK_MCU, PRIO_TX);
-    if (dmrCodec_startEncode(txAudioPath) != 0) {
+    if (voicePath.startEncoding() == false) {
         trace_event("nxdn: no voice encoder");
         stopTransmission(false);
         return false;
@@ -280,9 +248,7 @@ void OpMode_NXDN::stopTransmission(const bool finish)
         transmitter->baseband.stop();
     }
 
-    dmrCodec_stop();
-    audioPath_release(txAudioPath);
-    txAudioPath = -1;
+    voicePath.stopEncoding();
     transmitter.reset();
 }
 
@@ -304,13 +270,8 @@ void OpMode_NXDN::sendFrame()
 bool OpMode_NXDN::popVoice(std::array<ambe_t, 4> &voice)
 {
     for (ambe_t &ambe : voice) {
-        uint32_t polls = 0;
-        while (dmrCodec_popFrame(ambe.data()) < 0) {
-            if ((dmrCodec_running() == false)
-                || (polls++ >= VOICE_TIMEOUT_POLLS))
-                return false;
-            sleepFor(0, VOICE_POLL_MS);
-        }
+        if (voicePath.waitFrame(ambe.data()) == false)
+            return false;
     }
 
     return true;
@@ -349,21 +310,11 @@ void OpMode_NXDN::playVoice(const rtxStatus_t *const status)
 {
     const FrameDecoder &decoder = receiver->decoder;
 
-    if ((decoder.voices() == 0) || (codecOk == false))
-        return;
-
-    if (rxAudioPath < 0)
-        rxAudioPath = audioPath_request(SOURCE_MCU, SINK_SPK, PRIO_RX);
-    const bool open = (audioPath_getStatus(rxAudioPath) == PATH_OPEN);
-    if (open && (dmrCodec_running() == false))
-        dmrCodec_startDecode(rxAudioPath);
-
     for (size_t i = 0; i < decoder.voices(); i++) {
         ambe_t ambe;
         decoder.voice(i, ambe);
         recordVoice(ambe, status->nxdnRxSrc, status->nxdnRxDst, REC_FLAG_RX);
-        if (open)
-            dmrCodec_pushFrame(ambe.data());
+        voicePath.play(ambe.data());
     }
 }
 
@@ -371,9 +322,7 @@ void OpMode_NXDN::endCall(rtxStatus_t *const status)
 {
     callActive = false;
     callEnding = false;
-    dmrCodec_stop();
-    audioPath_release(rxAudioPath);
-    rxAudioPath = -1;
+    voicePath.stopPlaying();
     if (receiver)
         receiver->decoder.reset();
     status->nxdnRxActive = 0;

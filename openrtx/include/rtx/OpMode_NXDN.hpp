@@ -18,6 +18,7 @@
 #include "protocols/NXDN/FrameDecoder.hpp"
 #include "protocols/NXDN/FrameEncoder.hpp"
 #include "protocols/NXDN/Shaper.hpp"
+#include "rtx/ModemVoice.hpp"
 #include <memory>
 
 /**
@@ -181,10 +182,8 @@ private:
 
     std::unique_ptr<Receiver> receiver;       ///< While receiving.
     std::unique_ptr<Transmitter> transmitter; ///< While transmitting.
-    pathId rxAudioPath;                       ///< Speaker, during a call.
-    pathId txAudioPath;                       ///< Microphone, while sending.
+    ModemVoice voicePath;                     ///< Speaker or microphone.
     NXDN::Rate rate;                          ///< Symbol rate in use.
-    bool codecOk;                             ///< Vocoder available.
     bool callActive;                          ///< Voice call being received.
     bool callEnding;                          ///< Its end came, voice plays.
 };

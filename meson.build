@@ -963,6 +963,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/hostlink_recorder.c',
                'openrtx/src/rtx/OpMode_DMR.cpp',
                'openrtx/src/rtx/OpMode_DMR2.cpp',
+               'openrtx/src/rtx/ModemVoice.cpp',
                'openrtx/src/rtx/OpMode_NXDN.cpp',
                'openrtx/src/rtx/OpMode_YSF.cpp']
 
