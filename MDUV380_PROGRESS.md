@@ -12,7 +12,23 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Newest (18:32, stopped by the usage limit): `mduv3x0p` at 811646dd**, all
+- **Newest (evening of 2026-12-31): `mduv3x0p` after `usb-name` and
+  `backup-name`**, flashed (firmware part). Nothing pushed.
+  - Merged since 811646dd: leftovers, bug-hunt-5, usb-name (the radio is called
+    MD-UV390 Plus on USB and in the host link; udev rule for programs that use
+    the USB ID list; a message's mode is gone back from once), backup-name
+    (backups under the old name are taken).
+  - Tested on the radio: parrot after its fix; gateway POCSAG to M17 and back to
+    POCSAG; rigctld (frequency, mode, limits, PTT refused without --allow-ptt);
+    tone filter: its loop runs in FM (9 KB) and is freed. How it sounds was not
+    checked. A USB sound recording cannot show it: USB sound takes the loop and
+    the filter gives way (docs/specs/rx-filter.md).
+  - `config set usb_sound=...` ended in a crash of rtxctl, as the radio connects
+    to USB again: branch `config-usb`.
+  - Running: `tx-everywhere` (from bug-hunt-6: PTT in menus, TX without PTT on
+    any screen, both off), `bug-hunt-6` (only the gateway sends on its channel),
+    pager `digimodes` (c6ecf91 or later: SSTV send, APRS; not flashed).
+- **Before (18:32, stopped by the usage limit): `mduv3x0p` at 811646dd**, all
   checks OK, **not flashed**: the radio runs 5b5c646f and hangs (parrot), it
   needs switching off and on, then flashing. Nothing pushed.
   - Merged since 17:55: bug-hunt-3 and -4, emcom-tools, fast-ram (fast RAM 86 %
