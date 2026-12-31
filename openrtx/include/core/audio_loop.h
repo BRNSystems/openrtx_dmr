@@ -41,6 +41,7 @@ enum audioLoopUser {
     AUDIO_LOOP_USB_SOUND, ///< USB sound card: the recording stream.
     AUDIO_LOOP_FM_RX,     ///< FM caller ID; gives way to every other user.
     AUDIO_LOOP_MIC_VOX,   ///< VOX listening; gives way as well.
+    AUDIO_LOOP_FM_FILTER, ///< FM voice through the filters; as well.
 };
 
 /**
@@ -147,7 +148,7 @@ bool audioLoop_running(const enum audioLoopUser user);
 /**
  * @return true while any user holds the loop, even after its thread ended,
  * until that user stops it: audioLoop_start() returns -EBUSY meanwhile.
- * False for AUDIO_LOOP_FM_RX, whose loop ends when another one starts.
+ * False for those that give way, whose loop ends when another one starts.
  */
 bool audioLoop_busy(void);
 
