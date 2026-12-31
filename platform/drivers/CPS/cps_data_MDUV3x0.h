@@ -132,7 +132,7 @@ typedef struct
     // Byte 3
     uint8_t type         : 5,   // Call Type: Group Call, Private Call or All Call
             receive_tone : 1,   // Call Receive Tone: No or yes
-            _unused2     : 2;   // 0b11
+            timeslot     : 2;   // 0b11 from TYT; OpenRTX: 1 or 2, its own
 
     // Bytes 4-35
     uint16_t name[16];          // Contact Name (Unicode)

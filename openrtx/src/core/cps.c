@@ -11,6 +11,14 @@
 
 #define DMR_DEFAULT_CC 1 ///< Colour code of a new DMR channel or VFO.
 
+/*
+ * Values of slotMark in dmrContact_t. The bits held whatever was in memory in
+ * codeplugs migrated before contacts had a timeslot: these two are not what
+ * zeros, ones, text, addresses or the fill of an unused stack leave there.
+ */
+#define SLOT_MARK_1 0x12U ///< Timeslot 1.
+#define SLOT_MARK_2 0x19U ///< Timeslot 2.
+
 const uint16_t ctcss_tone[CTCSS_FREQ_NUM] =
 {
     670, 693, 719, 744, 770, 797, 825, 854, 885, 915, 948, 974, 1000, 1035,
@@ -63,6 +71,33 @@ void cps_setDmrDefaults(channel_t *channel)
     channel->dmr.rxColorCode = DMR_DEFAULT_CC;
     channel->dmr.txColorCode = DMR_DEFAULT_CC;
     channel->dmr.dmr_timeslot = 1;
+}
+
+uint8_t cps_contactSlot(const contact_t *contact)
+{
+    if (contact->mode == OPMODE_M17)
+        return 0;
+
+    switch (contact->info.dmr.slotMark) {
+        case SLOT_MARK_1:
+            return 1;
+        case SLOT_MARK_2:
+            return 2;
+        default:
+            return 0;
+    }
+}
+
+void cps_setContactSlot(contact_t *contact, const uint8_t slot)
+{
+    uint8_t mark = 0;
+
+    if (slot == 1)
+        mark = SLOT_MARK_1;
+    else if (slot == 2)
+        mark = SLOT_MARK_2;
+
+    contact->info.dmr.slotMark = mark;
 }
 
 void cps_checkTones(channel_t *channel)

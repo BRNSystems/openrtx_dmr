@@ -100,10 +100,11 @@ every column, so the files stay plain tables.
   required; a column the radio does not know is ignored. A row starting
   with `#` is skipped.
 - `channels.csv`: `number` and the fields of `core/channel_text.h`.
-- `contacts.csv`: `number,name,mode,dmr_id,call_type,rx_tone,m17_address`;
+- `contacts.csv`:
+  `number,name,mode,dmr_id,call_type,rx_tone,m17_address,timeslot`;
   mode `dmr` or `m17`, call_type `group`, `private` or `all`, the M17
-  address as its 12 encoded hex digits. The DMR and M17 columns apply in
-  their mode only.
+  address as its 12 encoded hex digits. The timeslot is `channel`, `1` or `2`.
+  The DMR and M17 columns apply in their mode only.
 - `zones.csv`: `number,name,channels`, the channels as numbers separated
   by spaces. Up to 128 channels per zone are read.
 - Export: the used records only. A file whose content (size and CRC)

@@ -183,6 +183,8 @@ int cps_readContact(contact_t *contact, uint16_t pos)
     // Check if contact is empty
     #pragma GCC diagnostic ignored "-Waddress-of-packed-member"
     if(wcslen((wchar_t *) contactData.name) == 0) return -1;
+
+    memset(contact, 0, sizeof(*contact));
     /*
      * Brutally convert channel name from unicode to char by truncating the most
      * significant byte

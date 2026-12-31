@@ -60,14 +60,19 @@ enum contactColumn {
     CC_CALL_TYPE,
     CC_RX_TONE,
     CC_M17_ADDRESS,
+    CC_TIMESLOT,
     CC_COUNT,
 };
 
 static const char *const contactColumns[CC_COUNT] = {
-    [CC_NAME] = "name",       [CC_MODE] = "mode",
-    [CC_DMR_ID] = "dmr_id",   [CC_CALL_TYPE] = "call_type",
-    [CC_RX_TONE] = "rx_tone", [CC_M17_ADDRESS] = "m17_address",
+    [CC_NAME] = "name",         [CC_MODE] = "mode",
+    [CC_DMR_ID] = "dmr_id",     [CC_CALL_TYPE] = "call_type",
+    [CC_RX_TONE] = "rx_tone",   [CC_M17_ADDRESS] = "m17_address",
+    [CC_TIMESLOT] = "timeslot",
 };
+
+/// Values of the timeslot column, by cps_contactSlot().
+static const char *const contactSlots[] = { "channel", "1", "2" };
 
 static const char *const callTypes[] = { "group", "private", "all" };
 
@@ -125,6 +130,8 @@ static const char readme[] =
     "  call_type       (DMR) group, private or all\n"
     "  rx_tone         (DMR) 1: beep when this contact calls\n"
     "  m17_address     (M17) the encoded address, 12 hex digits\n"
+    "  timeslot        (DMR) 1 or 2: called in this one; channel: in that of\n"
+    "                  the channel\n"
     "\n"
     "zones.csv\n"
     "  name            text, up to 31 characters\n"
@@ -226,6 +233,7 @@ static void writeContacts(struct sink *sk, const uint16_t slots)
             csv_append(sk->line, sizeof(sk->line), "");
             csv_append(sk->line, sizeof(sk->line), "");
             csv_append(sk->line, sizeof(sk->line), hex);
+            csv_append(sk->line, sizeof(sk->line), "");
         } else {
             const uint8_t type = ct.info.dmr.contactType;
             appendNumber(sk, ct.info.dmr.id);
@@ -234,6 +242,8 @@ static void writeContacts(struct sink *sk, const uint16_t slots)
             csv_append(sk->line, sizeof(sk->line),
                        ct.info.dmr.rx_tone ? "1" : "0");
             csv_append(sk->line, sizeof(sk->line), "");
+            csv_append(sk->line, sizeof(sk->line),
+                       contactSlots[cps_contactSlot(&ct)]);
         }
         endLine(sk);
     }
@@ -485,6 +495,14 @@ static int contactField(contact_t *ct, const int col, const char *text)
             if (ret == 0)
                 ct->info.dmr.rx_tone = (uint8_t)v;
             return ret;
+        case CC_TIMESLOT:
+            for (size_t i = 0; i < ARRAY_SIZE(contactSlots); i++) {
+                if (equals(text, contactSlots[i])) {
+                    cps_setContactSlot(ct, (uint8_t)i);
+                    return 0;
+                }
+            }
+            return -EINVAL;
         default:
             break;
     }
@@ -530,7 +548,7 @@ static int applyFields(struct importer *im, const int count, void *record)
             } else {
                 contact_t *ct = record;
                 const bool dmrCol = (col == CC_DMR_ID) || (col == CC_CALL_TYPE)
-                                 || (col == CC_RX_TONE);
+                                 || (col == CC_RX_TONE) || (col == CC_TIMESLOT);
                 if ((dmrCol && (ct->mode != OPMODE_DMR))
                     || ((col == CC_M17_ADDRESS) && (ct->mode != OPMODE_M17)))
                     continue;

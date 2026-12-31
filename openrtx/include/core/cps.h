@@ -161,7 +161,7 @@ typedef struct
 
     uint8_t contactType : 2,    //< Call type
             rx_tone     : 1,    //< Call receive tone
-            _unused     : 5;    //< Padding
+            slotMark    : 5;    //< Own timeslot, see cps_contactSlot()
 }
 __attribute__((packed)) dmrContact_t; // 5B
 
@@ -350,5 +350,22 @@ void cps_checkTones(channel_t *channel);
  * @param channel: channel to set up.
  */
 void cps_setDmrDefaults(channel_t *channel);
+
+/**
+ * Timeslot a contact is called in.
+ *
+ * @param contact: the contact.
+ * @return 1 or 2, 0 for that of the channel: also for an M17 contact and one
+ * of a codeplug written before contacts had a timeslot.
+ */
+uint8_t cps_contactSlot(const contact_t *contact);
+
+/**
+ * Give a DMR contact its own timeslot.
+ *
+ * @param contact: the contact.
+ * @param slot: 1 or 2, anything else for that of the channel.
+ */
+void cps_setContactSlot(contact_t *contact, const uint8_t slot);
 
 #endif // CPS_H

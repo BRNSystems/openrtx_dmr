@@ -175,7 +175,7 @@ TEST_CASE("Codeplug export", "[csv][cps]")
 
     const std::string contacts = readText(CODEPLUG_CSV_CONTACTS);
     REQUIRE(contacts == "number,name,mode,dmr_id,call_type,rx_tone,"
-                        "m17_address\n1,TG 9,dmr,9,group,0,\n");
+                        "m17_address,timeslot\n1,TG 9,dmr,9,group,0,,channel\n");
 
     const std::string zones = readText(CODEPLUG_CSV_ZONES);
     REQUIRE(zones == "number,name,channels\n1,Zone A,1 3\n2,Zone B,3\n");
@@ -301,6 +301,26 @@ TEST_CASE("Codeplug import", "[csv][cps]")
         REQUIRE(cps_readContact(&ct, 1) == 0);
         REQUIRE(std::string(ct.name) == "Bob");
         REQUIRE(ct.info.dmr.contactType == PRIVATE);
+
+        // The timeslot; an empty field or no column keeps it
+        writeText(CODEPLUG_CSV_CONTACTS, "number,name,mode,timeslot\n"
+                                         "1,TG 91,dmr,2\n"
+                                         "2,Bob,dmr,3\n");
+        REQUIRE(codeplugCsv_import(CODEPLUG_CSV_FILE_CONTACTS, false, &report)
+                == 0);
+        REQUIRE(report.applied == 1);
+        REQUIRE(report.skipped == 1);
+        writeText(CODEPLUG_CSV_CONTACTS, "number,name\n1,TG 92\n");
+        REQUIRE(codeplugCsv_import(CODEPLUG_CSV_FILE_CONTACTS, false, &report)
+                == 0);
+        REQUIRE(cps_readContact(&ct, 0) == 0);
+        REQUIRE(std::string(ct.name) == "TG 92");
+        REQUIRE(cps_contactSlot(&ct) == 2);
+        writeText(CODEPLUG_CSV_CONTACTS, "number,timeslot\n1,Channel\n");
+        REQUIRE(codeplugCsv_import(CODEPLUG_CSV_FILE_CONTACTS, false, &report)
+                == 0);
+        REQUIRE(cps_readContact(&ct, 0) == 0);
+        REQUIRE(cps_contactSlot(&ct) == 0);
 
         bankHdr_t bank;
         REQUIRE(cps_readBankHeader(&bank, 0) == 0);
