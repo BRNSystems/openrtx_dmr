@@ -1472,6 +1472,14 @@ md3x0_opts = {
   'link_args'          : ['-Wl,-T../platform/mcu/STM32F4xx/linker_script_MDx.ld']
 }
 
+# newlib has a printf family without %f, %e and %g, 15 KB smaller. Nothing
+# in this firmware prints a floating point number: test_printf_formats.py
+integer_printf_args = ['-Wl,-u,iprintf,-u,fiprintf,-u,sniprintf,-u,vsniprintf',
+                       '-Wl,--defsym=printf=iprintf',
+                       '-Wl,--defsym=fprintf=fiprintf',
+                       '-Wl,--defsym=snprintf=sniprintf',
+                       '-Wl,--defsym=vsnprintf=vsniprintf']
+
 mduv3x0_opts = {
   'sources'            : mduv3x0_src,
   'include_directories': mduv3x0_inc,
@@ -1481,6 +1489,7 @@ mduv3x0_opts = {
   # Settings are files here: no sector of the MCU flash for them
   'link_args'          : ['-Wl,--defsym=_settings_in_files=1',
                           '-Wl,-T../platform/mcu/STM32F4xx/linker_script_MDx.ld']
+                         + integer_printf_args
 }
 
 mduv3x0p_opts = mduv3x0_opts + {
