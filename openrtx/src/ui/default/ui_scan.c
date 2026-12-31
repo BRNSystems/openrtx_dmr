@@ -483,6 +483,7 @@ static int start(bool *sync_rtx)
     if (platform_getPttStatus() || rtx_isTransmitting())
         return -EBUSY;
 
+    state_ownChannel();
     if (scan_channelListenTime(&state.channel) == 0)
         return -ENOTSUP;
 

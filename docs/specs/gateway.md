@@ -38,9 +38,17 @@ such a channel, for its colour code and timeslot. For each message the radio
 3. goes back once the mode is done (`smsTxGeneration`), at the latest after
    30 s.
 
-Meanwhile it hears nothing in its own mode: a message sent then is lost. A
-change of the channel by the user is left alone. Four messages wait at most,
-each for two minutes.
+Meanwhile it hears nothing in its own mode: a message sent then is lost. Four
+messages wait at most, each for two minutes.
+
+The channel of the user is put back at once, before anybody else uses, keeps or
+saves it (`state_ownChannel()`): at a key press, the start of a scan, a change
+of the side of the dual watch, a command of the PC or of a script that changes
+the channel or sends a message, when the settings are read again and at the
+power-off. A message being sent then is cut off and dropped, one that was not
+begun is tried again. DMR roaming and the dual watch of the standby wait. The
+gateway does not leave while a message of the user waits or a satellite is
+followed.
 
 ## Limits
 

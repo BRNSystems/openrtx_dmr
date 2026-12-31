@@ -14,6 +14,9 @@
 #include "core/msg_contacts.h"
 #include "core/msg_crypt.h"
 #include "core/relay_tx.h"
+#ifdef CONFIG_SATELLITES
+#include "core/sat_track.h"
+#endif
 #include "core/state.h"
 #include "interfaces/cps_io.h"
 #include "protocols/data/aprs.h"
@@ -65,11 +68,13 @@ struct gateway {
     uint32_t txGeneration;             ///< smsTxGeneration at the request.
     uint8_t count;
     uint8_t state;                     ///< enum gatewayState.
+    uint8_t returnMode;                ///< smsReturnMode of the user.
     bool retry;
 };
 
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static struct gateway *gw; ///< Its queue under the mutex.
+static bool away;          ///< Not on the channel of the user, state_mutex.
 
 /*
  * Loops
@@ -295,40 +300,87 @@ static int chooseChannel(channel_t *channel)
     return 0;
 }
 
+/*
+ * A message of the user that its mode has not begun with. Not inlined:
+ * the copy of the status is large.
+ */
+static bool __attribute__((noinline)) userSends(void)
+{
+    const rtxStatus_t status = rtx_getCurrentStatus();
+
+    return (state.smsTxRequest != SMS_TX_REQUEST_NONE)
+        || (status.smsTxRequest != SMS_TX_REQUEST_NONE);
+}
+
+/*
+ * The Doppler shift of a satellite is added to the channel in use, whichever.
+ */
+static bool isShifted(void)
+{
+#ifdef CONFIG_SATELLITES
+    return satTrack_running();
+#else
+    return false;
+#endif
+}
+
 static int leaveHome(const uint32_t now)
 {
     pthread_mutex_lock(&state_mutex);
-    const int ret = chooseChannel(&gw->away);
+    // Now that the user can change nothing
+    const bool isFree = (relayTx_allowed() == 0) && !isShifted()
+                     && !userSends();
+    const int ret = isFree ? chooseChannel(&gw->away) : -EBUSY;
     if (ret == 0) {
+        away = true;
         gw->home = state.channel;
+        gw->returnMode = state.smsReturnMode;
         state.channel = gw->away;
         // The UI goes back to it as well once a message is sent
         state.smsReturnMode = gw->home.mode;
+        gw->state = GATEWAY_LISTENING;
+        gw->since = now;
     }
     pthread_mutex_unlock(&state_mutex);
     if (ret != 0)
         return ret;
 
     ui_pushEvent(EVENT_HOST, 0);
-    gw->state = GATEWAY_LISTENING;
-    gw->since = now;
     return 0;
 }
 
 /*
- * Back to the channel left, unless the user has changed it meanwhile.
+ * Back to the channel left, unless the user has changed it meanwhile. Under
+ * the state mutex.
  */
-static void goHome(void)
+static bool restore(void)
 {
-    pthread_mutex_lock(&state_mutex);
     const channel_t *ch = &state.channel;
-    const bool ours = (ch->rx_frequency == gw->away.rx_frequency)
+    const bool ours = away && (ch->rx_frequency == gw->away.rx_frequency)
                    && (ch->tx_frequency == gw->away.tx_frequency)
                    && ((ch->mode == gw->away.mode)
                        || (ch->mode == gw->home.mode));
-    if (ours)
+
+    if (ours) {
         state.channel = gw->home;
-    state.smsTxRequest = SMS_TX_REQUEST_NONE;
+        // A message of the user may still have the UI go back; in one and
+        // the same mode it would do so for ours
+        if (gw->home.mode != gw->away.mode)
+            state.smsReturnMode = gw->returnMode;
+    }
+    if (away && (gw->state == GATEWAY_SENDING)) {
+        state.smsTxRequest = SMS_TX_REQUEST_NONE;
+        rtx_requestSmsTx(SMS_TX_REQUEST_CANCEL);
+    }
+    away = false;
+
+    return ours;
+}
+
+static void goHome(void)
+{
+    pthread_mutex_lock(&state_mutex);
+    const bool ours = restore();
     pthread_mutex_unlock(&state_mutex);
 
     if (ours)
@@ -348,7 +400,7 @@ static bool userMoved(void)
 
 /*
  * Give the message to its mode, as the messenger does, but without lifting
- * a TX inhibit.
+ * a TX inhibit. Not on the channel of the user, if it was given back.
  */
 static void request(const char *text)
 {
@@ -357,6 +409,11 @@ static void request(const char *text)
 
     (void)number;
     pthread_mutex_lock(&state_mutex);
+    if (away == false) {
+        pthread_mutex_unlock(&state_mutex);
+        return;
+    }
+    gw->state = GATEWAY_SENDING;
     switch (modeOf(to->transport)) {
 #ifdef CONFIG_M17
         case OPMODE_M17:
@@ -414,9 +471,8 @@ static void send(const uint32_t now)
 
     remember(entry, from, now);
     gw->txGeneration = txGeneration();
-    request(text);
-    gw->state = GATEWAY_SENDING;
     gw->since = now;
+    request(text);
     log_write(LOG_LEVEL_INFO, "gateway", "%s to %s", from, gw->to.address);
 }
 
@@ -442,7 +498,10 @@ static void atHome(const uint32_t now)
         || (relayTx_allowed() != 0) || relayTx_active() || !relayTx_quiet(now))
         return;
 
-    if ((findContact(oldest->entry.transport) != 0) || (leaveHome(now) != 0)) {
+    int ret = findContact(oldest->entry.transport);
+    if (ret == 0)
+        ret = leaveHome(now);
+    if ((ret != 0) && (ret != -EBUSY)) {
         log_write(LOG_LEVEL_WARN, "gateway", "no contact or channel for %s",
                   from);
         next();
@@ -489,6 +548,22 @@ static void watch(const uint32_t now)
     next();
 }
 
+/*
+ * The channel was given back by gateway_comeBack().
+ */
+static void taken(const uint32_t now)
+{
+    const bool listening = (gw->state == GATEWAY_LISTENING);
+
+    gw->state = GATEWAY_HOME;
+    if (listening == false) {
+        next();
+        return;
+    }
+    gw->retry = true;
+    gw->retryAt = now + RETRY_MS;
+}
+
 static void start(void)
 {
     struct gateway *fresh = calloc(1, sizeof(*fresh));
@@ -519,6 +594,23 @@ void gateway_init(void)
         state.settings.gateway = RELAY_OFF;
 }
 
+bool gateway_isAway(void)
+{
+    return away;
+}
+
+void gateway_comeBack(void)
+{
+    if (away == false)
+        return;
+
+    if ((gw->state == GATEWAY_SENDING) && relayTx_active()
+        && rtx_isTransmitting())
+        rtx_stopTx();
+    if (restore())
+        ui_pushEvent(EVENT_HOST, 0);
+}
+
 void gateway_run(const uint32_t now)
 {
     if (state.settings.gateway == RELAY_OFF) {
@@ -530,6 +622,12 @@ void gateway_run(const uint32_t now)
         start();
     if (gw == NULL)
         return;
+
+    pthread_mutex_lock(&state_mutex);
+    const bool isTaken = (gw->state != GATEWAY_HOME) && !away;
+    pthread_mutex_unlock(&state_mutex);
+    if (isTaken)
+        taken(now);
 
     switch (gw->state) {
         case GATEWAY_HOME:

@@ -19,6 +19,7 @@
 #include "core/log.h"
 #include "core/msg_contacts.h"
 #include "core/net_services.h"
+#include "core/sat_track.h"
 #include "interfaces/cps_io.h"
 #include "peripherals/uid.h"
 
@@ -28,6 +29,7 @@ static constexpr freq_t AWAY_FREQUENCY = 434000000;
 
 static std::string contactsFile;
 static channel_t memoryChannel;
+static bool satellite = false;
 
 /*
  * The contacts are a text in the memory, the codeplug one channel.
@@ -77,6 +79,11 @@ int fs_size(struct fsFile *)
 int fs_mkdir(const char *)
 {
     return -EIO;
+}
+
+bool satTrack_running(void)
+{
+    return satellite;
 }
 
 uint32_t uid_get(void)
@@ -133,6 +140,7 @@ struct Gateway : RelayRadio {
         memoryChannel.rx_frequency = AWAY_FREQUENCY;
         memoryChannel.tx_frequency = AWAY_FREQUENCY;
         state.settings.gateway = RELAY_ALWAYS;
+        state.settings.gatewayChannel = 0;
         state.channel.mode = OPMODE_POCSAG;
         state.channel.rx_frequency = rxFrequency;
         state.channel.tx_frequency = rxFrequency;
@@ -416,6 +424,88 @@ TEST_CASE("A channel changed by the user stays", "[gateway]")
     g.pass(40000);
     REQUIRE(state.channel.rx_frequency == 145000000);
     REQUIRE(state.channel.mode == OPMODE_FM);
+}
+
+TEST_CASE("The user gets the channel back at once", "[gateway]")
+{
+    Gateway g;
+    const bool sending = GENERATE(false, true);
+    CAPTURE(sending);
+
+    g.sendMs = 10000;
+    state.settings.gatewayChannel = 1;
+    contactsFile = "Relay,dmr,2308094\n";
+    strcpy(state.channel.name, "Home");
+    g.receive(SMS_TRANSPORT_POCSAG, "Hello there");
+    REQUIRE_FALSE(gateway_isAway());
+    while ((state.channel.mode == OPMODE_POCSAG)
+           || (sending && !g.transmitting))
+        g.pass(20);
+    REQUIRE(gateway_isAway());
+
+    gateway_comeBack();
+    REQUIRE_FALSE(gateway_isAway());
+    REQUIRE(state.channel.rx_frequency == g.rxFrequency);
+    REQUIRE(state.channel.mode == OPMODE_POCSAG);
+    REQUIRE(std::string(state.channel.name) == "Home");
+    REQUIRE_FALSE(g.transmitting);
+
+    // What the user does then is not undone
+    state.channel.rx_frequency = AWAY_FREQUENCY;
+    state.channel.tx_frequency = AWAY_FREQUENCY;
+    g.pass(5000);
+    REQUIRE(state.channel.rx_frequency == AWAY_FREQUENCY);
+    REQUIRE(state.channel.mode == OPMODE_POCSAG);
+    // Cut off it is not sent again, not begun it is
+    g.pass(20000);
+    REQUIRE(g.requests.size() == 1);
+}
+
+TEST_CASE("The gateway and the messenger", "[gateway]")
+{
+    Gateway g;
+
+    g.sendMs = 1500;
+    SECTION("The user has not left the messenger after sending")
+    {
+        // The UI goes back to FM on the main screen
+        state.smsReturnMode = OPMODE_FM;
+        g.receive(SMS_TRANSPORT_POCSAG, "Hello there");
+        g.pass(10000);
+        REQUIRE(g.requests.size() == 1);
+        REQUIRE(state.channel.mode == OPMODE_POCSAG);
+        REQUIRE(state.smsReturnMode == OPMODE_FM);
+    }
+    SECTION("A message of the user waits to be sent")
+    {
+        g.status.smsTxRequest = SMS_TX_REQUEST_POCSAG;
+        g.receive(SMS_TRANSPORT_POCSAG, "Hello there");
+        g.pass(5000);
+        REQUIRE(state.channel.mode == OPMODE_POCSAG);
+        REQUIRE(g.requests.empty());
+        g.status.smsTxRequest = SMS_TX_REQUEST_NONE;
+        g.pass(5000);
+        REQUIRE(g.requests.size() == 1);
+    }
+    SECTION("What the gateway gave up is not sent later")
+    {
+        g.receive(SMS_TRANSPORT_POCSAG, "Hello there");
+        while (g.requests.empty())
+            g.pass(20);
+        // Its mode still waits for the channel
+        g.transmitting = false;
+        g.status.smsTxRequest = SMS_TX_REQUEST_M17;
+        gateway_comeBack();
+        REQUIRE(g.status.smsTxRequest == SMS_TX_REQUEST_NONE);
+    }
+    SECTION("A satellite is followed: its shift is not for this channel")
+    {
+        satellite = true;
+        g.receive(SMS_TRANSPORT_POCSAG, "Hello there");
+        g.pass(5000);
+        satellite = false;
+        REQUIRE(g.requests.empty());
+    }
 }
 
 TEST_CASE("Text of gateways", "[gateway]")

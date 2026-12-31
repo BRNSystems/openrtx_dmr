@@ -1710,6 +1710,8 @@ static int _ui_fsm_loadChannel(int16_t channel_index, bool *sync_rtx)
 {
     channel_t channel;
     int32_t selected_channel = channel_index;
+
+    state_ownChannel();
         // If a bank is active, get index from current bank
     if(state.bank_enabled)
     {
@@ -4238,6 +4240,7 @@ static const char *_ui_sms_cryptProblem(const int error)
  */
 static bool _ui_sms_send(ui_state_t *ui_state, bool *sync_rtx)
 {
+    state_ownChannel();
     if (state.channel.rx_only)
         return _ui_sms_notSent(ui_state, currentLanguage->msgRxOnly);
 
@@ -5134,6 +5137,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
         // unless is the MONI key for the MACRO functions
         if (_ui_exitStandby(now) && !(msg.keys & KEY_MONI))
             return;
+        // What the keys change is the channel of the user
+        if ((msg.keys != 0) && !ui_state.input_locked)
+            state_ownChannel();
 #ifdef CONFIG_DMR_ROAM
         ui_roamCancel(sync_rtx);
 #endif
@@ -8492,7 +8498,20 @@ void ui_flushSettings(void)
         return;
 #endif
 
-    const channel_t *vfo = _ui_storedVfo();
+    channel_t copy;
+    const channel_t *vfo = &copy;
+    pthread_mutex_lock(&state_mutex);
+#ifdef CONFIG_PARROT
+    // Nor the channel the gateway sends on: later
+    const bool away = gateway_isAway();
+#else
+    const bool away = false;
+#endif
+    if (away == false)
+        copy = *_ui_storedVfo();
+    pthread_mutex_unlock(&state_mutex);
+    if (away)
+        return;
 
     // Settings > Save Settings; not while sending, a flash erase stalls
     if (saveAsked && !platform_getPttStatus() && !rtx_isTransmitting()) {

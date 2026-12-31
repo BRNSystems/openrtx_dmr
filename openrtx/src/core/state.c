@@ -5,6 +5,7 @@
  */
 
 #include "core/converter.h"
+#include "core/gateway.h"
 #include "core/mic_vox.h"
 #include "core/usb_sound.h"
 #include "core/ui.h"
@@ -267,6 +268,7 @@ void state_terminate()
     // In memory mode state.channel is not the VFO
     channel_t vfo;
     pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
     ui_hostVfoGet(false, &vfo);
     pthread_mutex_unlock(&state_mutex);
     saveSettingsAndVfo(&vfo);
@@ -451,6 +453,7 @@ static int reload(struct reload *copy, struct textReport *report,
                   const bool last)
 {
     pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
     copy->settings = state.settings;
     ui_hostVfoGet(false, &copy->vfo);
     const uint16_t crc = settingsCrc(&copy->vfo);
@@ -463,6 +466,7 @@ static int reload(struct reload *copy, struct textReport *report,
 
     channel_t vfo;
     pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
     ui_hostVfoGet(false, &vfo);
     if (last || (settingsCrc(&vfo) == crc)) {
         state.settings = copy->settings;
@@ -503,6 +507,13 @@ uint8_t state_volume(const uint8_t knob, const uint8_t previous)
      * follow, without the jitter of the knob when it is not moved.
      */
     return (uint8_t)(((uint16_t)knob + previous) / 2U);
+}
+
+void state_ownChannel(void)
+{
+#ifdef CONFIG_PARROT
+    gateway_comeBack();
+#endif
 }
 
 bool state_txAllowed(void)

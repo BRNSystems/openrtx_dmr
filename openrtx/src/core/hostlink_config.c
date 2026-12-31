@@ -72,6 +72,7 @@ static int save(uint8_t *resp, size_t *respLen)
     channel_t vfo;
 
     pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
     ui_hostVfoGet(false, &vfo);
     const bool pending = state_settingsPending(&vfo);
     pthread_mutex_unlock(&state_mutex);

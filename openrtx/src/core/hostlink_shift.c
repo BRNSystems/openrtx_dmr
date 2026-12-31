@@ -57,6 +57,7 @@ static int shiftSet(const uint8_t *arg, const size_t len)
         return -EINVAL;
 
     pthread_mutex_lock(&state_mutex);
+    state_ownChannel();
     const uint32_t rx = state.channel.rx_frequency;
     uint32_t offset = getLe32(arg + 1);
     if (offset == 0)

@@ -190,6 +190,8 @@ static void swapBytes(void *a, void *b, const size_t len)
 static void swapSides(bool *sync_rtx)
 {
     struct dualSide *other = &state.dualOther;
+
+    state_ownChannel();
     const bool shownMem = (state.ui_screen == MAIN_MEM);
     const uint16_t index = state.channel_index;
     const uint16_t bank = state.bank;
