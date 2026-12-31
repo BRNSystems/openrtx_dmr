@@ -51,6 +51,7 @@
 #define DMR "Settings > DMR > "
 #define M17 "Settings > M17 > "
 #define DX "Settings > DMR Extras > "
+#define YS "Settings > System Fusion > "
 #define RT "Settings > RTTY > "
 #define PG "Settings > POCSAG > "
 #define XF "Settings > Radio > File transfer > "
@@ -1368,6 +1369,16 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "that every caller is as loud as the others, or always lower or "
           "stronger by some dB.",
           "As sent|Auto|-6 dB|+6 dB|+12 dB"),
+    [SETTING_YSF_DGID_TX] =
+        H(YS "TX group",
+          "Group number of the System Fusion calls sent, 0 to 99. Some "
+          "repeaters select what they connect to by it; 0 is the default.",
+          NULL),
+    [SETTING_YSF_DGID_RX] =
+        H(YS "RX group",
+          "Receive only the System Fusion calls with this group number. With "
+          "0 all of them are heard.",
+          NULL),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

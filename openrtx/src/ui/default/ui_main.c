@@ -525,8 +525,13 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
             rtxStatus_t rtxStatus = rtx_getCurrentStatus();
 
             if (rtxStatus.ysfRxActive == 0) {
+                char dgId[12] = "";
+                if (last_state.settings.ysfDgIdTx != 0)
+                    sniprintf(dgId, sizeof(dgId), " DG-ID %u",
+                              last_state.settings.ysfDgIdTx);
                 gfx_print(layout.line2_pos, layout.line2_font,
-                          TEXT_ALIGN_CENTER, theme_color(THEME_TEXT), "YSF DN ALL");
+                          TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
+                          "YSF DN ALL%s", dgId);
                 break;
             }
 
@@ -545,8 +550,9 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                             TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
                             _ui_lineWidthBeside(layout.line2_symbol_size,
                                                 SYMBOL_CALL_RECEIVED),
-                            "%s DG-ID %u", rtxStatus.ysfRxDst,
-                            rtxStatus.ysfRxDgId);
+                            "%s%s%s DG%u", rtxStatus.ysfRxDst,
+                            (rtxStatus.ysfRxVia[0] != '\0') ? " via " : "",
+                            rtxStatus.ysfRxVia, rtxStatus.ysfRxDgId);
             break;
         }
 #endif

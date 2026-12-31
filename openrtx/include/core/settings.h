@@ -106,6 +106,7 @@ enum tuningLimits {
     YSF_PREAMBLE_MIN     = 1,   ///< YSF preamble, frames.
     YSF_PREAMBLE_MAX     = 8,
     YSF_PREAMBLE_DEFAULT = 2,   ///< As MMDVM's default TX delay.
+    YSF_DGID_MAX         = 99,  ///< Two digits, as shown on the radios.
 };
 
 /**
@@ -433,6 +434,8 @@ typedef struct
             _reservedGm1   : 1;
     uint8_t dmrVoiceLevel  : 3,          // enum voiceLevelMode, core/voice_level.h
             _reservedGm2   : 5;
+    uint8_t ysfDgIdTx;                   // YSF: DG-ID sent, 0 to 99
+    uint8_t ysfDgIdRx;                   // YSF: DG-ID received, 0 for any
 }
 __attribute__((packed)) settings_t;
 

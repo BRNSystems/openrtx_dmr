@@ -389,6 +389,8 @@ enum settingId {
     SETTING_DMR_ROAM_WAKE,
     SETTING_DMR_POSITION_TX,
     SETTING_DMR_VOICE_LEVEL,
+    SETTING_YSF_DGID_TX,
+    SETTING_YSF_DGID_RX,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

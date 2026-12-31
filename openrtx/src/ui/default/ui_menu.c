@@ -3907,6 +3907,9 @@ static const struct menuHelp menuHelps[] = {
 #ifdef CONFIG_VOICE_RECORDER
     { "Recorder", _ui_settingsListEntryName, SETTINGS_RECORDER },
 #endif
+#ifdef CONFIG_YSF
+    { "System Fusion", _ui_settingsListEntryName, SETTINGS_YSF },
+#endif
 #ifdef CONFIG_SELCALL
     { "Selcall", _ui_settingsListEntryName, SETTINGS_SELCALL },
 #endif

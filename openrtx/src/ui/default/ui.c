@@ -404,6 +404,9 @@ const char *settings_items[] =
 #ifdef CONFIG_M17
     "M17",
 #endif
+#ifdef CONFIG_YSF
+    "System Fusion",
+#endif
 #ifdef CONFIG_RTTY
     "RTTY",
 #endif
@@ -2954,6 +2957,9 @@ static const struct menuRow menuRows[] = {
 #ifdef CONFIG_SELCALL
     { MENU_SETTINGS, SETTINGS_SELCALL, S_SELCALL },
 #endif
+#ifdef CONFIG_YSF
+    { MENU_SETTINGS, SETTINGS_YSF, S_YSF },
+#endif
 #ifdef CONFIG_DMR
     { MENU_SETTINGS, SETTINGS_DMR, S_DMR },
     { MENU_SETTINGS, SETTINGS_DMR_EXTRAS, S_DMR_EXTRAS },
@@ -3195,7 +3201,7 @@ void _ui_textInputDel(char *buf)
     ui_state.input_set = 0;
 }
 
-#if defined(CONFIG_SELCALL) || defined(CONFIG_PIN_LOCK)
+#if defined(CONFIG_SELCALL) || defined(CONFIG_PIN_LOCK) || defined(CONFIG_YSF)
 /*
  * A settings list of numbers and digit strings: numbers step as on any
  * settings list, strings are typed on the keypad and kept when they have
@@ -6035,6 +6041,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         case S_FM:
                             state.ui_screen = SETTINGS_FM;
                             break;
+#ifdef CONFIG_YSF
+                        case S_YSF:
+                            state.ui_screen = SETTINGS_YSF;
+                            break;
+#endif
 #ifdef CONFIG_SELCALL
                         case S_SELCALL:
                             state.ui_screen = SETTINGS_SELCALL;
@@ -7675,6 +7686,12 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 }
                 break;
 #endif
+#ifdef CONFIG_YSF
+            case SETTINGS_YSF:
+                _ui_digitsListKey(msg, sync_rtx, ui_ysfSettings,
+                                  ui_ysfSettingsNum, 0);
+                break;
+#endif
 #ifdef CONFIG_SELCALL
             case SETTINGS_SELCALL:
                 _ui_digitsListKey(msg, sync_rtx, ui_selcallSettings,
@@ -8567,6 +8584,12 @@ bool ui_updateGUI()
         case SETTINGS_DMR_EXTRAS:
             _ui_drawSettingsList(&ui_state, "DMR Extras", ui_dmrExtrasSettings,
                                  ui_dmrExtrasSettingsNum);
+            break;
+#endif
+#ifdef CONFIG_YSF
+        case SETTINGS_YSF:
+            _ui_drawSettingsList(&ui_state, "System Fusion", ui_ysfSettings,
+                                 ui_ysfSettingsNum);
             break;
 #endif
 #ifdef CONFIG_SELCALL

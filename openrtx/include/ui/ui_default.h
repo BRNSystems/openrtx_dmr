@@ -109,6 +109,9 @@ enum uiScreen
 #endif
     SETTINGS_M17,
     SETTINGS_FM,
+#ifdef CONFIG_YSF
+    SETTINGS_YSF,
+#endif
 #ifdef CONFIG_SELCALL
     SETTINGS_SELCALL,
 #endif
@@ -313,6 +316,9 @@ enum settingsItems
 #endif
 #ifdef CONFIG_M17
     S_M17,
+#endif
+#ifdef CONFIG_YSF
+    S_YSF,
 #endif
 #ifdef CONFIG_RTTY
     S_RTTY,
@@ -1826,6 +1832,12 @@ void _ui_drawLastHeard(ui_state_t *ui_state);
  */
 extern const uint16_t ui_dmrExtrasSettings[];
 extern const uint8_t ui_dmrExtrasSettingsNum;
+
+/**
+ * Settings > System Fusion, ui_ysf.c, drawn by ui_settings_list.c.
+ */
+extern const uint16_t ui_ysfSettings[];
+extern const uint8_t ui_ysfSettingsNum;
 
 /**
  * Settings > Selcall, ui_selcall.c, drawn by ui_settings_list.c.

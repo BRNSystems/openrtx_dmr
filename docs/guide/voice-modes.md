@@ -190,7 +190,12 @@ Only on modified radios. The mode is called YSF on the radio.
 
 - Voice in DN mode (V/D mode 2) is sent and received. Calls go to `ALL`.
 - The callsign is the one of M17.
-- There are no Wires-X functions and no texts.
+- During a call the screen shows the caller, the destination or room, the
+  repeater or internet station it comes through, and the group number (DG-ID).
+- **Settings > System Fusion > TX group** is the DG-ID sent, **RX group** the
+  only one heard; 0 hears all.
+- There are no Wires-X functions, no texts and no positions: Yaesu has not
+  published how they are sent.
 - The recorder does not record this mode.
 
 ## Not there

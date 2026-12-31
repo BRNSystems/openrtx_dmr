@@ -306,4 +306,6 @@ const settings_t default_settings =
     .dmrRoamWake = 0,                   // ... without transmitting
     .dmrPositionTx = 0,                 // DMR calls carry no position
     .dmrVoiceLevel = VOICE_LEVEL_AS_SENT,// DMR voices as decoded
+    .ysfDgIdTx = 0,                     // YSF: DG-ID 00
+    .ysfDgIdRx = 0,                     // YSF: calls of every DG-ID
 };

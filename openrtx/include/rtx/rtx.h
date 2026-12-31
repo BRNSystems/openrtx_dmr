@@ -201,6 +201,7 @@ typedef struct
 #ifdef CONFIG_YSF
     char     ysfRxSrc[11];             /**< YSF received source        */
     char     ysfRxDst[11];             /**< YSF received destination   */
+    char     ysfRxVia[11];             /**< Repeater or VoIP station   */
     uint8_t  ysfRxDgId : 7,            /**< YSF received DG-ID         */
              ysfRxActive : 1;          /**< YSF call being received    */
 #endif

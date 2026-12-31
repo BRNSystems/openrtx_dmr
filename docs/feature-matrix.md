@@ -349,7 +349,7 @@ than what is online. What was missing here, most useful first:
 | 12 | Fixed position without GPS | built: [spec](specs/position.md); not in beacons |
 | 13 | SOS over APRS | open; transmits by itself, so off by default |
 | 14 | Even level of DMR voices | built: [spec](specs/dmr-voice-level.md); not heard yet |
-| 15 | Browsing YSF rooms | open |
+| 15 | Browsing YSF rooms | not possible from the published document; DG-ID sent and filtered: [spec](specs/ysf-dgid.md) |
 | 16 | Locator, sunrise and sunset, day and night theme | locator and sun: [spec](specs/position.md); theme open |
 
 Built here but doing less than elsewhere: DMR monitor on one key, Doppler and ISS presets for SSTV, span
