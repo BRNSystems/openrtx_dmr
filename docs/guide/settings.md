@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 269 settings in use.
+There are 270 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -54,6 +54,7 @@ There are 269 settings in use.
 - [Tools > More tools > Settings](#tools--more-tools--settings)
 - [Tools > More tools > Relay](#tools--more-tools--relay)
 - [Tools > Status by radio](#tools--status-by-radio)
+- [Messages > Settings](#messages--settings)
 - [Set elsewhere](#set-elsewhere)
 - [Unused](#unused)
 
@@ -429,6 +430,12 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Entry | Key | Section | Values | Default | Meaning |
 |---|---|---|---|---|---|
 | Answer | `remote_status` | radio | 0 = Off<br>1 = Status<br>2 = All | 0 = Off | The answer to another radio that asks over DMR or M17 data. Status: the mode and the time. All: also battery and position, to who knows the network password. The radio then transmits by itself, and everyone hears the position. |
+
+## Messages > Settings
+
+| Entry | Key | Section | Values | Default | Meaning |
+|---|---|---|---|---|---|
+| Private text | `msg_encrypt` | radio | 0 = Off<br>1 = On | 0 = Off | Text over M17 and DMR to a contact with a key is sent so that only who has the key can read it, or not at all. Off: all in clear. Warning: by law amateurs may almost never do this. |
 
 ## Set elsewhere
 

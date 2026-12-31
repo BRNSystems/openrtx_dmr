@@ -383,6 +383,7 @@ enum settingId {
     SETTING_GATEWAY,
     SETTING_GATEWAY_CHANNEL,
     SETTING_REMOTE_STATUS,
+    SETTING_MSG_ENCRYPT,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

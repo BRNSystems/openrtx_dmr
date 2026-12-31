@@ -293,6 +293,7 @@ const settings_t default_settings =
     .gateway = RELAY_OFF,                  // Messages are not sent on
     .gatewayChannel = 0,                   // On the frequency in use
     .remoteStatus = REMOTE_STATUS_OFF,     // Other radios get no answer
+    .msgEncrypt = 0,                       // Forbidden on most amateur bands
     .relayTime = SCRIPT_TX_30S,            // Relayed for half a minute at most
     .relayShare = SCRIPT_TX_10_PERCENT,    // and 10 % of the time
 };

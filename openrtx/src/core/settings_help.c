@@ -1331,6 +1331,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "position, to who knows the network password. The radio then "
           "transmits by itself, and everyone hears the position.",
           "Off|Status|All"),
+    [SETTING_MSG_ENCRYPT] =
+        H("Messages > Settings > Private text",
+          "Text over M17 and DMR to a contact with a key is sent so "
+          "that only who has the key can read it, or not at all. Off: all "
+          "in clear. Warning: by law amateurs may almost never do this.",
+          OFF_ON),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

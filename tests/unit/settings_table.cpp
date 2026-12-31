@@ -333,6 +333,7 @@ static const char *const NAMES[] = {
     "gateway",
     "gateway_channel",
     "remote_status",
+    "msg_encrypt",
 };
 
 static bool isNumber(const struct settingInfo *info)

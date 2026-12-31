@@ -428,7 +428,8 @@ typedef struct
             _reservedRl1   : 2;
     uint16_t gatewayChannel;             // Memory it sends on, 0: same frequency
     uint8_t remoteStatus   : 2,          // enum remoteStatusMode
-            _reservedRs2   : 6;
+            msgEncrypt     : 1,          // Texts to contacts with a key
+            _reservedRs2   : 5;
 }
 __attribute__((packed)) settings_t;
 
