@@ -12,9 +12,10 @@ The radio can carry data packets of the internet protocol (IP) over DMR and M17,
 and can be a network card for a PC. This is slow: about 200 bytes a second in
 DMR. It is good for short messages, status reports and tests.
 
-Tested on a real radio: the network connection to a Linux PC, and pings and data
-over M17 on the air. IP over DMR was tested between simulated radios only. Windows
-and macOS were not tried.
+Tested on a real radio: the network connection to a Linux PC with all that runs over
+the cable, and on the air pings and data over M17. In DMR the radio answered
+packets on the air and sent pings, but no second radio took part. Windows and macOS
+were not tried.
 
 ## Addresses
 
@@ -225,8 +226,9 @@ Test services: `nc 10.184.255.1 13` (time), `nc 10.184.255.1 7` (echo),
 `ntpdate -q 10.184.255.1`. Details and limits are in
 [the specification](../specs/net-services.md).
 
-It was tested against Linux in a simulated network, **not yet on a radio**, nor
-with Windows or macOS.
+The page with login, files and board, echo, time and SNTP were tested on the radio
+with a Linux PC. Pages made by scripts were tested by programs only. Windows and
+macOS were not tried.
 
 ### By radio
 
@@ -259,8 +261,9 @@ takes about 10 s.
   or more.
 - After the share of time is used up the radio is silent for some minutes.
 
-Pings between two devices work on the air over M17. The web page by radio is still
-being tested.
+Pings between the radio and a pager work on the air over M17. **A whole web page by
+radio did not arrive yet**: the pager got the question for the login, not the page
+after it. The fault is being looked for in the pager. Try it before you count on it.
 
 ## The radio as a client
 
@@ -359,8 +362,9 @@ radio to another station, and `--udp` sends a datagram for each line. It
 transmits. With `-p udp`, `nc` is an ordinary connection of the PC over USB
 Network instead. To your own radio, 10.184.255.1, nothing goes on the air.
 
-All this was tested with programs on Linux in a simulated network and between
-simulated radios, **not yet on a radio or on the air**.
+Browser, terminal, IRC, chat room and command line were tested on the radio against
+servers on a Linux PC, at the cable. By radio they were tested between simulated
+radios only.
 
 ## What reaches what
 
@@ -425,6 +429,9 @@ On the radio that asks, type the DMR ID, choose Status or All, then
 **Start (TX)**. The password itself is never sent. The answer is not encrypted:
 **everyone on the channel can read the position.**
 
+Tried on the air in M17: a radio with *Status* answered a pager. *All* and the
+screen that asks were tested by programs only.
+
 ## rtxctl.py tun
 
 The same network through the serial port, on Linux only. It needs `sudo` because
@@ -435,7 +442,9 @@ sudo scripts/rtxctl.py tun --rx-only
 sudo scripts/rtxctl.py tun --group 91
 ```
 
-- Without `--rx-only` every packet to 10.184.x.y is transmitted.
+- Here the addresses are those of the air: radio N is **12.N**, as 12.18.214.135,
+  not 10.184.x.y. While it runs the PC cannot reach the real 12.x addresses.
+- Without `--rx-only` every packet to a 12.x address of a radio is transmitted.
 - `--group 91` also sends packets for 12.0.0.91 to the talkgroup 91.
 - `--confirmed` asks for acknowledgements, `--rate` sets the coding.
 - The interface is `dmr0`. End it with Ctrl-C.
@@ -444,7 +453,8 @@ sudo scripts/rtxctl.py tun --group 91
 
 **Settings > M17 > IP Speed** sends packets 1.3 to 5 times faster, or picks the
 speed by itself (Auto, needs confirmed packets). **Only this firmware reads
-them**, and they were not tried on the air. Leave it at M17 for other radios.
+them**, and neither they nor confirmed M17 packets were tried on the air. Leave it
+at M17 for other radios.
 
 ## KISS, for APRS programs
 

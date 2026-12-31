@@ -19,6 +19,8 @@ channels, settings, messages, recordings, pictures.
 | `/config/channels.csv`, `contacts.csv`, `zones.csv` | the codeplug as tables |
 | `/config/README.txt` | explains the columns of these tables |
 | `/config/pace.txt`, `schedule.txt` | the PACE plan and the schedules, see [More tools](more-tools.md#pace-plan) |
+| `/config/hosts.txt`, `bookmarks.txt` | addresses and bookmarks, see [Networking](networking.md) |
+| `/config/terminal.txt`, `irc.txt` | what was typed last in Terminal and IRC |
 | `/cps` | the codeplug the radio uses. Do not edit |
 | `/msg` | message contacts, quick texts |
 | `/sms/inbox` | messages |
@@ -33,6 +35,10 @@ channels, settings, messages, recordings, pictures.
 | `/db/users.bin` | names of DMR IDs |
 | `/voice` | voice files |
 | `/nets` | net control lists, as CSV |
+| `/www` | your own web pages |
+| `/sat/sats.txt` | elements of satellites |
+| `/keys` | keys of encrypted texts, **secret** |
+| `/otp/keys.txt` | keys of the one-time codes, **secret** |
 | `/scripts` | scripts and their logs |
 | `/inbox`, `/share` | files received, zones to send |
 
@@ -84,7 +90,7 @@ it, and the [settings reference](settings.md) lists all keys.
 
 - A line the radio does not understand is skipped. The others still count.
 - The radio writes the file anew each time. **Your own comments are lost.**
-- The PIN is in this file, in plain text.
+- The PIN and the network password are in this file, in plain text.
 
 ## Codeplug as CSV
 

@@ -194,7 +194,8 @@ $altitude $speed $sats $heap $ok $error`
 
 - `$battery` is in mV, `$charge` in percent, `$lat` and `$lon` in millionths of a
   degree.
-- `$setting.NAME` is any [setting](settings.md) except the PIN.
+- `$setting.NAME` is any [setting](settings.md) except the PIN and the network
+  password.
 - `$event.name .text .from .to .freq .rssi .kind .value` describe the last event.
 - Compare with `== != < <= > >= CONTAINS STARTS`, join with `AND OR NOT`,
   calculate with `+ - * / %`. Numbers are whole numbers.

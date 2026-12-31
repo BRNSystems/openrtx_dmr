@@ -15,8 +15,8 @@ Start it in the directory of the repository.
 scripts/rtxctl.py status
 ```
 
-- It uses `/dev/ttyACM0`, or the emulator if that is running. Choose another port
-  with `-p PORT`, or `-p udp` for a radio in
+- It finds the radio by its name on USB, or takes the emulator if that is running.
+  Choose another port with `-p PORT`, or `-p udp` for a radio in
   [USB Network](networking.md#usb-network). The option comes **before** the
   command.
 - `--log`, also before the command, prints the radio's debug text.
@@ -54,7 +54,7 @@ send.
 | `rtxctl.py channel 5` | memory channel |
 | `rtxctl.py dmr --cc 1 --ts 2` | colour code, timeslot |
 | `rtxctl.py dmr-call 1234567 --private` | whom PTT calls; nothing: the channel's contact |
-| `rtxctl.py shift set --direction minus` | repeater shift |
+| `rtxctl.py shift set --direction minus` | repeater shift; `shift settings` for region and automatic shift |
 | `rtxctl.py key esc 1 4 5 5 0 0 0` | press keys |
 | `rtxctl.py key f1 --long` | long press |
 | `rtxctl.py ptt 5` | (TX) hold the PTT for 5 s |
@@ -68,6 +68,7 @@ volup, voldown.
 |---|---|
 | `rtxctl.py scan start mem` | scan the channels, `vfo` for frequencies |
 | `rtxctl.py scan stop` | |
+| `rtxctl.py scan delete` | leave the present channel out of this scan |
 | `rtxctl.py scan skip 7 on` | leave channel 7 out |
 | `rtxctl.py scan list 1 3 4 5` | scan list 1 holds channels 3, 4 and 5 |
 | `rtxctl.py scan priority 1 --interval 3` | priority channel |
@@ -114,6 +115,7 @@ All of these transmit (TX).
 | `rtxctl.py sstv-list` | received pictures |
 | `rtxctl.py sstv-save picture.png --saved latest` | copy one |
 | `rtxctl.py sstv-settings --save on --keep 20` | |
+| `rtxctl.py sstv-status` | the reception in progress; `sstv-delete` removes pictures |
 
 ## Settings and codeplug
 
@@ -125,7 +127,7 @@ All of these transmit (TX).
 | `rtxctl.py config push my-settings.ini` | and back |
 | `rtxctl.py config export` | write the codeplug to CSV files on the radio |
 | `rtxctl.py config import channels zones` | read them |
-| `rtxctl.py userdb-import user.csv --prefix 232` | DMR user list |
+| `rtxctl.py userdb-import user.csv --prefix 232` | DMR user list; `userdb-build` only writes the file |
 | `rtxctl.py zone-export 1` | a zone as a file to share |
 | `rtxctl.py zone-import /inbox/Zone.zone.csv` | |
 
@@ -169,7 +171,7 @@ See [Scripts](scripts.md).
 | `rtxctl.py file-recv --out .` | (TX) receive files on the PC; it answers |
 | `rtxctl.py xfer-send 1234567 /share/Zone.zone.csv --wait` | (TX) file of the radio |
 | `rtxctl.py xfer-send 91 /share/Zone.zone.csv --group` | (TX) to a talkgroup |
-| `rtxctl.py xfer-cancel` | |
+| `rtxctl.py xfer-status` | how far it is; `xfer-cancel` ends it |
 | `rtxctl.py nc 1234567 23 --shell` | (TX) command line of another radio, [by radio](networking.md#the-radio-as-a-client) |
 | `rtxctl.py -p udp nc 10.184.255.1 23 --shell` | command line of your own radio, over USB Network |
 | `rtxctl.py kiss --aprs` | modem for APRS programs |
@@ -194,6 +196,8 @@ See [Networking](networking.md).
 |---|---|
 | `rtxctl.py emulate` | the radio's screen and keys in a window |
 | `rtxctl.py serve --open` | companion app in the browser |
+| `rtxctl.py audio-rx` | received digital voice to the standard output, 8 kHz, 16 bit |
+| `rtxctl.py audio-tx` | (TX) the same from the standard input, in DMR or DMR2 |
 
 The companion app shows the screen, the files, the settings, the codeplug and
 the event log. Transmitting is behind the switch "Allow transmit". It is only

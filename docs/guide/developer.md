@@ -47,8 +47,8 @@ host link       commands of USB serial and UDP, scripts; lowest priority
 ## Memory
 
 [memory-use.md](../memory-use.md) has the numbers. Flash is not a problem. The fast
-RAM for static variables is almost full: take memory from the heap when a screen
-or mode opens and give it back when it closes. DMR leaves about 27 KB of heap.
+RAM for static variables has about 10 KB left: take memory from the heap when a
+screen or mode opens and give it back when it closes. DMR leaves about 27 KB of heap.
 
 ## Build and test
 
@@ -137,7 +137,9 @@ A new word in a help text also needs a clip for reading aloud;
 
 1. `tests/unit/NAME.cpp` with Catch2 `TEST_CASE`.
 2. In `meson.build` an `executable()` with `unit_test_src` and `unit_test_opts`, and a
-   `test()` line at the end of the file.
+   `test()` line at the end of the file. The options bring the whole core, compiled
+   once. A test that needs it compiled in another way lists its sources itself and
+   takes `own_test_opts`.
 3. Run one: `meson test -C build_linux "Settings Table Test"`. The names are those of
    the `test()` lines.
 

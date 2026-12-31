@@ -83,7 +83,8 @@ codeplug and are for calls.
 > you turn this on. Use it only where your licence allows it. It is off as
 > delivered.
 
-Texts between your own radios over M17 and DMR can be encrypted with AES-256.
+Texts between your own radios over M17 and DMR can be encrypted with AES-256. In M17
+this was tried on the air in both directions, in DMR not.
 
 1. Make a key on the PC and put it on **each** radio, over the USB cable:
 

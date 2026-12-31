@@ -17,11 +17,11 @@ the last message instead.
 | APRS | messages, position, relay | stations, messages | both ways |
 | RTTY | texts | texts | both ways |
 | POCSAG | pages | pages | both ways |
-| CW | text | - | sent |
+| CW | text | text, sent as a tone | sent |
 | Hell | text | - | not tried |
 | DTMF | digits | - | sent |
-| SSTV | pictures | pictures | not tried |
-| OOK | remote control codes | remotes, sensors | not tried |
+| SSTV | pictures | pictures | sent, in Robot 36 |
+| OOK | remote control codes | remotes, sensors | received an EV1527 code, from a software radio |
 | SONDE | - | weather balloons | not tried |
 
 Receiving was tried on one modified radio. Unmodified radios use another path
@@ -42,8 +42,9 @@ Frequencies differ by region, for example 144.800 MHz in Europe.
 - **Path** lets digipeaters relay these. **Direct** is for a short distance;
   WIDE1-1, WIDE2-1 is usual on the road.
 - These transmit by themselves, on a quiet channel, with the radio on its main
-  screen in the APRS mode. An open menu, a receive-only channel and standby stop
-  them.
+  screen in the APRS mode. An open menu and standby stop them, unless [TX without
+  PTT](screens-and-keys.md#transmitting-from-any-screen) allows more. A
+  receive-only channel always does.
 - **SOS**: give F1 the action **APRS emergency** (**Settings > Accessibility**).
   In the APRS mode it sends your position as an emergency at once and every
   minute, until you press it again. The screen shows "SOS beacon on". Try it
@@ -114,7 +115,9 @@ last pages. Reading pages that are not for you is restricted in many countries.
   such as fldigi. The receiver must listen in FM.
 - **DTMF** sends telephone tones.
 
-There is no CW decoder and no key input for hand keying.
+With **Keying Mode** on the tone the mode CW also shows Morse that comes as a tone of
+700 Hz over FM. It was only tested by programs. A keyed carrier, as most stations on
+the air send it, is not read. There is no key input for hand keying.
 
 ## SSTV
 
@@ -125,7 +128,8 @@ In SSTV mode the radio decodes pictures by itself and shows them.
 - **Sent modes**: Martin M1 (114 s), Robot 36 (36 s), Robot 72 (72 s).
 - **Messages > SSTV** has all options. **SSTV Source** is the present screen or a
   test card. **Send Picture** takes a picture stored on the radio.
-- **PTT** sends the chosen source.
+- **PTT** sends the chosen source. The PTT of the PC (`rtxctl.py ptt`) does not;
+  use `sstv-send`.
 - **SSTV Save** stores received pictures in `/sstv` as BMP files of 160 x 128
   points. **SSTV Keep** is how many stay. Off as delivered.
 

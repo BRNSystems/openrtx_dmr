@@ -18,11 +18,11 @@ control from a PC.
 | [Installing and updating](installing.md) | build, flash, DFU mode, backup, first conversion |
 | [Screens and keys](screens-and-keys.md) | main screen, MONI macros, F1, menu tree, codeplug editor |
 | [Voice modes](voice-modes.md) | FM and tones, DMR, M17, System Fusion |
-| [Data modes](data-modes.md) | APRS, RTTY, POCSAG, CW, Hell, DTMF, SSTV, OOK remotes |
+| [Data modes](data-modes.md) | APRS, weather balloons, RTTY, POCSAG, CW, Hell, DTMF, SSTV, OOK remotes |
 | [Scan, dual watch, scope, fox hunt](receive-tools.md) | finding and following signals |
 | [Messages and contacts](messages.md) | texts, contacts, files between radios, mesh, games |
 | [GPS and tools](gps-and-tools.md) | position, waypoints, trip, logs, calculator, ping |
-| [More tools](more-tools.md) | missed calls, satellites, radar of APRS stations, locator, sunrise, fixed position, Morse trainer, one-time codes, PACE plan, schedules, net control |
+| [More tools](more-tools.md) | missed calls, satellites, radar of APRS stations, locator, sunrise, fixed position, converter, Morse trainer, one-time codes, relay, PACE plan, schedules, net control |
 | [Recorder and voice prompts](recorder.md) | recording, playing, sending, spoken menus |
 | [Files on the radio](files.md) | folders, USB Files, settings.ini, CSV codeplug |
 | [Scripts on the radio](scripts.md) | automation, with worked examples |
@@ -47,8 +47,9 @@ The design notes behind each feature are in [../specs](../specs/README.md).
 All tests on a radio were made on one modified MD-UV390 Plus. See
 [Limits](limits.md).
 
-On an unmodified radio M17 and System Fusion are missing from the mode list.
-Everything else in this guide is there. APRS, RTTY, POCSAG, CW and SSTV
+On an unmodified radio M17, System Fusion and weather balloons are missing from
+the mode list, and the mode OOK only sends. Mesh and what else uses M17 are
+missing too. Everything else in this guide is there. APRS, RTTY, POCSAG, CW and SSTV
 reception on an unmodified radio takes another path inside the radio, and that
 path has not been tried on real hardware.
 
@@ -64,7 +65,9 @@ path has not been tried on real hardware.
   the ID is 0 as delivered. On unmodified radios there is no M17 menu: set the
   callsign with `rtxctl.py config set callsign=...` or in `settings.ini`.
 - Encrypting what you send is forbidden in amateur radio in most countries.
-  The Ciphers tool is a toy, and there is no encryption of voice or data here.
+  Voice and data are never encrypted here. Texts over M17 and DMR can be, see
+  [Encrypted texts](messages.md#encrypted-texts); this is off as delivered. The
+  Ciphers tool is a toy.
 - Never transmit without an antenna or a dummy load.
 - There is no transmit time limit as delivered. Set **Settings > Radio >
   TX & shift > TX Timer** and **Timer ends TX** if a stuck key would be a
@@ -81,7 +84,12 @@ Everything that would transmit without your key press is **off** as delivered:
 | Answers to call alert, radio check, data, pings | Settings > DMR Extras |
 | Receiving files (it sends answers) | Settings > Radio > File transfer > File receive |
 | IP packets of the PC | Settings > DMR Extras > USB net TX |
-| APRS digipeater, frames of APRS programs | Settings > APRS |
+| APRS beacons, acknowledgements, digipeater, frames of APRS programs | Settings > APRS |
+| Texts sent again until confirmed | Messages > Settings > Repeat |
+| Waking repeaters while looking for one | Settings > DMR Extras > Open repeater |
+| Position with each DMR call | Settings > DMR Extras > Send position |
+| Parrot repeater, text gateway | Tools > More tools > Relay |
+| Answer to a question for the status | Tools > Status by radio > Answer |
 | Mesh relay and mesh answers | Messages > Settings |
 | Web page, command line and chat by radio | USB Network > By radio > Answer |
 | Radio games | Games > Radio games |
