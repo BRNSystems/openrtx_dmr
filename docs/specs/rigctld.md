@@ -51,6 +51,8 @@ radio `-5`, a lost port `-6`, a refusal `-9`.
   the program that keyed disconnects, after `--tx-limit` (180 s), and at the end.
 
 ## Edge cases
+- With a [converter](converter.md) offset on the radio, programs see and set the
+  frequency the radio shows.
 - The radio takes a setting over after it has answered: the script waits up to
   0.6 s until the status shows it, so a program that reads back sees its value.
 - `V VFOB` works on a main screen only, `-9` elsewhere.

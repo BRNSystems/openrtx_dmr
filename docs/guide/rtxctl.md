@@ -227,6 +227,8 @@ port 4532. `rigctl -m 2 f m l STRENGTH` tries it by hand.
 - **PTT is refused.** `--allow-ptt` lets the programs transmit (TX), for 180 s at
   most, or what `--tx-limit` says. TX disabled, the busy channel lock and the
   other locks of the radio stay in force.
+- With a [converter](more-tools.md#converter) the programs see the frequency the
+  radio shows. Do not set an offset in the program too.
 - Only programs on this PC can connect. `--listen 0.0.0.0:4532` opens it to the
   network, where **anybody can control the radio**: there is no password.
 - `-p PORT` and `-p udp` choose the radio, as with `rtxctl.py`. Nothing else can

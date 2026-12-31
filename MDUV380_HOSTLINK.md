@@ -973,8 +973,9 @@ u32 each, since boot: symbol transmissions ended, data slots sent, idle slots
 for lack of data, transmissions ended by a missing timeslot interrupt, FM
 copy halves read, FM copy restarts after a stall.
 
-**STATUS response** (38 bytes after the status, `<BBIIhIBIBBIBIB` then
-`<hbbb`; firmware before the dBm squelch sends only the first 33):
+**STATUS response** (42 bytes after the status, `<BBIIhIBIBBIBIB` then
+`<hbbb` and `<i`; firmware before the dBm squelch sends only the first 33,
+before the converter offset 38):
 
 | Field | Type | |
 |---|---|---|
@@ -993,6 +994,7 @@ copy halves read, FM copy restarts after a stall.
 | raw RSSI | i16 | dBm, before the band offset |
 | squelch | i8 | dBm (used with `CONFIG_RSSI_CAL`) |
 | offset VHF, UHF | i8, i8 | dB, added to the reading below / from 300 MHz |
+| converter | i32 | 100 Hz; the radio shows the tuned frequencies plus this, 0 without a converter (docs/specs/converter.md). All commands take tuned frequencies |
 
 **SCOPE GET response** (29 bytes, `<BBIIBBBIB` then `<BBHBBBBbH`; firmware
 before the variants sends the first 18): open u8, listening u8, centre u32

@@ -24,7 +24,7 @@ record as an event. Settings > Radio > Logging > Event Log switches recording of
 | Offset | Size | Field |
 |---|---|---|
 | 0 | u32 | UTC time: year - 2000 (bits 26-31), month (22-25), day (17-21), hour (12-16), minute (6-11), second (0-5); 0 when unknown |
-| 4 | u32 | frequency, Hz (TX frequency of a transmission, RX otherwise) |
+| 4 | u32 | frequency, Hz (TX frequency of a transmission, RX otherwise), as tuned; bit 31 set with a [converter](converter.md) |
 | 8 | u16 | length, 0.1 s (saturates at 6553.5 s) |
 | 10 | u8 | kind: 1 TX, 2 RX, 3 message |
 | 11 | u8 | operating mode (`enum opmode`) |
