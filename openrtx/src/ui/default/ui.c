@@ -77,6 +77,7 @@
 #include "core/dcs.h"
 #include "core/tone_search.h"
 #include "core/roger_beep.h"
+#include "core/dtmf_keys.h"
 #include "core/selcall.h"
 #include "core/rssi.h"
 #include "hwconfig.h"
@@ -709,6 +710,9 @@ const char* settings_fm_items[] =
 #endif
 #ifdef CONFIG_FM_ADMIT
     "When busy",
+#endif
+#ifdef CONFIG_DTMF_KEYS
+    "DTMF keys",
 #endif
 };
 
@@ -2311,6 +2315,11 @@ static void _ui_stepTuning(const enum tuningSetting id, const int8_t dir)
             s->fmAdmit = _ui_stepClamp(s->fmAdmit, dir, 0, FM_ADMIT_NUM - 1);
             break;
 #endif
+#ifdef CONFIG_DTMF_KEYS
+        case TUNE_DTMF_KEYS:
+            s->dtmfKeys = _ui_stepClamp(s->dtmfKeys, dir, 0, DTMF_KEYS_NUM - 1);
+            break;
+#endif
     }
 }
 
@@ -2713,6 +2722,35 @@ static void _ui_openMessages(void)
     ui_state.last_main_state = state.ui_screen;
     _ui_msgMenuShow(&ui_state, SMS_MENU_NEW);
 }
+
+#ifdef CONFIG_DTMF_KEYS
+/*
+ * A digit typed while an FM over is on the air is sent as DTMF.
+ *
+ * @return true if the key is used.
+ */
+static bool _ui_dtmfKey(const kbd_msg_t msg)
+{
+    static const char digits[] = "0123456789*#";
+    const uint8_t keys = state.settings.dtmfKeys;
+
+    if ((keys >= DTMF_KEYS_OFF) || ui_state.input_locked
+        || (state.channel.mode != OPMODE_FM) || !rtx_isTransmitting())
+        return false;
+
+    const uint8_t used = (keys == DTMF_KEYS_ALL) ? 12 : 11;
+    for (uint8_t i = 0; i < used; i++) {
+        if ((msg.keys & (1U << i)) == 0)
+            continue;
+        // Held, it is sent once
+        if (!msg.long_press)
+            dtmfKeys_press(digits[i]);
+        return true;
+    }
+
+    return false;
+}
+#endif
 #endif
 
 /*
@@ -4779,6 +4817,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     f1Handled = true;
                     break;
                 }
+#ifdef CONFIG_DTMF_KEYS
+                if (_ui_dtmfKey(msg))
+                    break;
+#endif
 #ifdef CONFIG_SCAN
                 if (ui_scanKey(msg, ui_state.input_locked, sync_rtx))
                     break;
@@ -5001,6 +5043,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     f1Handled = true;
                     break;
                 }
+#ifdef CONFIG_DTMF_KEYS
+                if (_ui_dtmfKey(msg))
+                    break;
+#endif
 #ifdef CONFIG_SCAN
                 if (ui_scanKey(msg, ui_state.input_locked, sync_rtx))
                     break;
@@ -7590,6 +7636,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_FM_ADMIT
                         case FM_BUSY:
                             _ui_editTuning(TUNE_FM_ADMIT, msg, sync_rtx);
+                            break;
+#endif
+#ifdef CONFIG_DTMF_KEYS
+                        case FM_DTMF_KEYS:
+                            _ui_editTuning(TUNE_DTMF_KEYS, msg, sync_rtx);
                             break;
 #endif
 #ifdef CONFIG_RSSI_CAL

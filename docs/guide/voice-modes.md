@@ -28,6 +28,9 @@ MD-UV390 Plus.
   through CTCSS, then DCS, then inverted DCS. The macro sets the same tone for
   sending and receiving. Different tones for each go into a channel.
 - **Tone burst**: hold PTT and press `#` for 1750 Hz.
+- **DTMF**: hold PTT and type the digits, 0 to 9 and `*`. The microphone is off
+  meanwhile. **Settings > FM > DTMF keys** adds `#`, which then no longer sends
+  the tone burst, or turns it off.
 - **Repeater shift**: MONI + 0 in the VFO. The offset is the usual one of the
   band and of **Shift Region**. **Auto Shift** follows the band plan by itself.
   Check it against the plan of your country.

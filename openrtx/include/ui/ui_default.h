@@ -663,6 +663,9 @@ enum settingsFMItems
 #ifdef CONFIG_FM_ADMIT
     FM_BUSY,
 #endif
+#ifdef CONFIG_DTMF_KEYS
+    FM_DTMF_KEYS,
+#endif
 };
 
 /**
@@ -696,6 +699,7 @@ enum tuningSetting
     TUNE_VOX_LEVEL,
     TUNE_VOX_HANG,
     TUNE_FM_ADMIT,
+    TUNE_DTMF_KEYS,
     TUNE_ROGER_BEEP,
     TUNE_TONE_SEARCH_KIND,
 };

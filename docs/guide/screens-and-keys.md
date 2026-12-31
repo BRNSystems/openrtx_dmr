@@ -27,6 +27,7 @@ voltage and the time.
 | Up, Down, channel knob | next step or channel |
 | 0 to 9 | type a frequency (VFO) |
 | `*` | start a scan |
+| 0-9, `*` | with the PTT held: DTMF in FM |
 | `#` | with the PTT held: 1750 Hz tone in FM; in M17: type the destination |
 | F1 | Messages, see below |
 | PTT | transmit |

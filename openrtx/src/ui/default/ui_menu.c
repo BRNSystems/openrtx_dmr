@@ -11,6 +11,7 @@
 #include "rtx/rtx.h"
 #include "core/tone_search.h"
 #include "core/roger_beep.h"
+#include "core/dtmf_keys.h"
 #include "core/mesh.h"
 #include <errno.h>
 #include <stdio.h>
@@ -259,6 +260,18 @@ static void _ui_getTuningValue(char *buf, const uint8_t max_len,
                 [FM_ADMIT_NUM] = "",
             };
             sniprintf(buf, max_len, "%s", admit[s->fmAdmit]);
+            return;
+        }
+#endif
+#ifdef CONFIG_DTMF_KEYS
+        case TUNE_DTMF_KEYS: {
+            static const char *const keys[] = {
+                [DTMF_KEYS_NO_HASH] = "0-9 *",
+                [DTMF_KEYS_ALL] = "0-9 * #",
+                [DTMF_KEYS_OFF] = "Off",
+                [DTMF_KEYS_NUM] = "Off",
+            };
+            sniprintf(buf, max_len, "%s", keys[s->dtmfKeys]);
             return;
         }
 #endif
@@ -2208,6 +2221,12 @@ int _ui_getFMValueName(char* buf, uint8_t max_len, uint8_t index)
 #ifdef CONFIG_FM_ADMIT
         case FM_BUSY:
             _ui_getTuningValue(buf, max_len, TUNE_FM_ADMIT);
+            break;
+#endif
+
+#ifdef CONFIG_DTMF_KEYS
+        case FM_DTMF_KEYS:
+            _ui_getTuningValue(buf, max_len, TUNE_DTMF_KEYS);
             break;
 #endif
 
