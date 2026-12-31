@@ -1932,6 +1932,29 @@ class Files(unittest.TestCase):
         run("rm", "home")
         self.assertEqual(run("list"), "no profiles\n")
 
+    def test_shortcut(self):
+        radio = FakeFsRadio()
+
+        def run(*words):
+            args = rtxctl.build_parser().parse_args(["shortcut", *words])
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                args.func(radio, args)
+            return out.getvalue()
+
+        self.assertEqual(run("list"), "no shortcuts\n")
+        run("set", "3", "menu", "Net control")
+        run("set", "1", "script", "a,b")
+        run("set", "3", "setting", "theme")
+        self.assertEqual(bytes(radio.files["/config/shortcuts.txt"]),
+                         b'# digit,kind,target\n1,script,"a,b"\n'
+                         b"3,setting,theme\n")
+        self.assertEqual(run("list"), "1  script   a,b\n3  setting  theme\n")
+        run("clear", "1")
+        self.assertEqual(run("list"), "3  setting  theme\n")
+        with self.assertRaises(rtxctl.LinkError):
+            run("set", "2", "menu", "x" * 32)
+
     def test_no_volume(self):
         radio = FakeFsRadio()
         radio.mounted = False

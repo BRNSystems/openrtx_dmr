@@ -206,6 +206,9 @@ CONFIG_PROFILE_SAVE = 0x05
 CONFIG_PROFILE_LOAD = 0x06
 CONFIG_PROFILE_DIFF = 0x07
 PROFILE_ALL = 0x01  # Flag of a load
+SHORTCUT_PATH = "/config/shortcuts.txt"
+SHORTCUT_KINDS = ("menu", "setting", "action", "script", "profile")
+SHORTCUT_TARGET_MAX = 31
 PROFILE_DIR = "/config/profiles"
 PROFILE_EXT = ".ini"
 CONFIG_CSV_FILES = {"contacts": 0x01, "channels": 0x02, "zones": 0x04}
@@ -4352,6 +4355,48 @@ def cmd_profile(link: Link, args) -> None:
             print("! only with 'profile load --all'")
 
 
+def config_csv_put(link, path: str, text: str) -> None:
+    """Write a file of /config, which may not be there yet."""
+    try:
+        fs_mkdir(link, os.path.dirname(path))
+    except LinkError:
+        pass  # it is there; if not, the next step says so
+    fs_put(link, path, text.encode())
+
+
+def shortcut_rows(link) -> list[list[str]]:
+    """The digit, kind and target of each line of the shortcut file."""
+    try:
+        text = fs_read(link, SHORTCUT_PATH).decode()
+    except LinkError as err:
+        if err.status == -ENOENT:
+            return []
+        raise
+    return [row for row in csv.reader(text.splitlines())
+            if len(row) == 3 and not row[0].startswith("#")]
+
+
+def cmd_shortcut(link: Link, args) -> None:
+    rows = shortcut_rows(link)
+    if args.op == "list":
+        for digit, kind, target in sorted(rows):
+            print(f"{digit}  {kind:8} {target}")
+        if not rows:
+            print("no shortcuts")
+        return
+
+    rows = [row for row in rows if row[0] != str(args.digit)]
+    if args.op == "set":
+        if not 0 < len(args.target.encode()) <= SHORTCUT_TARGET_MAX:
+            raise LinkError(f"a target has 1 to {SHORTCUT_TARGET_MAX} "
+                            "characters")
+        rows.append([str(args.digit), args.kind, args.target])
+    out = io.StringIO()
+    out.write("# digit,kind,target\n")
+    csv.writer(out, lineterminator="\n").writerows(sorted(rows))
+    config_csv_put(link, SHORTCUT_PATH, out.getvalue())
+
+
 def cmd_fs_format(link: Link, args) -> None:
     if not args.yes:
         raise LinkError("this erases every file on the radio's file system: "
@@ -5465,6 +5510,19 @@ def build_parser() -> argparse.ArgumentParser:
     q = psub.add_parser("rm", help="delete it")
     q.add_argument("name")
     p.set_defaults(func=cmd_profile)
+
+    p = sub.add_parser("shortcut", help="what the digits stand for, "
+                       "/config/shortcuts.txt")
+    ssub = p.add_subparsers(dest="op", required=True)
+    ssub.add_parser("list", help="print them")
+    q = ssub.add_parser("set", help="give a digit a shortcut: set 1 menu "
+                        "Scope, set 2 setting theme")
+    q.add_argument("digit", type=int, choices=range(10))
+    q.add_argument("kind", choices=SHORTCUT_KINDS)
+    q.add_argument("target")
+    q = ssub.add_parser("clear", help="take it away")
+    q.add_argument("digit", type=int, choices=range(10))
+    p.set_defaults(func=cmd_shortcut)
 
     p = sub.add_parser("rec", help="the voice recorder, recordings in /rec")
     rsub = p.add_subparsers(dest="op", required=True)
