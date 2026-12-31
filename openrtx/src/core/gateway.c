@@ -69,6 +69,7 @@ struct gateway {
 
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static struct gateway *gw; ///< Its queue under the mutex.
+static bool away;          ///< Not on the channel of the user, state_mutex.
 
 /*
  * Loops
@@ -285,8 +286,10 @@ static int chooseChannel(channel_t *channel)
 static int leaveHome(const uint32_t now)
 {
     pthread_mutex_lock(&state_mutex);
-    const int ret = chooseChannel(&gw->away);
+    // The slot of a schedule may have begun since it was looked at
+    const int ret = state_listenOnly() ? -EBUSY : chooseChannel(&gw->away);
     if (ret == 0) {
+        away = true;
         gw->home = state.channel;
         state.channel = gw->away;
         // The UI goes back to it as well once a message is sent
@@ -315,6 +318,7 @@ static void goHome(void)
                        || (ch->mode == gw->home.mode));
     if (ours)
         state.channel = gw->home;
+    away = false;
     state.smsTxRequest = SMS_TX_REQUEST_NONE;
     pthread_mutex_unlock(&state_mutex);
 
@@ -429,7 +433,10 @@ static void atHome(const uint32_t now)
         || (relayTx_allowed() != 0) || relayTx_active() || !relayTx_quiet(now))
         return;
 
-    if ((findContact(oldest->entry.transport) != 0) || (leaveHome(now) != 0)) {
+    int ret = findContact(oldest->entry.transport);
+    if (ret == 0)
+        ret = leaveHome(now);
+    if ((ret != 0) && (ret != -EBUSY)) {
         log_write(LOG_LEVEL_WARN, "gateway", "no contact or channel for %s",
                   from);
         next();
@@ -504,6 +511,11 @@ void gateway_init(void)
 {
     if (state.settings.gateway == RELAY_ONCE)
         state.settings.gateway = RELAY_OFF;
+}
+
+bool gateway_isAway(void)
+{
+    return away;
 }
 
 void gateway_run(const uint32_t now)

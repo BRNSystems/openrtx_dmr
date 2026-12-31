@@ -72,6 +72,14 @@ void gateway_received(const struct sms_history_entry *entry,
 void gateway_init(void);
 
 /**
+ * Whether the gateway tuned the radio to its other channel for a moment, so
+ * that state.channel is not the one of the user. The caller holds state_mutex.
+ *
+ * @return true until it is back.
+ */
+bool gateway_isAway(void);
+
+/**
  * Do the work, every few ms: host link thread.
  *
  * @param now: tick, ms.

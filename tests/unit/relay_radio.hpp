@@ -56,6 +56,7 @@ struct RelayRadio {
         state.txDisable = false;
         state.uiTxDisable = false;
         state.scopeActive = false;
+        state.scheduleAway = false;
         state.scanReport.state = 0;
         // The airtime of the test before is long forgotten
         static uint32_t start = 1000000;

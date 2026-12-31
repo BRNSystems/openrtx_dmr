@@ -8,6 +8,7 @@
 
 #ifdef CONFIG_EMCOM
 
+#include "core/gateway.h"
 #include "core/graphics.h"
 #include "core/log.h"
 #include "core/sat_track.h"
@@ -209,6 +210,10 @@ static bool isFree(const bool editing)
     if (editing || !onMainScreen() || ((getTick() - run->busyAt) < QUIET_MS)
         || (state.smsTxRequest != SMS_TX_REQUEST_NONE))
         return false;
+#ifdef CONFIG_PARROT
+    if (gateway_isAway())
+        return false;
+#endif
 #ifdef CONFIG_SATELLITES
     if (satTrack_running())
         return false;

@@ -388,6 +388,40 @@ TEST_CASE("A channel changed by the user stays", "[gateway]")
     REQUIRE(state.channel.mode == OPMODE_FM);
 }
 
+TEST_CASE("The gateway tells when it is on the other channel", "[gateway]")
+{
+    Gateway g;
+
+    g.sendMs = 1500;
+    REQUIRE(gateway_isAway() == false);
+    g.receive(SMS_TRANSPORT_POCSAG, "Hello there");
+    g.pass(2000);
+    REQUIRE(state.channel.mode == OPMODE_M17);
+    REQUIRE(gateway_isAway());
+    g.pass(60000);
+    REQUIRE(state.channel.mode == OPMODE_POCSAG);
+    REQUIRE(gateway_isAway() == false);
+}
+
+TEST_CASE("The gateway waits while a schedule has the radio", "[gateway]")
+{
+    Gateway g;
+
+    g.sendMs = 1500;
+    state.scheduleAway = true;
+    g.receive(SMS_TRANSPORT_POCSAG, "Hello there");
+    g.pass(10000);
+    REQUIRE(g.requests.empty());
+    REQUIRE(state.channel.mode == OPMODE_POCSAG);
+    REQUIRE(gateway_isAway() == false);
+
+    state.scheduleAway = false;
+    g.pass(5000);
+    REQUIRE(g.requests.size() == 1);
+    g.pass(60000);
+    REQUIRE(state.channel.mode == OPMODE_POCSAG);
+}
+
 TEST_CASE("Text of gateways", "[gateway]")
 {
     REQUIRE(gateway_isMarked(">OK1ABC hello"));
