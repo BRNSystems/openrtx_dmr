@@ -10,6 +10,7 @@
 #include "rtx/OpMode_APRS.hpp"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <new>
 
@@ -74,12 +75,16 @@ void OpMode_APRS::disable()
     rtx_ledOff(RED);
 }
 
+/*
+ * The own callsign, with its SSID if it was typed as "N0CALL-7".
+ */
 static void ownAddress(struct ax25_address *address)
 {
     *address = {};
     size_t callLength = 0U;
     while ((callLength < sizeof(address->callsign) - 1U)
-           && (state.settings.callsign[callLength] != '\0')) {
+           && (state.settings.callsign[callLength] != '\0')
+           && (state.settings.callsign[callLength] != '-')) {
         char character = state.settings.callsign[callLength];
         if ((character >= 'a') && (character <= 'z'))
             character = (char)(character - 'a' + 'A');
@@ -87,6 +92,10 @@ static void ownAddress(struct ax25_address *address)
         callLength++;
     }
     address->callsign[callLength] = '\0';
+
+    const char *ssid = strchr(state.settings.callsign, '-');
+    if (ssid != nullptr)
+        address->ssid = (uint8_t)(atoi(ssid + 1) & AX25_SSID_MASK);
 }
 
 bool OpMode_APRS::startTx(const bool message)
