@@ -56,7 +56,9 @@ Each one is marked `OpenRTX:` in the source.
   receiver got wrong bits there; `tests/unit/ambe_voice.cpp` checks it.
 - `encoder/cgolay24128.cpp`: the Golay code words are made from 12 rows
   instead of read from two tables of 16 KB; compared with all 4096 entries of
-  both. `decoder/ecc_const.c`: the table of the decoder has 16-bit entries.
+  both. `decoder/ecc.c`: the decoder searches the wrong data bits instead of
+  reading them from a table of 4 KB; compared with all 2048 entries. At most
+  300 short steps, only for a word with wrong data bits.
 - `decoder/ambe3600x2450_const.h`: the tables are in the image once, not once
   for the decoder and once for the encoder.
 - `decoder/ambe3600x2400.c`, `ambe3600x2400_const.h` (D-STAR): the cosines come

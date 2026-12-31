@@ -33,6 +33,52 @@ static const int ham1511_7100_lut[16] = {
     0, 8, 4, 64, 2, 512, 32, 2048, 1, 16384, 256, 8192, 16, 128, 1024, 4096,
 };
 
+/*
+ * OpenRTX: whether a word has no more than max bits set.
+ */
+static int
+weightWithin(int word, int max) {
+    while (max > 0 && word != 0) {
+        word &= word - 1;
+        max--;
+    }
+    return word == 0;
+}
+
+/*
+ * OpenRTX: the wrong data bits of a (23,12) Golay syndrome, in place of a
+ * table of 4 KB. The code is perfect: every syndrome belongs to one pattern
+ * of three wrong bits or less, so the first that leaves few enough wrong
+ * parity bits is the one. No search without errors in the data bits.
+ */
+static int
+golayCorrection(const int syndrome) {
+
+    if (weightWithin(syndrome, 3)) {
+        return 0;
+    }
+
+    for (int i = 0; i < 12; i++) {
+        const int one = syndrome ^ golayGenerator[i];
+        if (weightWithin(one, 2)) {
+            return 0x800 >> i;
+        }
+        for (int j = i + 1; j < 12; j++) {
+            const int two = one ^ golayGenerator[j];
+            if (weightWithin(two, 1)) {
+                return (0x800 >> i) | (0x800 >> j);
+            }
+            for (int k = j + 1; k < 12; k++) {
+                if (two == golayGenerator[k]) {
+                    return (0x800 >> i) | (0x800 >> j) | (0x800 >> k);
+                }
+            }
+        }
+    }
+
+    return 0;
+}
+
 /**
  * @brief Correct a (23,12) Golay encoded block in-place and extract data.
  * @param block Pointer to packed 23-bit codeword (LSBs contain codeword). On return, holds 12-bit data.
@@ -59,7 +105,7 @@ mbe_checkGolayBlock(long int* block) {
     syndrome = eccexpected ^ eccbits;
 
     databits = (int)(block_u >> 11);
-    databits ^= golayMatrix[syndrome];
+    databits ^= golayCorrection(syndrome);
 
     *block = (long)databits;
 }
