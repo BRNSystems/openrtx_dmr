@@ -238,7 +238,11 @@ static constexpr uint8_t DAC_SHIFT = 4U;     // Left-aligned DAC register
  */
 static void setTrimmedFrequency(const freq_t freq)
 {
+#ifdef CONFIG_FREQ_TRIM
     at1846s.setFrequency(freqTrim_apply(freq, config->freqTrim));
+#else
+    at1846s.setFrequency(freq);
+#endif
 }
 
 /*
