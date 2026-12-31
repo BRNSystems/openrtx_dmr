@@ -190,6 +190,10 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     with the network password and a small chat room. Internet through the PC
     over USB, or through another radio with a PC. Over the air telnet and IRC
     keep the airtime limit; opening a page transmits, so only by the user.
+10k. new protocols of the radio also on the pager and in its app (user asked,
+    2026-12-31): FX.25 and RS41 queued for the pager agent after its browser;
+    the app shows what the pager reports. Not SAME: 162 MHz is outside the
+    CC1101's bands.
 10j. done 2026-12-31: dark mode and replies-only transmitting: blackout
     "Everything", `standby_tx` "Answers".
 10e. memory (docs/memory-use.md): 142 KB flash free, but 2.5 KB of the fast
