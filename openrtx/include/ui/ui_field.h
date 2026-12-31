@@ -91,6 +91,10 @@ extern const struct fieldTool ui_radarTool;
 
 extern const struct fieldTool ui_placeTool;
 
+#ifdef CONFIG_BATTERY_LOG
+extern const struct fieldTool ui_batteryTool;
+#endif
+
 extern const struct fieldTool ui_fixedTool;
 
 #ifdef CONFIG_CONVERTER

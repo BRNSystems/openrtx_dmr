@@ -47,6 +47,9 @@ static const struct fieldTool *const tools[] = {
     &ui_radarTool,
 #endif
     &ui_placeTool,      &ui_fixedTool,
+#ifdef CONFIG_BATTERY_LOG
+    &ui_batteryTool,
+#endif
 #ifdef CONFIG_CONVERTER
     &ui_converterTool,
 #endif
@@ -86,6 +89,9 @@ static const uint16_t options[] = {
 #endif
 #ifdef CONFIG_MORSE_TRAINER
     SETTING_CW_TRAIN_SPEED,  SETTING_CW_TRAIN_LESSON,
+#endif
+#ifdef CONFIG_BATTERY_LOG
+    SETTING_BATTERY_LOG,
 #endif
 #ifdef CONFIG_EMCOM
     SETTING_SCHEDULE_ALERT,  SETTING_SCHEDULE_TUNE,

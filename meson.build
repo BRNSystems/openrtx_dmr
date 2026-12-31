@@ -234,6 +234,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_satellites.c',
                   'openrtx/src/ui/default/ui_radar.c',
                   'openrtx/src/ui/default/ui_place.c',
+                  'openrtx/src/ui/default/ui_battery.c',
                   'openrtx/src/ui/default/ui_sky.c',
                   'openrtx/src/ui/default/ui_fixed.c',
                   'openrtx/src/ui/default/ui_converter.c',
@@ -670,6 +671,8 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/sat_list.c',
              'openrtx/src/core/sat_track.c',
              'openrtx/src/core/radar.c',
+             'openrtx/src/core/battery_log.c',
+             'openrtx/src/core/csv_log.c',
              'openrtx/src/core/locator.c',
              'openrtx/src/core/sun.c',
              'openrtx/src/core/missed_calls.c',
@@ -933,6 +936,8 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/sat_list.c',
                'openrtx/src/core/sat_track.c',
                'openrtx/src/core/radar.c',
+               'openrtx/src/core/battery_log.c',
+               'openrtx/src/core/csv_log.c',
                'openrtx/src/core/locator.c',
                'openrtx/src/core/sun.c',
                'openrtx/src/core/missed_calls.c',
@@ -2215,6 +2220,10 @@ radar_test = executable('radar_test',
                         sources : unit_test_src + ['tests/unit/radar.cpp'],
                         kwargs  : unit_test_opts)
 
+battery_log_test = executable('battery_log_test',
+                              sources : unit_test_src + ['tests/unit/battery_log.cpp'],
+                              kwargs  : unit_test_opts)
+
 sun_locator_test = executable('sun_locator_test',
                               sources : unit_test_src + ['tests/unit/sun_locator.cpp'],
                               kwargs  : unit_test_opts)
@@ -3171,6 +3180,7 @@ test('OOK Presets Test', ook_presets_test)
 test('Waypoints Test', waypoints_test)
 test('Satellites Test', satellites_test)
 test('Radar Test', radar_test)
+test('Battery Log Test', battery_log_test)
 test('Sun and Locator Test', sun_locator_test)
 test('Position Test', position_test)
 test('Missed Calls Test', missed_calls_test)

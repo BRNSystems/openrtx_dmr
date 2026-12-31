@@ -365,4 +365,5 @@ const settings_t default_settings =
     .netWrite = NET_WRITE_PASSWORD,     // Chat and board: no guests
     .netAirWrite = NET_WRITE_OFF,       // By radio nobody writes
 #endif
+    .batteryLog = 0,                    // The page works without a file
 };

@@ -31,6 +31,7 @@
 #include "core/trace.h"
 #include "core/usb_sound.h"
 #include "core/audio_path.h"
+#include "core/battery_log.h"
 #include "core/rx_watch.h"
 #include "core/sat_track.h"
 #include "core/standby.h"
@@ -664,6 +665,22 @@ static void watchKnob(struct standbyWatch *knob, struct darkWatch *dark,
 #endif
 }
 
+#ifdef CONFIG_BATTERY_LOG
+/*
+ * Keep the history of the battery. The state is written by this thread.
+ */
+static void followBattery(const uint32_t now)
+{
+    // A clock before 2025 was never set
+    const uint32_t clock = (state.time.year < 25)
+                             ? 0 : datetime_toSeconds(&state.time);
+
+    batteryLog_update(state.v_bat, state.charge, now, clock,
+                      state.settings.batteryLog,
+                      !rtx_rxSquelchOpen() && !rtx_isTransmitting());
+}
+#endif
+
 /**
  * \internal Thread managing the device and update the global state variable.
  */
@@ -717,6 +734,10 @@ void *main_thread(void *arg)
 
         // Run state update task
         state_task();
+
+        #ifdef CONFIG_BATTERY_LOG
+        followBattery((uint32_t) time);
+        #endif
 
         #if defined(CONFIG_POCSAG) && defined(CONFIG_DATA_RX) \
             && defined(CONFIG_FLASH_FS)

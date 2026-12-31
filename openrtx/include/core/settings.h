@@ -505,6 +505,8 @@ typedef struct
             netAirWrite    : 2,          // enum netWrite, by radio
             _reservedNw1   : 4;
 #endif
+    uint8_t batteryLog     : 1,          // /log/battery.csv, battery_log.h
+            _reservedBl1   : 7;
 }
 __attribute__((packed)) settings_t;
 

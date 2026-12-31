@@ -143,6 +143,7 @@ enum Mod17Flags {
 #define CONFIG_TX_IN_MENUS /* docs/specs/tx-everywhere.md */
 #define CONFIG_RX_FILTER    /* Equalizer, notch: docs/specs/rx-filter.md */
 #define CONFIG_FM_RX_FILTER /* ... on FM voice, needs CONFIG_RX_FILTER */
+#define CONFIG_BATTERY_LOG /* Time left, history: docs/specs/comfort.md */
 #define CONFIG_SATELLITES /* Passes, Doppler: docs/specs/satellites.md */
 
 /* Scripts on the radio, core/script_run.h, docs/specs/automation.md */

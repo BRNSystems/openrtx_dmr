@@ -1675,6 +1675,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "Another DMR ID, which only the network services of the radio use. "
           "Never use the ID of another station. 0: none.",
           NULL),
+    [SETTING_BATTERY_LOG] =
+        H(MT "Battery log",
+          "Writes the time, the voltage and the charge to /log/battery.csv "
+          "each minute. The page Battery shows the last day without it.",
+          OFF_ON),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

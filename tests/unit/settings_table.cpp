@@ -400,6 +400,7 @@ static const char *const NAMES[] = {
     "net_page_about",
     "net_write",
     "net_air_write",
+    "battery_log",
 };
 
 static bool isNumber(const struct settingInfo *info)

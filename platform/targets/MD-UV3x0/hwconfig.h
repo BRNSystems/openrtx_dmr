@@ -261,6 +261,7 @@ extern const struct Adc adc1;
 #ifdef CONFIG_MCU_AUDIO_MOD
 #define CONFIG_FM_RX_FLAT true /* SOURCE_RTX is the discriminator */
 #endif
+#define CONFIG_BATTERY_LOG /* Time left, history: docs/specs/comfort.md */
 #define CONFIG_SATELLITES /* Passes, Doppler: docs/specs/satellites.md */
 #define CONFIG_RADAR      /* APRS stations around: docs/specs/radar.md */
 
