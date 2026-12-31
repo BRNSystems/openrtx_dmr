@@ -1612,6 +1612,9 @@ static int _ui_getSmsMenuValue(char *buf, uint8_t max_len, uint8_t row)
                 [SSTV_MODE_MARTIN_M1] = currentLanguage->sstvMartinM1,
                 [SSTV_MODE_ROBOT_36] = currentLanguage->sstvRobot36,
                 [SSTV_MODE_ROBOT_72] = currentLanguage->sstvRobot72,
+                [SSTV_MODE_SCOTTIE_S1] = currentLanguage->sstvScottieS1,
+                [SSTV_MODE_SCOTTIE_S2] = currentLanguage->sstvScottieS2,
+                [SSTV_MODE_MARTIN_M2] = currentLanguage->sstvMartinM2,
             };
             const char *name = modes[mode];
             sniprintf(buf, max_len, "%s",
