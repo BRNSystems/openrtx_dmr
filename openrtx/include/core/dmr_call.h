@@ -41,7 +41,7 @@ enum dmrReplyTime {
 enum dmrAdmit {
     DMR_ADMIT_ALWAYS = 0, ///< Always.
     DMR_ADMIT_NO_CALL,    ///< Not during a call heard on the timeslot.
-    DMR_ADMIT_NO_SIGNAL,  ///< Not while any DMR signal is received.
+    DMR_ADMIT_NO_SIGNAL,  ///< Not on a DMR signal, nor any above squelch.
     DMR_ADMIT_NUM,        ///< Number of choices, not a choice.
 };
 
@@ -121,7 +121,7 @@ bool dmrCall_replying(const struct dmrReply *reply, const long long now);
 /**
  * @param admit: enum dmrAdmit.
  * @param call: a voice call is being received.
- * @param signal: any DMR signal is being received.
+ * @param signal: a DMR signal, or any above the squelch, is received.
  * @return true if a call may start.
  */
 bool dmrCall_admitted(const uint8_t admit, const bool call, const bool signal);

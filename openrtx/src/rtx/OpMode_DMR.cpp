@@ -591,7 +591,12 @@ bool OpMode_DMR::txAdmitted(const rtxStatus_t *const status)
         return false;
 
     const bool emergency = (data != nullptr) && data->emergencyOn;
-    if (emergency || dmrCall_admitted(status->dmrAdmit, callActive, rxSynced))
+    // Any signal above the squelch counts, unless the squelch is always open
+    const rssi_t squelch = rtx_squelchDbm(status);
+    const bool signal = rxSynced
+                     || ((squelch > RSSI_SQL_MIN)
+                         && (rtx_getRssi() >= squelch));
+    if (emergency || dmrCall_admitted(status->dmrAdmit, callActive, signal))
         return true;
 
     // A recording waits for the channel instead
