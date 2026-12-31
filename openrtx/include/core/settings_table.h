@@ -454,6 +454,7 @@ enum settingId {
     SETTING_IDLE_OFF_RX,
     SETTING_FOX_HISTORY,
     SETTING_FOX_LOG,
+    SETTING_BOOT_TIME,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

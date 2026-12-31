@@ -477,6 +477,9 @@ const char *const display_items[] =
     "Home screen",
 #endif
     "Boot screen",
+#ifdef CONFIG_BOOT_PICTURE
+    "Boot time",
+#endif
     "Menu memory",
 #ifdef CONFIG_FILE_BROWSER
     "Text scroll",
@@ -2584,8 +2587,12 @@ static void _ui_stepTuning(const enum tuningSetting id, const int8_t dir)
                                           HOME_SCREENS - 1);
             break;
         case TUNE_BOOT_SCREEN:
+#ifdef CONFIG_BOOT_PICTURE
+            _ui_settingsListChange(SETTING_BOOT_SCREEN, dir > 0);
+#else
             s->bootScreen = _ui_stepClamp(s->bootScreen, dir, 0,
-                                          BOOT_SCREENS - 1);
+                                          BOOT_SCREEN_CALLSIGN);
+#endif
             break;
         case TUNE_SQL_STEP:
             s->sqlStep = _ui_stepClamp(s->sqlStep, dir, 0, SQL_STEPS - 1);
@@ -3992,6 +3999,8 @@ void ui_init()
 #endif
 }
 
+#define BOOT_PICTURE "/config/boot.bmp" ///< BOOT_SCREEN_PICTURE
+
 /*
  * The power-on screen with the callsign instead of the logo.
  */
@@ -4029,7 +4038,15 @@ void ui_drawSplashScreen()
     theme_apply(themeDue(&state), state.settings.themeCustom);
     gfx_clearScreen();
 
-    if ((state.settings.bootScreen == BOOT_SCREEN_CALLSIGN)
+#ifdef CONFIG_BOOT_PICTURE
+    if ((settings_bootScreen(&state.settings) == BOOT_SCREEN_PICTURE)
+        && _ui_imageShow(BOOT_PICTURE)) {
+        vp_announceSplashScreen();
+        return;
+    }
+#endif
+
+    if ((settings_bootScreen(&state.settings) == BOOT_SCREEN_CALLSIGN)
         && (state.settings.callsign[0] != '\0')) {
         _ui_drawBootCallsign();
         vp_announceSplashScreen();
@@ -7177,6 +7194,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         case D_BOOT_SCREEN:
                             _ui_stepTuning(TUNE_BOOT_SCREEN, -1);
                             break;
+#ifdef CONFIG_BOOT_PICTURE
+                        case D_BOOT_TIME:
+                            _ui_settingsListChange(SETTING_BOOT_TIME, false);
+                            break;
+#endif
                         case D_MENU_MEMORY:
                             _ui_stepTuning(TUNE_MENU_MEMORY, -1);
                             break;
@@ -7231,6 +7253,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         case D_BOOT_SCREEN:
                             _ui_stepTuning(TUNE_BOOT_SCREEN, 1);
                             break;
+#ifdef CONFIG_BOOT_PICTURE
+                        case D_BOOT_TIME:
+                            _ui_settingsListChange(SETTING_BOOT_TIME, true);
+                            break;
+#endif
                         case D_MENU_MEMORY:
                             _ui_stepTuning(TUNE_MENU_MEMORY, 1);
                             break;

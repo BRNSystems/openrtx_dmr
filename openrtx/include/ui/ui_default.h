@@ -424,6 +424,9 @@ enum displayItems
     D_HOME_SCREEN,
 #endif
     D_BOOT_SCREEN,
+#ifdef CONFIG_BOOT_PICTURE
+    D_BOOT_TIME,
+#endif
     D_MENU_MEMORY,
 #ifdef CONFIG_FILE_BROWSER
     D_TEXT_SCROLL,
@@ -2553,6 +2556,14 @@ void _ui_drawEditor(void);
  * system's error.
  */
 int _ui_imageOpen(const char *path);
+
+/**
+ * Draw a bitmap alone, as the boot screen.
+ *
+ * @param path: the file.
+ * @return false if it cannot be shown: the screen is then left cleared.
+ */
+bool _ui_imageShow(const char *path);
 
 /**
  * Close the image viewer. Safe when it is closed.

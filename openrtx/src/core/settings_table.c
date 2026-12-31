@@ -561,6 +561,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_IDLE_OFF_RX] = FLAG("idle_off_rx"),
     [SETTING_FOX_HISTORY] = NUM("fox_history", 0, FOX_HISTORY_SPANS - 1),
     [SETTING_FOX_LOG] = FLAG("fox_log"),
+    [SETTING_BOOT_TIME] = NUM("boot_time", 0, BOOT_TIMES - 1),
 };
 // clang-format on
 
@@ -978,7 +979,7 @@ static int64_t getField(const settings_t *s, const uint16_t id)
         case SETTING_HOME_SCREEN:
             return s->homeScreen;
         case SETTING_BOOT_SCREEN:
-            return s->bootScreen;
+            return settings_bootScreen(s);
         case SETTING_BATTERY_LOG:
             return s->batteryLog;
         case SETTING_NIGHT_MODE:
@@ -1003,6 +1004,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->foxHistory;
         case SETTING_FOX_LOG:
             return s->foxLog;
+        case SETTING_BOOT_TIME:
+            return s->bootTime;
         case SETTING_THEME:
             return s->theme;
         case SETTING_POCSAG_RIC_FILTER:
@@ -1742,7 +1745,7 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             s->homeScreen = v;
             break;
         case SETTING_BOOT_SCREEN:
-            s->bootScreen = v;
+            settings_setBootScreen(s, (uint8_t)v);
             break;
         case SETTING_BATTERY_LOG:
             s->batteryLog = v;
@@ -1779,6 +1782,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_FOX_LOG:
             s->foxLog = v;
+            break;
+        case SETTING_BOOT_TIME:
+            s->bootTime = v;
             break;
         case SETTING_THEME:
             s->theme = v;

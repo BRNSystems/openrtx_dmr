@@ -1009,9 +1009,10 @@ static const struct settingHelp help[SETTING_COUNT] = {
                               "Normal|Frequency|Channel"),
     [SETTING_BOOT_SCREEN] = H(D "Boot screen",
                               "What shows at power-on. Callsign shows it "
-                              "large with the DMR ID, or the logo while no "
-                              "callsign is set.",
-                              "Logo|Callsign"),
+                              "large with the DMR ID. Picture shows "
+                              "/config/boot.bmp from the radio's files. "
+                              "Without it, or a callsign, the logo shows.",
+                              "Logo|Callsign|Picture"),
     [SETTING_THEME] = H(D "Theme",
                         "UI colours. Custom uses the colours below; it "
                         "falls back to Default while its text is too "
@@ -1736,6 +1737,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "During a fox hunt a line per second in /log/foxhunt.csv: time, "
           "frequency, level and, with a GPS fix, the position.",
           OFF_ON),
+    [SETTING_BOOT_TIME] =
+        H(D "Boot time",
+          "How long the boot screen stays. The radio does not receive before "
+          "it is gone.",
+          "1 s|2 s|3 s|5 s"),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {

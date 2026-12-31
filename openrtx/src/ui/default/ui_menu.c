@@ -180,8 +180,9 @@ static void _ui_getTuningValue(char *buf, const uint8_t max_len,
         }
         case TUNE_BOOT_SCREEN:
             sniprintf(buf, max_len, "%s",
-                      (s->bootScreen == BOOT_SCREEN_CALLSIGN) ? "Callsign"
-                                                              : "Logo");
+                      (s->bootScreenHigh != 0) ? "Picture" :
+                      (s->bootScreen != 0)     ? "Callsign" :
+                                                 "Logo");
             return;
         case TUNE_TEXT_SCROLL: {
             static const char *const names[TEXT_SCROLLS] = { "Page", "Line",
@@ -697,6 +698,10 @@ int _ui_getDisplayValueName(char *buf, uint8_t max_len, uint8_t index)
         case D_BOOT_SCREEN:
             _ui_getTuningValue(buf, max_len, TUNE_BOOT_SCREEN);
             return 0;
+#ifdef CONFIG_BOOT_PICTURE
+        case D_BOOT_TIME:
+            return _ui_settingsListValue(buf, max_len, SETTING_BOOT_TIME);
+#endif
         case D_MENU_MEMORY:
             _ui_getTuningValue(buf, max_len, TUNE_MENU_MEMORY);
             return 0;

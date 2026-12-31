@@ -338,7 +338,7 @@ typedef struct
             _reservedGx1   : 1;
     uint8_t theme          : 3,          // enum themeId, UI colours
             homeScreen     : 2,          // enum homeScreen, main screen
-            bootScreen     : 1,          // enum bootScreen
+            bootScreen     : 1,          // settings_bootScreen()
             voxHang        : 2;          // enum voxHang, VOX on the microphone
     uint8_t themeCustom[THEME_ROLES];    // enum themePalette, by role
     uint8_t kissTx         : 1,          // APRS: transmit the PC's KISS frames
@@ -522,6 +522,9 @@ typedef struct
     uint8_t foxHistory     : 2,          // enum foxHistorySpan
             foxLog         : 1,          // /log/foxhunt.csv, fox_history.h
             _reservedFh1   : 5;
+    uint8_t bootScreenHigh : 1,          // Bit 1 of enum bootScreen
+            bootTime       : 2,          // enum bootTime
+            _reservedBt1   : 5;
 }
 __attribute__((packed)) settings_t;
 
@@ -561,6 +564,7 @@ enum bootScreen
 {
     BOOT_SCREEN_LOGO = 0, // The logo, the callsign small
     BOOT_SCREEN_CALLSIGN, // The callsign large, when one is set
+    BOOT_SCREEN_PICTURE,  // /config/boot.bmp, when there is one
     BOOT_SCREENS,
 };
 
@@ -1378,6 +1382,41 @@ enum foxHistorySpan
     FOX_HISTORY_60M,
     FOX_HISTORY_SPANS,
 };
+
+/**
+ * How long the boot screen stays.
+ */
+enum bootTime
+{
+    BOOT_TIME_1S = 0,
+    BOOT_TIME_2S,
+    BOOT_TIME_3S,
+    BOOT_TIME_5S,
+    BOOT_TIMES,
+};
+
+/**
+ * What the screen shows at power-on.
+ *
+ * @param s: the settings.
+ * @return enum bootScreen.
+ */
+static inline uint8_t settings_bootScreen(const settings_t *s)
+{
+    return (uint8_t)(s->bootScreen | (s->bootScreenHigh << 1));
+}
+
+/**
+ * Set what the screen shows at power-on.
+ *
+ * @param s: the settings.
+ * @param screen: enum bootScreen.
+ */
+static inline void settings_setBootScreen(settings_t *s, const uint8_t screen)
+{
+    s->bootScreen = screen & 1;
+    s->bootScreenHigh = (screen >> 1) & 1;
+}
 
 /**
  * Settings of a radio without saved ones (core/settings_default.c).

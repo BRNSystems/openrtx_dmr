@@ -80,6 +80,9 @@ THREAD_MEMORY(log_memory, LOG_THREAD_STKSIZE);
 // A key was used, or held to light up the dark radio: UI to main thread
 static bool radioUsed;
 
+/// Of the boot screen, by enum bootTime, which has two bits.
+static const uint8_t bootSeconds[BOOT_TIMES] = { 1, 2, 3, 5 };
+
 /*
  * Steps of the UI thread's loop, marked with trace_step(), so a stall says
  * where it stopped.
@@ -311,8 +314,8 @@ void *ui_threadFunc(void *arg)
     ui_saveState();
     ui_updateGUI();
 
-    // Keep the splash screen for one second  before rendering the new UI screen
-    sleepFor(1u, 0u);
+    // Keep the splash screen for a while before rendering the new UI screen
+    sleepFor(bootSeconds[state.settings.bootTime], 0u);
     gfx_render();
 
     while(state.devStatus != SHUTDOWN)

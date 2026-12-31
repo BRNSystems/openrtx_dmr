@@ -186,4 +186,17 @@ void _ui_drawImage(void)
                   theme_color(THEME_TEXT), "Cannot read");
 }
 
+bool _ui_imageShow(const char *path)
+{
+    if (_ui_imageOpen(path) < 0)
+        return false;
+
+    const bool shown = (drawPicture() == 0);
+    _ui_imageClose();
+    if (!shown)
+        gfx_clearScreen();
+
+    return shown;
+}
+
 #endif // CONFIG_FILE_BROWSER
