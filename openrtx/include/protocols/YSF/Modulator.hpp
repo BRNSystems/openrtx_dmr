@@ -134,7 +134,8 @@ private:
     stream_sample_t *idleBuffer;               ///< Half being filled.
     streamId outStream;                        ///< Baseband output stream.
     pathId outPath;                            ///< Baseband output path.
-    Fir<RRC_TAPS_48K.size()> rrc;              ///< Shaping filter.
+    InterpolatingFir<RRC_TAPS_48K.size(), SAMPLES_PER_SYMBOL>
+        rrc;                                   ///< Shaping filter.
     float rrcGain;                             ///< Symbol to baseband gain.
     bool txRunning;                            ///< Transmission running.
     bool invPhase;                             ///< Invert the baseband.
