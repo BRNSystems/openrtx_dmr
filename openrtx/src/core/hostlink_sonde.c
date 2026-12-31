@@ -22,10 +22,11 @@
 #define FLAG_ENCRYPTED 0x02U
 #define FLAG_IN_FLIGHT 0x04U
 #define FLAG_FALLING 0x08U
+#define MAKE_SHIFT 4U ///< Bits 4 and 5: enum sondeMake.
 
 static uint8_t flagsOf(const struct sondeData *data)
 {
-    uint8_t flags = 0U;
+    uint8_t flags = data->make << MAKE_SHIFT;
 
     if (data->hasPosition)
         flags |= FLAG_POSITION;

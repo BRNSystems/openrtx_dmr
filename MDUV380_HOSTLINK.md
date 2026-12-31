@@ -1036,7 +1036,7 @@ firmware before the variants sends the first 30):
 
 **SONDE** (41 bytes, `<I8sHBBBiiihHHIH`): age u32 ms, serial number 8 B,
 frame number u16, flags u8 (bit 0 has a position, 1 encrypted, 2 in flight,
-3 falling), satellites u8, battery u8 (0.1 V), latitude i32, longitude i32
+3 falling, 4 and 5 the make: 0 RS41, 1 DFM), satellites u8, battery u8 (0.1 V, 0 not told), latitude i32, longitude i32
 (microdegrees), height i32 m, climb i16 cm/s, ground speed u16 cm/s, its
 direction u16, distance from the radio u32 m (0xFFFFFFFF without both
 positions), direction to it u16 degrees (0xFFFF likewise).

@@ -55,6 +55,7 @@ bool OpMode_Sonde::startRx()
         return false;
 
     receiver->demodulator.reset();
+    receiver->dfm.reset();
     receiver->beacons.reset();
     receiver->buffer.fill(0);
     rxStream = audioStream_start(rxPath, receiver->buffer.data(),
@@ -165,10 +166,13 @@ void OpMode_Sonde::update(rtxStatus_t *const status, const bool newCfg)
     struct sondeData data;
     if (receiver->demodulator.update(block.data, block.len, &data))
         report(status, data);
+    if (receiver->dfm.update(block.data, block.len, &data))
+        report(status, data);
     if (receiver->beacons.update(block.data, block.len))
         report(status, receiver->beacons.message());
 
     status->rxActivity = receiver->demodulator.isLocked()
+                      || receiver->dfm.isLocked()
                       || receiver->beacons.isLocked();
     if (status->rxActivity)
         rtx_ledOn(GREEN);

@@ -4771,6 +4771,7 @@ SONDE_FIELDS = ("age_ms", "serial", "frame", "flags", "satellites", "battery",
                 "latitude", "longitude", "altitude", "climb", "speed",
                 "heading", "distance", "bearing")
 SONDE_FLAGS = ("position", "encrypted", "in_flight", "falling")
+SONDE_MAKES = ("RS41", "DFM", "make 2", "make 3")  # Bits 4 and 5 of flags
 SONDE_NO_DISTANCE = 0xFFFFFFFF
 SONDE_POLL_S = 0.5  # A sonde sends every second
 
@@ -4782,16 +4783,18 @@ def parse_sonde(payload: bytes) -> dict:
         raise LinkError("short SONDE response")
     sonde = dict(zip(SONDE_FIELDS,
                      struct.unpack(SONDE_FORMAT, payload[:size])))
-    sonde["serial"] = sonde["serial"].decode("ascii", errors="replace")
+    serial = sonde["serial"].rstrip(b"\0")
+    sonde["serial"] = serial.decode("ascii", errors="replace")
     for bit, name in enumerate(SONDE_FLAGS):
         sonde[name] = bool(sonde["flags"] & (1 << bit))
+    sonde["make"] = SONDE_MAKES[(sonde["flags"] >> 4) & 3]
     if sonde["distance"] == SONDE_NO_DISTANCE:
         sonde["distance"] = sonde["bearing"] = None
     return sonde
 
 
 def sonde_text(sonde: dict) -> str:
-    parts = [sonde["serial"], f"frame {sonde['frame']}"]
+    parts = [f"{sonde['make']} {sonde['serial']}", f"frame {sonde['frame']}"]
     if sonde["position"]:
         parts += [f"{sonde['latitude'] / 1e6:.5f} "
                   f"{sonde['longitude'] / 1e6:.5f}",
@@ -4806,8 +4809,9 @@ def sonde_text(sonde: dict) -> str:
                      f"{sonde['bearing']} deg")
     if sonde["falling"]:
         parts.append("falling")
-    parts += [f"battery {sonde['battery'] / 10:.1f} V",
-              f"{sonde['age_ms'] / 1000:.0f} s ago"]
+    if sonde["battery"]:
+        parts.append(f"battery {sonde['battery'] / 10:.1f} V")
+    parts += [f"{sonde['age_ms'] / 1000:.0f} s ago"]
     return ", ".join(parts)
 
 

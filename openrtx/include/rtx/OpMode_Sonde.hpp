@@ -15,6 +15,7 @@
 #include "core/audio_path.h"
 #include "core/audio_stream.h"
 #include "protocols/data/Beacon406Receiver.hpp"
+#include "protocols/data/DfmReceiver.hpp"
 #include "protocols/data/Rs41Demodulator.hpp"
 
 #include <array>
@@ -23,8 +24,8 @@
 #include <memory>
 
 /**
- * Weather balloons, RS41 (docs/specs/radiosonde.md), and the distress beacons
- * just above their band (docs/specs/beacon-406.md): receive only.
+ * Weather balloons, RS41 and DFM (docs/specs/radiosonde.md), and the distress
+ * beacons just above their band (docs/specs/beacon-406.md): receive only.
  */
 class OpMode_Sonde : public OpMode
 {
@@ -75,6 +76,7 @@ private:
      */
     struct Receiver {
         Rs41Demodulator demodulator;
+        DfmReceiver dfm;
         Beacon406Receiver beacons;
         struct beacon406 lastBeacon; ///< Its id is empty before the first.
         uint32_t beaconTick;         ///< When its message was shown, ms.

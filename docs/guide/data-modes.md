@@ -78,14 +78,14 @@ Frequencies differ by region, for example 144.800 MHz in Europe.
 ## SONDE: weather balloons
 
 Weather services launch balloons with a transmitter called a radiosonde, most of
-them twice a day. The mode SONDE receives the common type Vaisala RS41. It
-needs the hardware modification, and it never transmits.
+them twice a day. The mode SONDE receives the common types Vaisala RS41 and
+Graw DFM. It needs the hardware modification, and it never transmits.
 
 1. Choose the mode **SONDE** with **MONI + 5**.
 2. Tune to the frequency of the sonde, between 400 and 406 MHz. Web sites that
    track sondes list the ones near you.
 3. The main screen shows the serial number, height, climb and speed. A sonde
-   sends once a second.
+   sends once a second. A DFM shows up after some seconds, once its number came.
 
 **Menu > APRS** lists every sonde heard, with distance and direction when the
 radio knows its own place: that leads you to one that has landed. On the PC,

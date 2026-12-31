@@ -2676,13 +2676,16 @@ class TestSonde(unittest.TestCase):
         self.assertEqual(len(self.PAYLOAD), 41)
         encrypted = struct.pack(rtxctl.SONDE_FORMAT, 0, b"N5140102", 6359, 6,
                                 0, 26, 0, 0, 0, 0, 0, 0, 0xFFFFFFFF, 0xFFFF)
-        text = self.run_cli([self.PAYLOAD, encrypted]).splitlines()
-        self.assertEqual(text[0], "P2740387, frame 7683, 50.95041 -9.44582, "
+        dfm = struct.pack(rtxctl.SONDE_FORMAT, 0, b"DFM", 1, 0x10,
+                          0, 0, 0, 0, 0, 0, 0, 0, 0xFFFFFFFF, 0xFFFF)
+        text = self.run_cli([self.PAYLOAD, encrypted, dfm]).splitlines()
+        self.assertEqual(text[0], "RS41 P2740387, frame 7683, 50.95041 -9.44582, "
                          "9009 m, -6.6 m/s, 97 km/h to 289 deg, 13 satellites,"
                          " 12.3 km away at 270 deg, falling, battery 2.6 V, "
                          "2 s ago")
-        self.assertEqual(text[1], "N5140102, frame 6359, encrypted, "
+        self.assertEqual(text[1], "RS41 N5140102, frame 6359, encrypted, "
                          "battery 2.6 V, 0 s ago")
+        self.assertEqual(text[2], "DFM DFM, frame 1, no position, 0 s ago")
         self.assertEqual(self.run_cli([]), "no sonde heard\n")
 
     def test_wrong_mode(self):
