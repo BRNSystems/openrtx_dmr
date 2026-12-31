@@ -181,6 +181,7 @@ More in [Data modes](data-modes.md#ook-remotes).
 | Receive remotes (mod) | codes of simple remotes | mode OOK, `rtxctl ook list` | **On the air**: EV1527 from the SDR, no real remote |
 | Receive sensors (mod) | temperature sensors of eight kinds | mode OOK, `rtxctl ook list` | **Tests only** |
 | Record a signal (mod) | samples or times, to a file on the PC | `rtxctl ook capture`, `ook times` | **Tests only** |
+| 406 MHz distress beacons (mod) | who, position, test or not, as a message | mode SONDE | **Tests only** |
 | Weather balloons (mod) | RS41: position, height, speed | mode SONDE, `rtxctl sonde` | **Tests only** |
 | Ships: DSC and ATIS | calls, distress, position as a message; ATIS as the caller | Settings > Selcall > Ships | **Tests only** |
 | Weather warnings (USA) | SAME data in FM as a message | Settings > Selcall > Warnings | **On the air**: a test alert from the SDR |

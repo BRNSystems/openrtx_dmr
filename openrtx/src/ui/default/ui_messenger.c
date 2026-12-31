@@ -171,6 +171,8 @@ const char *_ui_msgTransportName(const uint8_t transport)
             return "Warning"; // Not in the table: no voice prompt has it
         case SMS_TRANSPORT_DSC:
             return "DSC"; // Likewise
+        case SMS_TRANSPORT_BEACON:
+            return "Beacon"; // Likewise
         case SMS_TRANSPORT_DMR:
             return currentLanguage->dmr;
         case SMS_TRANSPORT_DMR_STANDARD:
@@ -707,7 +709,8 @@ void _ui_msgReadActions(ui_state_t *ui_state)
 
     // Nobody to answer
     if ((e->transport == SMS_TRANSPORT_WEATHER)
-        || (e->transport == SMS_TRANSPORT_DSC))
+        || (e->transport == SMS_TRANSPORT_DSC)
+        || (e->transport == SMS_TRANSPORT_BEACON))
         return;
 
     // Without the view, Enter replies at once, as before

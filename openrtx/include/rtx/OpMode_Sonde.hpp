@@ -14,6 +14,7 @@
 #include "OpMode.hpp"
 #include "core/audio_path.h"
 #include "core/audio_stream.h"
+#include "protocols/data/Beacon406Receiver.hpp"
 #include "protocols/data/Rs41Demodulator.hpp"
 
 #include <array>
@@ -22,7 +23,8 @@
 #include <memory>
 
 /**
- * Weather balloons, RS41: receive only (docs/specs/radiosonde.md).
+ * Weather balloons, RS41 (docs/specs/radiosonde.md), and the distress beacons
+ * just above their band (docs/specs/beacon-406.md): receive only.
  */
 class OpMode_Sonde : public OpMode
 {
@@ -66,12 +68,16 @@ public:
 
 private:
     static constexpr size_t BLOCK_SAMPLES = 480; ///< 20 ms.
+    static constexpr uint32_t BEACON_AGAIN_MS = 10 * 60 * 1000;
 
     /**
      * What the receiver needs, on the heap.
      */
     struct Receiver {
         Rs41Demodulator demodulator;
+        Beacon406Receiver beacons;
+        struct beacon406 lastBeacon; ///< Its id is empty before the first.
+        uint32_t beaconTick;         ///< When its message was shown, ms.
         std::array<stream_sample_t, 2 * BLOCK_SAMPLES> buffer;
     };
 
@@ -91,6 +97,17 @@ private:
      * Hand a frame to the lists of the UI and of the host link.
      */
     static void report(rtxStatus_t *const status, const struct rs41_data &data);
+
+    /**
+     * Hand a beacon to the UI: a received message, once in BEACON_AGAIN_MS,
+     * and a station.
+     */
+    void report(rtxStatus_t *const status, const struct beacon406 &beacon);
+
+    /**
+     * @return true for a beacon that was not heard within BEACON_AGAIN_MS.
+     */
+    bool isNew(const struct beacon406 &beacon);
 
     std::unique_ptr<Receiver> receiver;
     streamId rxStream;

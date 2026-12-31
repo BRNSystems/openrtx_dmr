@@ -92,6 +92,22 @@ radio knows its own place: that leads you to one that has landed. On the PC,
 `rtxctl.py sonde --watch` prints each frame. Some military sondes are encrypted:
 only their number is shown. Temperature and humidity are not decoded.
 
+### Distress beacons on 406 MHz
+
+The mode SONDE also reads the beacons that ships, aircraft and hikers carry for
+an emergency. Tune to 406.025, 406.028, 406.031, 406.037 or 406.040 MHz. A beacon
+sends for half a second every 50 seconds, and is shown as a message:
+
+`TEST EPIRB ADCD00800440401, country 366, 43 32.0N 1 28.0E`
+
+- **TEST**: the self-test of a beacon or an identity for tests. **Distress**: a
+  real one. If you hear one and nobody near you knows of it, tell the rescue
+  service: the number in the message says who owns it.
+- With a position it is in **Menu > APRS**, with distance and direction.
+- You must be near it. The satellites hear a far weaker signal.
+- **Never send such a signal on these frequencies**, not even to try the radio.
+  See [test signals](developer.md#test-signals).
+
 ## RTTY
 
 45.45 baud with tones of 2125 and 2295 Hz, sent as audio over FM. Plain texts

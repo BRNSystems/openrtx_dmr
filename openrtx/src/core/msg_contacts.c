@@ -75,7 +75,8 @@ bool msgContacts_callsignAddress(const uint8_t transport)
     return (transport == SMS_TRANSPORT_APRS)
         || (transport == SMS_TRANSPORT_M17)
         || (transport == SMS_TRANSPORT_WEATHER)
-        || (transport == SMS_TRANSPORT_DSC);
+        || (transport == SMS_TRANSPORT_DSC)
+        || (transport == SMS_TRANSPORT_BEACON);
 }
 
 /*
