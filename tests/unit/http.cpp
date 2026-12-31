@@ -45,6 +45,53 @@ TEST_CASE("Texts from anywhere stay texts", "[http]")
             == "a%20b/%22%3F%23%25%26");
 }
 
+static std::string cleaned(const std::string &text, const size_t max = 40)
+{
+    std::string buf = text + '\0';
+    const size_t len = http_clean(&buf[0], max);
+    REQUIRE(len == strlen(buf.c_str()));
+    return buf.c_str();
+}
+
+TEST_CASE("Texts of strangers are made fit to be kept", "[http]")
+{
+    REQUIRE(cleaned("  Hello,  you \n") == "Hello,  you");
+    REQUIRE(cleaned("\x1B[2J\x07 a\x7F\r\nb") == "[2J ab");
+    REQUIRE(cleaned("\u017Elu\u0165 \u20AC \U0001F600")
+            == "\u017Elu\u0165 \u20AC \U0001F600");
+    // C1 controls, as terminals take them; hidden and turning characters
+    REQUIRE(cleaned("a\u009Bb\u202Ec\u200Bd\uFEFF\u2066e") == "abcde");
+    // Broken, overlong, surrogate, past the end
+    REQUIRE(cleaned("a\xC3") == "a");
+    REQUIRE(cleaned("a\xE2\x82z") == "az");
+    REQUIRE(cleaned("a\x9Bz\xFF") == "az");
+    REQUIRE(cleaned("\xC0\xBC\xE0\x80\xBC\xED\xA0\x80\xF4\x90\x80\x80.") == ".");
+    // Cut at a character
+    REQUIRE(cleaned("abcd", 3) == "abc");
+    REQUIRE(cleaned("ab\u20ACd", 4) == "ab");
+    REQUIRE(cleaned("ab c", 3) == "ab");
+    REQUIRE(cleaned("", 3) == "");
+}
+
+TEST_CASE("A long text is sent in parts", "[http]")
+{
+    std::string all;
+    for (int i = 0; i < 1000; i++)
+        all += 'a' + (i % 26);
+
+    std::string sent;
+    for (int block = 0; block < 20; block++) {
+        std::string buf(300, '\0');
+        struct httpText t = { &buf[0], buf.size(), 0, false, sent.size() };
+        http_put(&t, all.c_str());
+        sent += buf.substr(0, t.len);
+        if (t.full == false)
+            break;
+        REQUIRE(t.len > 0);
+    }
+    REQUIRE(sent == all);
+}
+
 TEST_CASE("A page never runs over its buffer", "[http]")
 {
     for (size_t size = 1; size < 20; size++) {
