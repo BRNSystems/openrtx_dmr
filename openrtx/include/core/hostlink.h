@@ -344,7 +344,8 @@ enum hostlinkDualOp {
     /// dualMode), receiver on the other side (1), last change (1, enum
     /// dualEvent), changes counted (1), quiet time (2), interval (2), and
     /// the other side: memory channel (1), its index (2), RX and TX
-    /// frequency in Hz (4 + 4), operating mode (1).
+    /// frequency in Hz (4 + 4), operating mode (1); then the channel of the
+    /// list tuned or heard last (2, from 1, 0 none).
     HOSTLINK_DUAL_STATUS = 0,
     /// Side (1, 0 A, 1 B): shown once the UI is on a main screen.
     HOSTLINK_DUAL_SELECT = 1,

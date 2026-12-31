@@ -573,6 +573,8 @@ const char *const settings_radio_items[] =
     "DW settle",
     "DW alert",
     "DW PTT",
+    "DW list",
+    "DW look at",
 #endif
 #ifdef CONFIG_FLASH_FS
     "Log During RX",
@@ -912,6 +914,8 @@ static const uint8_t radioDualItems[] = {
     R_DUAL_GUARD,
     R_DUAL_ALERT,
     R_DUAL_PTT,
+    R_DUAL_LIST,
+    R_DUAL_ROUND,
 };
 #endif
 
@@ -7562,6 +7566,8 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         case R_DUAL_GUARD:
                         case R_DUAL_ALERT:
                         case R_DUAL_PTT:
+                        case R_DUAL_LIST:
+                        case R_DUAL_ROUND:
                             ui_dualEditSetting(item
                                                    - R_DUAL_WATCH,
                                                msg);

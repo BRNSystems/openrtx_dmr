@@ -134,6 +134,8 @@ typedef struct {
             dualAway    : 1,   // The receiver is on the side not shown
             dualRequest : 2,   // From the host link, enum dualRequest
             _reserved   : 4;
+    const channel_t *dualChannel; // Tuned while away; belongs to the UI thread
+    uint16_t dualListed;       // Its number if it is of the list, from 1, else 0
     uint8_t dualEvent;         // Last change, enum dualEvent
     uint8_t dualGeneration;    // Counts the changes
 #endif

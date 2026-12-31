@@ -255,6 +255,8 @@ void state_init()
     state.dualOther.vfo = state.settings.dualVfoB;
     state.dualSideB = 0;
     state.dualAway = 0;
+    state.dualChannel = &state.dualOther.channel;
+    state.dualListed = 0;
     state.dualRequest = DUAL_REQUEST_NONE;
 #endif
 

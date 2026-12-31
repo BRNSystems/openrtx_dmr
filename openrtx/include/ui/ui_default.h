@@ -525,6 +525,8 @@ enum settingsRadioItems
     R_DUAL_GUARD,
     R_DUAL_ALERT,
     R_DUAL_PTT,
+    R_DUAL_LIST,
+    R_DUAL_ROUND,
 #endif
 #ifdef CONFIG_FLASH_FS
     R_LOG_FLUSH_RX,
