@@ -562,6 +562,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_FOX_HISTORY] = NUM("fox_history", 0, FOX_HISTORY_SPANS - 1),
     [SETTING_FOX_LOG] = FLAG("fox_log"),
     [SETTING_BOOT_TIME] = NUM("boot_time", 0, BOOT_TIMES - 1),
+    [SETTING_QR_CONTENT] = NUM("qr_content", 0, QR_CONTENTS - 1),
 };
 // clang-format on
 
@@ -1006,6 +1007,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->foxLog;
         case SETTING_BOOT_TIME:
             return s->bootTime;
+        case SETTING_QR_CONTENT:
+            return s->qrContent;
         case SETTING_THEME:
             return s->theme;
         case SETTING_POCSAG_RIC_FILTER:
@@ -1785,6 +1788,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_BOOT_TIME:
             s->bootTime = v;
+            break;
+        case SETTING_QR_CONTENT:
+            s->qrContent = v;
             break;
         case SETTING_THEME:
             s->theme = v;

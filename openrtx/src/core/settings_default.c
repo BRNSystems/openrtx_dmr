@@ -378,4 +378,5 @@ const settings_t default_settings =
     .foxHistory = FOX_HISTORY_5M,       // Seen only when asked for
     .foxLog = 0,                        // No file
     .bootTime = BOOT_TIME_1S,
+    .qrContent = QR_POSITION,
 };

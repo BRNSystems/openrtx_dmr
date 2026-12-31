@@ -91,6 +91,10 @@ extern const struct fieldTool ui_radarTool;
 
 extern const struct fieldTool ui_placeTool;
 
+#ifdef CONFIG_QR_CODE
+extern const struct fieldTool ui_qrTool;
+#endif
+
 #ifdef CONFIG_BATTERY_LOG
 extern const struct fieldTool ui_batteryTool;
 #endif

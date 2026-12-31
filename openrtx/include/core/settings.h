@@ -525,6 +525,8 @@ typedef struct
     uint8_t bootScreenHigh : 1,          // Bit 1 of enum bootScreen
             bootTime       : 2,          // enum bootTime
             _reservedBt1   : 5;
+    uint8_t qrContent      : 3,          // enum qrContent, ui_qr.c
+            _reservedQr1   : 5;
 }
 __attribute__((packed)) settings_t;
 
@@ -1417,6 +1419,19 @@ static inline void settings_setBootScreen(settings_t *s, const uint8_t screen)
     s->bootScreen = screen & 1;
     s->bootScreenHigh = (screen >> 1) & 1;
 }
+
+/**
+ * What the QR code on the screen tells.
+ */
+enum qrContent
+{
+    QR_POSITION = 0, // geo: with the position
+    QR_MAP,          // A link to a map with it
+    QR_CALLSIGN,
+    QR_DMR_ID,
+    QR_CHANNEL,      // Name, frequencies and mode
+    QR_CONTENTS,
+};
 
 /**
  * Settings of a radio without saved ones (core/settings_default.c).

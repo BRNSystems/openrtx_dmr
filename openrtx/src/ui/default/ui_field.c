@@ -50,6 +50,9 @@ static const struct fieldTool *const tools[] = {
 #ifdef CONFIG_BATTERY_LOG
     &ui_batteryTool,
 #endif
+#ifdef CONFIG_QR_CODE
+    &ui_qrTool,
+#endif
 #ifdef CONFIG_CONVERTER
     &ui_converterTool,
 #endif
@@ -92,6 +95,9 @@ static const uint16_t options[] = {
 #endif
 #ifdef CONFIG_BATTERY_LOG
     SETTING_BATTERY_LOG,
+#endif
+#ifdef CONFIG_QR_CODE
+    SETTING_QR_CONTENT,
 #endif
 #ifdef CONFIG_EMCOM
     SETTING_SCHEDULE_ALERT,  SETTING_SCHEDULE_TUNE,

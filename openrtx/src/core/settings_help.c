@@ -1742,6 +1742,11 @@ static const struct settingHelp help[SETTING_COUNT] = {
           "How long the boot screen stays. The radio does not receive before "
           "it is gone.",
           "1 s|2 s|3 s|5 s"),
+    [SETTING_QR_CONTENT] =
+        H(MT "QR code",
+          "What the page QR code shows for the camera of a phone. Map link "
+          "opens openstreetmap.org at the position. Nothing is transmitted.",
+          "Position|Map link|Callsign|DMR ID|Channel"),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {
