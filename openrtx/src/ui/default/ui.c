@@ -3662,7 +3662,7 @@ static void _ui_netIpKey(const kbd_msg_t msg, const uint16_t id)
 }
 
 /*
- * Typing the network password: nothing typed removes it, one too short is
+ * Typing a network password, the selected one: nothing typed removes it, one too short is
  * not taken and stays to go on with.
  */
 static void _ui_netPasswordKey(const kbd_msg_t msg)
@@ -3673,7 +3673,8 @@ static void _ui_netPasswordKey(const kbd_msg_t msg)
         ui_state.edit_mode = false;
     } else if (msg.keys & KEY_ENTER) {
         const size_t len = (strcmp(buf, "_") == 0) ? 0 : strlen(buf);
-        if (settings_setData(&state.settings, SETTING_NET_PASSWORD,
+        const uint16_t id = _ui_usbNetSetting(ui_state.menu_selected);
+        if (settings_setData(&state.settings, id,
                              (const uint8_t *)buf, len) == 0)
             ui_state.edit_mode = false;
     } else if (msg.keys & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) {
@@ -3753,7 +3754,7 @@ static void _ui_usbNetKey(const kbd_msg_t msg)
 {
 #ifdef CONFIG_NET_SERVICES
     if (ui_state.edit_mode) {
-        if (ui_state.menu_selected == USB_NET_ITEM_PASSWORD)
+        if (_ui_usbNetIsPassword(ui_state.menu_selected))
             _ui_netPasswordKey(msg);
         else
             _ui_netIpKey(msg, _ui_usbNetSetting(ui_state.menu_selected));
@@ -3770,7 +3771,7 @@ static void _ui_usbNetKey(const kbd_msg_t msg)
         return;
     }
     if ((msg.keys & KEY_ENTER)
-        && (ui_state.menu_selected == USB_NET_ITEM_PASSWORD)) {
+        && _ui_usbNetIsPassword(ui_state.menu_selected)) {
         _ui_textInputReset(ui_state.new_sms_text,
                            sizeof(ui_state.new_sms_text));
         ui_state.edit_mode = true;

@@ -3456,6 +3456,7 @@ uint16_t _ui_usbNetSetting(const uint8_t item)
         [USB_NET_ITEM_SERVICES] = SETTING_NET_SERVICES,
         [USB_NET_ITEM_CHANGE] = SETTING_NET_CHANGE,
         [USB_NET_ITEM_PASSWORD] = SETTING_NET_PASSWORD,
+        [USB_NET_ITEM_READ_PASSWORD] = SETTING_NET_READ_PASSWORD,
         [USB_NET_ITEM_PAGES] = SETTING_COUNT,
         [USB_NET_ITEM_AIR] = SETTING_COUNT,
         [USB_NET_ITEM_DNS] = SETTING_NET_DNS,
@@ -3469,6 +3470,14 @@ uint16_t _ui_usbNetSetting(const uint8_t item)
     return (item < USB_NET_ITEM_COUNT) ? ids[item] : SETTING_COUNT;
 }
 
+#ifdef CONFIG_NET_SERVICES
+bool _ui_usbNetIsPassword(const uint8_t item)
+{
+    return (item == USB_NET_ITEM_PASSWORD)
+        || (item == USB_NET_ITEM_READ_PASSWORD);
+}
+#endif
+
 static int usbNetName(char *buf, uint8_t max_len, uint8_t index)
 {
     static const char *const names[USB_NET_ITEM_COUNT] = {
@@ -3480,6 +3489,7 @@ static int usbNetName(char *buf, uint8_t max_len, uint8_t index)
         [USB_NET_ITEM_SERVICES] = "Services",
         [USB_NET_ITEM_CHANGE] = "Page may change",
         [USB_NET_ITEM_PASSWORD] = "Password",
+        [USB_NET_ITEM_READ_PASSWORD] = "Read password",
         [USB_NET_ITEM_PAGES] = "Web pages",
         [USB_NET_ITEM_AIR] = "By radio",
         [USB_NET_ITEM_DNS] = "Name search",
@@ -3515,15 +3525,16 @@ static void usbNetAddress(char *buf, const uint8_t max_len)
 /*
  * What is typed; else only whether there is a password.
  */
-static void usbNetPassword(char *buf, const uint8_t max_len)
+static void usbNetPassword(char *buf, const uint8_t max_len, const uint8_t item)
 {
-    if (radioUi->edit_mode && (radioUi->menu_selected == USB_NET_ITEM_PASSWORD))
+    const uint8_t *password = settings_getData(&last_state.settings,
+                                               _ui_usbNetSetting(item));
+
+    if (radioUi->edit_mode && (radioUi->menu_selected == item))
         sniprintf(buf, max_len, "%s", radioUi->new_sms_text);
     else
         sniprintf(buf, max_len, "%s",
-                  (last_state.settings.netPassword[0] != '\0') ?
-                      "******" :
-                      "Off");
+                  (password[0] != '\0') ? "******" : "Off");
 }
 
 /*
@@ -3546,7 +3557,8 @@ static int usbNetValue(char *buf, uint8_t max_len, uint8_t index)
             return 0;
 #ifdef CONFIG_NET_SERVICES
         case USB_NET_ITEM_PASSWORD:
-            usbNetPassword(buf, max_len);
+        case USB_NET_ITEM_READ_PASSWORD:
+            usbNetPassword(buf, max_len, index);
             return 0;
         case USB_NET_ITEM_OWN_IP:
             usbNetTyped(buf, max_len, index, last_state.settings.netIp);
@@ -3573,7 +3585,7 @@ void _ui_drawUsbNet(ui_state_t *ui_state)
     radioUi = ui_state;
 #ifdef CONFIG_NET_SERVICES
     if (ui_state->edit_mode)
-        title = (ui_state->menu_selected == USB_NET_ITEM_PASSWORD) ?
+        title = _ui_usbNetIsPassword(ui_state->menu_selected) ?
                     "6 to 20 letters" :
                     "* is .   # is /";
 #endif

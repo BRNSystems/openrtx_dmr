@@ -1471,6 +1471,7 @@ enum usbNetItem {
     USB_NET_ITEM_SERVICES,
     USB_NET_ITEM_CHANGE,
     USB_NET_ITEM_PASSWORD,
+    USB_NET_ITEM_READ_PASSWORD,
     USB_NET_ITEM_PAGES,
     USB_NET_ITEM_AIR,
     USB_NET_ITEM_DNS,
@@ -1487,6 +1488,14 @@ enum usbNetItem {
  * @return the enum settingId of the row, or SETTING_COUNT.
  */
 uint16_t _ui_usbNetSetting(const uint8_t item);
+
+#ifdef CONFIG_NET_SERVICES
+/**
+ * @param item: enum usbNetItem.
+ * @return true if a password is typed there.
+ */
+bool _ui_usbNetIsPassword(const uint8_t item);
+#endif
 
 /**
  * Draw the USB Network screen: the address of the PC, and what may be sent
