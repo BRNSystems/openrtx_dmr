@@ -133,6 +133,7 @@ right.
 | [over-report.md](over-report.md) | length and levels of each over | plan 11c |
 | [settings-profiles.md](settings-profiles.md) | the settings under a name | plan 11c |
 | [shortcuts.md](shortcuts.md) | what a digit runs | plan 11c |
+| [zone-places.md](zone-places.md) | the zone chosen by position | plan 11c |
 
 ## Use of the radio
 
