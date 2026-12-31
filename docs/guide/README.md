@@ -17,7 +17,7 @@ control from a PC.
 |---|---|
 | [Installing and updating](installing.md) | build, flash, DFU mode, backup, first conversion |
 | [Screens and keys](screens-and-keys.md) | main screen, MONI macros, F1, menu tree, codeplug editor |
-| [Voice modes](voice-modes.md) | FM and tones, DMR, M17, System Fusion |
+| [Voice modes](voice-modes.md) | FM and tones, DMR, M17, System Fusion, NXDN, D-STAR, P25 |
 | [Data modes](data-modes.md) | APRS, weather balloons, RTTY, POCSAG, CW, Hell, DTMF, SSTV, OOK remotes |
 | [Scan, dual watch, scope, fox hunt](receive-tools.md) | finding and following signals |
 | [Messages and contacts](messages.md) | texts, contacts, files between radios, mesh, games |
@@ -42,12 +42,12 @@ The design notes behind each feature are in [../specs](../specs/README.md).
 |---|---|---|
 | MD-UV380/UV390 Plus, 10 W | `mduv3x0p` | |
 | MD-UV380/UV390, 5 W | `mduv3x0` | not tested on such a radio |
-| Either one with the OpenRTX hardware modification | `mduv3x0p_mod`, `mduv3x0_mod` | adds M17 and System Fusion |
+| Either one with the OpenRTX hardware modification | `mduv3x0p_mod`, `mduv3x0_mod` | adds M17, System Fusion, NXDN, D-STAR, P25 |
 
 All tests on a radio were made on one modified MD-UV390 Plus. See
 [Limits](limits.md).
 
-On an unmodified radio M17, System Fusion and weather balloons are missing from
+On an unmodified radio these modes and weather balloons are missing from
 the mode list, and the mode OOK only sends. Mesh and what else uses M17 are
 missing too. Everything else in this guide is there. APRS, RTTY, POCSAG, CW and SSTV
 reception on an unmodified radio takes another path inside the radio, and that

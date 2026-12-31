@@ -17,6 +17,9 @@ Choose the mode with **MONI + 5**, or store it in a channel.
 | [DMR2](#dmr2) | all, this firmware only | tested both ways |
 | [M17](#m17) | modified | tested both ways, transmit with a silent PC microphone only |
 | [System Fusion](#system-fusion) | modified | tested both ways, transmit with a silent PC microphone only |
+| [NXDN](#nxdn) | modified | not tried yet |
+| [D-STAR](#d-star) | modified | not tried yet |
+| [P25](#p25) | modified | who calls only, not tried yet |
 
 "Tested" means: against a software radio at the lowest power, on one modified
 MD-UV390 Plus.
@@ -201,6 +204,48 @@ Only on modified radios. The mode is called YSF on the radio.
   published how they are sent.
 - The recorder does not record this mode.
 
+## NXDN
+
+Only on modified radios. The systems NEXEDGE of Kenwood and IDAS of Icom use it.
+
+- **Settings > NXDN > Rate** chooses 4800 bit/s in 6.25 kHz or 9600 bit/s in
+  12.5 kHz. A radio hears only the one it is set to.
+- During a call the screen shows who calls which group or radio, and the RAN,
+  the access number of the system.
+- **RX RAN** 0 hears every RAN, another number only that one. **TX RAN** is the
+  one sent. A channel can have its own.
+- To send, set your **Own ID** and whom to call (**Call to**, **Call type**).
+  Without an own ID the PTT does nothing. 65535 calls everyone.
+- Encrypted calls and those of the full rate codec are named on the screen and
+  stay silent.
+- Calls are in the event log and the recorder.
+
+## D-STAR
+
+Only on modified radios. The mode is called DSTAR in lists, D-STAR on the
+screen.
+
+- During a call the screen shows the caller with the four letters after the
+  callsign, and below them the message or the called station and the repeater.
+- Positions sent along appear among the APRS stations.
+- As delivered the radio only receives. **Settings > D-STAR > Transmit** switches
+  the PTT on. It also needs your callsign, the one of M17.
+- **Call to** is CQCQCQ for everyone. **RPT1** is the repeater you use, **RPT2**
+  where it sends the call. A callsign there has 8 places: the letter of the
+  repeater, or G for the gateway, stands in the eighth. `0` types a space.
+  RPT1 empty: direct, without a repeater.
+- **Message** is sent along, up to 20 letters.
+- Your position is not sent, and calls are not recorded.
+
+## P25
+
+Only on modified radios, phase 1, receive only and **without the voice**.
+
+- The screen shows the caller, the talkgroup or the called radio, and the NAC,
+  the access code of the system. The caller comes after about half a second.
+- ENC marks an encrypted call, EMERGENCY an emergency call.
+- Calls are in the event log, and the scan can stop at them.
+
 ## Not there
 
-D-STAR, P25, NXDN and dPMR do not exist in this firmware.
+dPMR does not exist in this firmware.

@@ -26,6 +26,7 @@ A list of every feature with its state is in [All features](features.md).
 | M17 voice, texts, also encrypted ones | yes | yes |
 | M17 pings and data, with a pager | yes | yes |
 | System Fusion voice | yes | yes |
+| NXDN, D-STAR, P25 | not tried | not tried |
 | APRS, RTTY, POCSAG | yes | yes |
 | APRS with error correction | yes | yes, one packet of each kind |
 | CW | yes | yes, 25 words a minute |
@@ -89,15 +90,16 @@ They may work. Try them with a dummy load or low power before you count on them.
 ## Limits that stay
 
 - One receiver. Scan, dual watch and the scope share it.
-- M17, System Fusion, weather balloons and hearing OOK remotes need the hardware
-  modification.
-- No D-STAR, P25, NXDN, SSB, air band AM or broadcast FM. More in
+- M17, System Fusion, NXDN, D-STAR, P25, weather balloons and hearing OOK remotes
+  need the hardware modification.
+- P25 shows who calls, but has no voice.
+- No SSB, air band AM or broadcast FM. More in
   [Not built](features.md#not-built).
 - Voice is never encrypted. Only [texts](messages.md#encrypted-texts) over M17 and
   DMR can be, between radios with this firmware.
 - Data is slow: about 200 bytes a second in DMR.
 - File transfer up to 64 KB. DMR and M17 texts up to 64 characters.
-- System Fusion is not recorded. DMR, M17 and the recorder share the voice codec,
+- System Fusion and D-STAR are not recorded. DMR, M17 and the recorder share the voice codec,
   so not every format can be recorded in every mode.
 - Nothing proves who sent a digital message. Anybody can use any callsign or ID.
 - The serial port asks for no password. UDP and the web page do, but do not

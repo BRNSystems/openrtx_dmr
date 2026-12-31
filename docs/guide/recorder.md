@@ -43,7 +43,7 @@ delivered. **Auto FM, M17, DMR** choose the modes.
 - **Min free** stops a recording before the flash is full.
 - **Audio rate** 16 kHz helps only for files used on a PC. The receiver passes
   300 to 3000 Hz.
-- System Fusion is not recorded.
+- System Fusion and D-STAR are not recorded. NXDN is, as DMR.
 - **FM TX rec** also records your own FM overs. Your voice then takes another way
   to the transmitter, which was not measured. Off as delivered.
 

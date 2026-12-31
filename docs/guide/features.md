@@ -23,7 +23,7 @@ the air.**
   They passed the automatic tests. Some of them may not work.
 - **Does not work yet**: a whole web page by radio, see
   [Limits](limits.md#what-does-not-work-yet).
-- **Not built**: P25, NXDN, D-STAR, a hotspot mode and some smaller things. The
+- **Not built**: the voice of P25, a hotspot mode and some smaller things. The
   list is [at the end](#not-built).
 
 ## How to read the tables
@@ -126,6 +126,35 @@ More in [Voice modes](voice-modes.md#system-fusion).
 |---|---|---|---|
 | Voice in DN mode | calls to all | MONI + 5 (YSF) | **On the air**: SDR, both ways; sent without the microphone |
 | Group number DG-ID | send one, hear one | Settings > System Fusion | **Tests only** |
+
+## NXDN (mod)
+
+More in [Voice modes](voice-modes.md#nxdn).
+
+| Feature | What it does | Where | State |
+|---|---|---|---|
+| Hearing voice | 4800 and 9600 bit/s, with who calls whom | MONI + 5 (NXDN) | **Tests only** |
+| Sending voice | with your own ID, to a group or one radio | PTT, Settings > NXDN | **Tests only** |
+| Access number RAN | hear one or all, send one | Settings > NXDN, or the channel | **Tests only** |
+| Encrypted calls | are named, not played | main screen | **Tests only** |
+
+## D-STAR (mod)
+
+More in [Voice modes](voice-modes.md#d-star).
+
+| Feature | What it does | Where | State |
+|---|---|---|---|
+| Hearing voice | with callsigns, repeater and message | MONI + 5 (DSTAR) | **Tests only** |
+| Positions | of others, among the APRS stations | APRS Stations | **Tests only** |
+| Sending voice | direct or by a repeater, with a message | Settings > D-STAR > Transmit, off as delivered | **Tests only** |
+
+## P25 (mod)
+
+More in [Voice modes](voice-modes.md#p25).
+
+| Feature | What it does | Where | State |
+|---|---|---|---|
+| Who calls | IDs, talkgroup, NAC, emergency, encryption; no voice | MONI + 5 (P25) | **Tests only** |
 
 ## APRS and packet
 
@@ -368,8 +397,10 @@ More in [GPS and tools](gps-and-tools.md), [More tools](more-tools.md) and
 
 | Feature | Remark | State |
 |---|---|---|
-| P25 | needs a voice decoder of unclear licence | **Not built** |
-| NXDN, D-STAR | planned for later | **Not built** |
+| P25 voice | the order of its bits is only in a standard that is sold | **Not built** |
+| Sending P25 | | **Not built** |
+| Texts and data in NXDN, trunking of NXDN and P25 | | **Not built** |
+| Own position in D-STAR | | **Not built** |
 | dPMR | not planned | **Not built** |
 | "ALL" mode | hear any mode on one frequency | **Not built** |
 | MMDVM hotspot | the radio as a hotspot for a PC | **Not built** |
