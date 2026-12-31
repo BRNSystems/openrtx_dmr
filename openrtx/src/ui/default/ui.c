@@ -3133,7 +3133,7 @@ static void _ui_digitsListKey(const kbd_msg_t msg, bool *sync_rtx,
  * Enter checks them. Digits are not read aloud. The right PIN gives back
  * the screen below and the TX it allows.
  */
-static void _ui_pinLockKey(const kbd_msg_t msg, bool *sync_rtx)
+static void _ui_pinLockKey(const kbd_msg_t msg)
 {
     char *entry = ui_state.pin_entry;
     const size_t len = strlen(entry);
@@ -3155,9 +3155,6 @@ static void _ui_pinLockKey(const kbd_msg_t msg, bool *sync_rtx)
         ui_state.pin_wrong = !right;
         if (right) {
             ui_state.pin_locked = false;
-            state.uiTxDisable = (state.ui_screen != MAIN_VFO)
-                             && (state.ui_screen != MAIN_MEM);
-            *sync_rtx = true;
         }
     }
 }
@@ -4235,6 +4232,7 @@ static void _ui_menuMemory(const uint8_t prev, const uint8_t sel)
 }
 
 static void _ui_updateFSMStep(bool *sync_rtx);
+static void _ui_updateTxInhibit(bool *sync_rtx);
 
 #ifdef CONFIG_SMS_HISTORY
 #define LAST_SENT_ROWS 16U ///< Newest messages searched for the last sent.
@@ -4488,6 +4486,7 @@ void ui_updateFSM(bool *sync_rtx)
         redraw_needed = true;
 #endif
     _ui_updateFSMStep(sync_rtx);
+    _ui_updateTxInhibit(sync_rtx);
 
     if (state.ui_screen != screen)
         _ui_menuMemory(screen, selected);
@@ -4511,7 +4510,8 @@ static void _ui_updateTxInhibit(bool *sync_rtx)
     if (macro_menu && !state.standby)
         inhibit = true;
 #ifdef CONFIG_PIN_LOCK
-    if (ui_state.input_locked && state.settings.lockPtt)
+    if (ui_state.pin_locked
+        || (ui_state.input_locked && state.settings.lockPtt))
         inhibit = true;
 #endif
 
@@ -4525,7 +4525,7 @@ static void _ui_updateTxInhibit(bool *sync_rtx)
 /*
  * Lock the keys of a main screen left alone for the time set.
  */
-static void _ui_autoLock(const long long now, const bool ptt, bool *sync_rtx)
+static void _ui_autoLock(const long long now, const bool ptt)
 {
     const bool mainScreen = (state.ui_screen == MAIN_VFO)
                          || (state.ui_screen == MAIN_MEM);
@@ -4537,7 +4537,6 @@ static void _ui_autoLock(const long long now, const bool ptt, bool *sync_rtx)
         return;
 
     ui_state.input_locked = true;
-    _ui_updateTxInhibit(sync_rtx);
 }
 #endif
 
@@ -4622,7 +4621,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
             if ((msg.keys & KEY_MONI) && _ui_screenshotKey(msg))
                 return;
 #endif
-            _ui_pinLockKey(msg, sync_rtx);
+            _ui_pinLockKey(msg);
         }
         return;
     }
@@ -7766,7 +7765,6 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #endif
         }
 
-        _ui_updateTxInhibit(sync_rtx);
         if (!f1Handled && (msg.keys & KEY_F1) && (state.settings.vpLevel > vpBeep))
         {
             vp_replayLastPrompt();
@@ -7839,7 +7837,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
             _ui_sms_queue(&received);
             lastSmsGeneration = status.smsRxGeneration;
         }
-        if (status.smsTxGeneration != lastSmsTxGeneration) {
+        const bool mainScreen = (state.ui_screen == MAIN_VFO) ||
+                                (state.ui_screen == MAIN_MEM);
+        // Off the main screens the mode in use comes back on leaving them
+        if ((status.smsTxGeneration != lastSmsTxGeneration) && mainScreen) {
             lastSmsTxGeneration = status.smsTxGeneration;
             const bool messengerMode =
                 (status.opMode == OPMODE_RTTY) ||
@@ -7850,9 +7851,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 (status.opMode == OPMODE_SSTV) ||
 #endif
                 (status.opMode == OPMODE_CW);
-            const bool mainScreen = (state.ui_screen == MAIN_VFO) ||
-                                    (state.ui_screen == MAIN_MEM);
-            if (messengerMode && mainScreen &&
+            if (messengerMode &&
                 (state.channel.mode == status.opMode)) {
                 state.channel.mode = state.smsReturnMode;
                 *sync_rtx = true;
@@ -7881,7 +7880,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #endif
 
 #ifdef CONFIG_PIN_LOCK
-        _ui_autoLock(now, txOngoing, sync_rtx);
+        _ui_autoLock(now, txOngoing);
 #endif
 
         // Blackout with the screen: RX and TX leave the backlight alone
