@@ -121,6 +121,75 @@ def cmd_atis(args) -> tuple:
     return np.concatenate([speech, code]), 2100
 
 
+# -- 406 MHz distress beacons, first generation (C/S T.001, issue 4, rev. 7)
+
+BEACON_BAUD = 400
+BEACON_PHASE = 1.1  # Radians, a 1 starts with the positive one (2.3.6)
+BEACON_EDGE = 150e-6  # Seconds, 10 to 90 % (2.3.6)
+BEACON_CARRIER = 0.16  # Seconds without modulation (2.2.4)
+
+
+def number_bits(value: int, count: int) -> str:
+    return format(value, f"0{count}b")
+
+
+def bch(data: str, generator: str) -> str:
+    """Remainder of the data, moved up, by the generator (B1, B2)."""
+    count = len(generator) - 1
+    rest = [int(c) for c in data] + [0] * count
+    for i in range(len(data)):
+        if rest[i]:
+            for j, c in enumerate(generator):
+                rest[i + j] ^= int(c)
+    return "".join(map(str, rest[-count:]))
+
+
+def beacon_fine(value: float) -> tuple:
+    """A coordinate as quarters of a degree and the rest in 4 s (A3.3.5)."""
+    total = round(abs(value) * 900)
+    coarse = round(total / 225)
+    rest = total - coarse * 225
+    fine = ("1" if rest >= 0 else "0") + number_bits(abs(rest) // 15, 5)
+    return coarse, fine + number_bits(abs(rest) % 15, 4)
+
+
+def beacon_message(kind: str, number: int, lat: float, lon: float) -> str:
+    """Bits 25 to 112 or 144. Only the protocols that are for tests, with a
+    country code that is not given out: 0."""
+    country = number_bits(0, 10)
+    if kind == "user":
+        # Test user protocol, short message (table A2)
+        first = "01" + country + "111" + number_bits(number, 46)
+        second = "000000"
+    else:
+        # Standard location protocol, for tests: 1110 (A3.3.5.5)
+        la, fine_la = beacon_fine(lat)
+        lo, fine_lo = beacon_fine(lon)
+        first = "10" + country + "1110" + number_bits(number, 24)
+        first += ("1" if lat < 0 else "0") + number_bits(la, 9)
+        first += ("1" if lon < 0 else "0") + number_bits(lo, 10)
+        second = "1101" + "10" + fine_la + fine_lo
+        second += bch(second, "1010100111001")
+    return first + bch(first, "1001101101100111100011") + second
+
+
+def cmd_beacon(args) -> tuple:
+    message = beacon_message(args.kind, args.number, args.lat, args.lon)
+    sync = "011010000" if args.self_test else "000101111"  # 2.2.4
+    bits = np.array([int(c) for c in "1" * 15 + sync + message])
+    n = np.arange(int(len(bits) * RATE / BEACON_BAUD))
+    place = n * BEACON_BAUD / RATE
+    level = 2 * bits[place.astype(int)] - 1
+    level = np.where(place % 1 < 0.5, level, -level).astype(float)
+    level = np.concatenate([np.zeros(int(BEACON_CARRIER * RATE)), level,
+                            np.zeros(RATE // 50)])
+    edge = max(1, round(BEACON_EDGE / 0.8 * RATE))
+    phase = BEACON_PHASE * np.convolve(level, np.ones(edge) / edge, "same")
+    # Sent as FM: the frequency is what the phase changes by
+    deviation = 2500
+    return np.diff(phase) * RATE / (2 * np.pi * deviation), deviation
+
+
 def write(path: str, signal: np.ndarray, rate: int) -> None:
     """A mono 16-bit WAV file, resampled from RATE, with a quiet carrier
     before and after it."""
@@ -166,6 +235,15 @@ def main() -> int:
 
     p = signal("atis", cmd_atis, "identification after an over, inland ships")
     p.add_argument("--id", default="9000031234", help="ten digits")
+
+    p = signal("beacon", cmd_beacon, "406 MHz distress beacon, test protocols")
+    p.add_argument("--kind", choices=("location", "user"), default="location",
+                   help="long message with a position, or a short one")
+    p.add_argument("--self-test", action="store_true",
+                   help="with the frame synchronisation of a self-test")
+    p.add_argument("--number", type=int, default=1234)
+    p.add_argument("--lat", type=float, default=50.0833)
+    p.add_argument("--lon", type=float, default=14.4167)
 
     args = ap.parse_args()
     samples, deviation = args.func(args)
