@@ -146,3 +146,7 @@ pass of 3 kHz, with noise. Down to a low pass of 2 kHz all modes were read. With
 white noise in the 12 kHz before a low pass of 3 kHz, ten of ten frames were read
 up to a noise of 0.92 (1600), 0.73 (3200), 0.27 (3200, four levels) and 0.18
 (6400) of the full deviation. Ten minutes of noise gave no page.
+
+In the Linux emulator a 6400 bit/s file as the received audio
+(`/tmp/baseband.raw`, 24 kHz) went through the mode POCSAG into the main screen,
+the inbox, the page list and the pages file. Nothing was tried on the air.
