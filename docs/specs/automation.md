@@ -50,8 +50,8 @@ after it started; ON sees all, unless more than 4 pile up.
 
 Expressions have integers (32 bit), texts (up to 66 characters) and
 `OR AND NOT == != < <= > >= CONTAINS STARTS + - * / %` with parentheses.
-`+` joins when a side is a text. Two numbers compare as numbers, anything
-else as text.
+`+` joins when a side is a text. Two numbers, also written as text, compare
+as numbers, anything else as text; CONTAINS and STARTS ignore the case.
 
 `$name` stands for a value in expressions and in the words of a statement;
 `$$` is a dollar sign. A word `(expr)` is computed. A value is always one
@@ -127,8 +127,9 @@ ends it when it gets longer than *Longest TX*, uses up *Share of time*, or
 is on a frequency out of the range. Share is a bucket: it holds that share
 of five minutes and refills at that rate, so ten minutes never hold more
 than one and a half times the share. It is kept while no script runs. A
-transmission belongs to the scripts for up to 60 s after their command, or
-until the user presses PTT.
+transmission belongs to the scripts if it starts up to 60 s after their
+command, or 15 s after another one of theirs (a repeat, the next part of a
+file), and the user does not hold the PTT.
 
 `txDisable` and the receive-only flag are only read. The radio enforces them
 itself as well.
@@ -181,13 +182,21 @@ already runs these commands and file accesses, and its 4 KB stack is sized
 for them. A step runs one statement or a few, at most 32 instructions a
 script, each 5 ms.
 
+Memory (MD-UV380): 2.0 KB of heap shared by the scripts, 0.4 KB for each,
+72 bytes for each of its variables, and its bytecode, a few hundred bytes
+as a rule, 3 KB at most. Compiling takes 1.2 KB more for a moment. The
+deepest stack is that of `rec send`, 3.0 of 4 KB by `scripts/stack_depth.py`.
+
 ## Edge cases
 
 - No memory: the start is refused, the radio goes on. Without a script,
-  a viewer or a notice nothing is allocated.
+  its screen, a notice or a PC reading the output nothing is allocated.
 - The volume is unmounted (USB Files): scripts run on from RAM; LOG lines
   are lost.
-- LOG writes at most 4 lines a second, the script waits.
+- LOG writes at most 4 lines a second, the script waits; nothing is written
+  while the radio transmits. Control characters become blanks, so a received
+  text cannot look like lines of its own.
+- The output keeps the last 256 bytes.
 - The clock set forward by more than ten minutes skips AT blocks rather than
   running them all.
 - A division by zero, a full call stack (4) or an unknown name stops the
