@@ -92,9 +92,11 @@ runs. "When dark, do: Scan" waits until the slot is over.
 
 ## Net control
 
-The stations of a net in `/nets/current.csv`: `number,station,state,time_utc`,
-at most 60. States: in, traffic, priority, left. The number is the order of the
-check-ins, the time that of the first one.
+The stations of a net in `/nets/current.csv`:
+`number,station,state,time_utc,heard_utc`, at most 60. States: in, traffic,
+priority, left. The number is the order of the check-ins, the first time that of
+the first one, the second when the station was heard last. A file of before
+without the last column is read too.
 
 - `*` types a callsign or DMR ID, `#` picks one of the last heard (the event
   log). A station that is in the list already is selected; one that had left is in again.
@@ -106,12 +108,26 @@ check-ins, the time that of the first one.
 - The file is written 2 s after the last key, not during a transmission, and on
   leaving.
 
+**Who went quiet:** a station that has not left and was not heard for the time of
+`roll_quiet` (Off, 5, 10, 15, 30, 60 min; 30 min as delivered) shows "quiet 42m" in
+place of its state and time, and the title counts them: "12 in, 2 tfc, 1 quiet".
+
+- Heard is: the check-in, an over in the [event log](event-log.md) from this
+  callsign or DMR ID (a DMR ID also counts for the callsign the user list has for
+  it), a change of the state by hand, and the key `1`, for FM without IDs.
+- `3` goes to the next quiet one, to call it.
+- The log is followed while the tool is open; on opening, its newest 64 records
+  are looked at, so nothing is lost by leaving the tool.
+- Times heard alone are written every 5 minutes at most, to spare the flash.
+- Without the clock nobody is quiet.
+
 ## Code
 
 `core/tune_target.h`, `core/pace.h`, `core/schedule.h`, `core/roll_call.h`: files
 and rules, without the radio; `ui_pace.c`, `ui_schedule.c`, `ui_rollcall.c`: the
 screens, and in `ui_schedule.c` what runs in the background. The host link has no
-commands of its own for them: the files are read and written with its file commands. Scripts
+commands of its own for them: the files are read and written with its file commands;
+`rtxctl.py net-control` prints the list with the quiet ones. Scripts
 have `AT` for times and got no event.
 
 `tests/unit/emcom.cpp`; the screens and the tuning in the emulator.
