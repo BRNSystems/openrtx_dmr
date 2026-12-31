@@ -239,6 +239,33 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     - to check on the radio first: 6.25 kHz FM, receiving past the band
       edges, power-off after idle, power-on only with a key held
     - message encryption: approved, see 10c
+11c. from the survey of 2026-12-31 (other firmwares; user: queue, build and test
+    all useful ones without asking). A batch is one branch.
+    - [ ] A fm-codes: DTMF decoder, DTMF memories, squelch opened by the own
+          5-tone ID or a DTMF code, calling a 5-tone ID
+    - [ ] B channel-tools: VFO to new channel, channel by number, find by name,
+          contact with its own timeslot, actions on a caller in Last heard
+    - [ ] C aprs-beacons: own symbol, comment, course and speed, smart
+          beaconing and decay, beacon on its own frequency from any mode
+    - [ ] D upstream fixes since our base (118 commits): flash bus access first
+          (cc035136), M17 LSF from one superframe (5f58537b), M17 audio only on
+          a decoded frame (08c30daa), M17 state when TX cannot start (af680628),
+          tone squelch LED (9800dfa1), M17 start detection (PR 536)
+    - [ ] E comfort: battery time left and history, day/night theme, GPS
+          satellite page, safe power-on, power-off when idle, fox hunt history,
+          boot picture, QR code of position or callsign, audio spectrum
+    - [ ] F reports: radio check report per over (length, average, peak), stations
+          that went quiet in net control, "Full watch" of more than two channels
+    - [ ] G settings profiles on the radio, digit shortcuts, zone by position
+    - [ ] H receivers: marine DSC and ATIS, 406 MHz beacons, M10/M20 sondes,
+          FLEX (each after a measurement with the SDR)
+    - [ ] I TX audio: microphone compressor; CTCSS phase reversal tail
+    - [ ] J lone worker timer (off by default), APRS iGate on the PC
+    - [ ] K large: MMDVM hotspot over USB, single frequency DMR repeater, "ALL"
+          mode, NXDN. After everything else
+    - left out: P25/YSF full rate voice and D-STAR (decoder, licence), trunking,
+      remote monitor/stun/kill, raw replay of remotes, AIS and 9600 baud (the
+      receiver is too narrow), more languages.
 12. later, no order: ALL mode, MMDVM hotspot, scrambler, QR code, audio
     FFT, satellites, NXDN, P25 (needs an IMBE decoder: ask first),
     D-STAR (analog path only), DMRA AES-256 (legal question), soft-modem
