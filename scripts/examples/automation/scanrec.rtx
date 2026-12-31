@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Scan the memory and record whatever it stops on.
+
+scan start mem
+LOOP
+WAIT scan WHERE $event.value == 2
+LOG signal at $event.freq Hz, $event.rssi dBm
+IF rec start
+WAIT signal_end TIMEOUT 60
+TRY rec stop
+END
+END

@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The power switch as events, for a mode that keeps the radio on.
+
+ON power_off
+LOG knob off, $charge % battery
+END
+ON power_on
+LOG knob on
+END

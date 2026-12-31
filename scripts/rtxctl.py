@@ -53,6 +53,7 @@ The protocol is described in openrtx/include/core/hostlink.h. Examples:
     rtxctl.py migrate --backup backups/2026-12-24 --yes
     rtxctl.py serve --app
     rtxctl.py run scripts/examples/rtxctl/memo_test.txt
+    rtxctl.py script run scripts/examples/automation/msglog.rtx
     rtxctl.py kiss --aprs        # KISS TNC: a pty and TCP port 8001
 
 A command file for `run` holds one rtxctl command a line, plus DELAY <s>,
@@ -109,6 +110,10 @@ KISS_STATUS = 0x03
 KISS_STARTED = 0x01
 KISS_TX_ALLOWED = 0x02
 CMD_XFER = 0x6D
+CMD_SCRIPT = 0x6E   # core/hostlink_script.h
+SCRIPT_STATUS, SCRIPT_LIST, SCRIPT_START, SCRIPT_CHECK, SCRIPT_STOP, \
+    SCRIPT_AUTOSTART, SCRIPT_CLEAR, SCRIPT_OUTPUT = range(8)
+CMD_CHANNEL = 0x6F
 CMD_STACKS = 0x0B
 STACK_ENTRY = struct.Struct("<8sII")
 CMD_SET_RSSI_CAL = 0x0C
@@ -426,9 +431,11 @@ def status_text(status: int) -> str:
 
 
 class LinkError(RuntimeError):
-    def __init__(self, message: str, status: int = 0) -> None:
+    def __init__(self, message: str, status: int = 0,
+                 data: bytes = b"") -> None:
         super().__init__(message)
         self.status = status
+        self.data = data    # Payload that came with the status
 
 
 # -- Framing ----------------------------------------------------------------
@@ -675,7 +682,8 @@ class Link:
                     if (rtype == cmd | RESPONSE) and (rseq == self.seq):
                         status = struct.unpack("b", rdata[:1])[0]
                         if status < 0:
-                            raise LinkError(status_text(status), status)
+                            raise LinkError(status_text(status), status,
+                                            rdata[1:])
                         return rdata[1:]
         raise LinkError("no response from the radio")
 
@@ -3921,6 +3929,150 @@ def cmd_run(link: Link, args) -> None:
         raise LinkError(f"{failures} command(s) failed in {path}")
 
 
+# -- Scripts on the radio ---------------------------------------------------------
+#
+# docs/specs/automation.md. The radio compiles and runs them; here they are
+# only copied, started and watched.
+
+SCRIPT_DIR = "/scripts"
+SCRIPT_LOG_DIR = SCRIPT_DIR + "/log"
+SCRIPT_SUFFIX = ".rtx"
+SCRIPT_NAME_MAX = 23
+SCRIPT_POLL_S = 0.25
+
+
+def script_name(name: str) -> str:
+    """The name on the radio, from a name or a path of the PC."""
+    name = Path(name).name.removesuffix(SCRIPT_SUFFIX)
+    if (not name or name.startswith(".")
+            or len(name.encode()) > SCRIPT_NAME_MAX):
+        raise LinkError(f"{name!r}: script names have 1 to "
+                        f"{SCRIPT_NAME_MAX} characters")
+    return name
+
+
+def script_command(link, op: int, payload: bytes = b"") -> bytes:
+    """A command to the scripts; errors in a script name their line."""
+    try:
+        # Not sent twice: a start would then find the script running
+        return link.command(CMD_SCRIPT, bytes([op]) + payload,
+                            timeout=FS_TIMEOUT_S, once=True)
+    except LinkError as err:
+        if len(err.data) < 2:
+            raise
+        (line,) = struct.unpack("<H", err.data[:2])
+        text = err.data[2:].decode(errors="replace")
+        raise LinkError(f"line {line}: {text}" if line else text,
+                        err.status) from None
+
+
+def script_status(link) -> dict:
+    running, boot, crashed, tx = script_command(link, SCRIPT_STATUS)[:4]
+    return {"running": running, "boot": bool(boot), "crashed": bool(crashed),
+            "tx": bool(tx)}
+
+
+def script_list(link) -> list[tuple[str, bool, bool]]:
+    """Name, running and start at power-on of each script."""
+    scripts = []
+    while True:
+        try:
+            data = script_command(link, SCRIPT_LIST,
+                                  struct.pack("<H", len(scripts)))
+        except LinkError as err:
+            if err.status == -ENOENT:
+                return scripts
+            raise
+        scripts.append((data[2:].decode(errors="replace"), bool(data[0]),
+                        bool(data[1])))
+
+
+def script_output(link, position: int) -> tuple[int, str]:
+    data = script_command(link, SCRIPT_OUTPUT, struct.pack("<I", position))
+    return (struct.unpack("<I", data[:4])[0],
+            data[4:].decode(errors="replace"))
+
+
+def script_put(link, path: str, name: Optional[str]) -> str:
+    try:
+        data = Path(path).read_bytes()
+    except OSError as err:
+        raise LinkError(str(err)) from None
+    name = script_name(name or path)
+    target = f"{SCRIPT_DIR}/{name}{SCRIPT_SUFFIX}"
+    fs_parent(link, target)
+    fs_put(link, target, data)
+    return name
+
+
+def script_follow(link, position: int, name: Optional[str] = None) -> None:
+    """Print the output; with a name until that script ends."""
+    while True:
+        running = name is None or any(
+            entry[0] == name and entry[1] for entry in script_list(link))
+        position, text = script_output(link, position)
+        print(text, end="", flush=True)
+        if not running:
+            return
+        time.sleep(SCRIPT_POLL_S)
+
+
+def cmd_script(link: Link, args) -> None:
+    op = args.op
+    if op == "ls":
+        for name, running, autostart in script_list(link):
+            print(f"{name:{SCRIPT_NAME_MAX}}  "
+                  f"{'running' if running else 'stopped'}"
+                  f"{'  at power-on' if autostart else ''}")
+        st = script_status(link)
+        print(f"start at power-on: {'on' if st['boot'] else 'off'}, "
+              f"may transmit: {'yes' if st['tx'] else 'no'}")
+        if st["crashed"]:
+            print("the radio crashed as they started: none starts until "
+                  "'script clear'")
+    elif op == "put":
+        name = script_put(link, args.file, args.name)
+        script_command(link, SCRIPT_CHECK, name.encode())
+        print(f"{name}: no errors")
+    elif op == "check":
+        script_command(link, SCRIPT_CHECK, script_name(args.name).encode())
+        print("no errors")
+    elif op == "start":
+        script_command(link, SCRIPT_START, script_name(args.name).encode())
+    elif op == "stop":
+        name = script_name(args.name) if args.name else ""
+        script_command(link, SCRIPT_STOP, name.encode())
+    elif op == "run":
+        name = script_put(link, args.file, None)
+        # What came before is not of this run
+        position, _ = script_output(link, 0)
+        script_command(link, SCRIPT_START, name.encode())
+        try:
+            script_follow(link, position, name)
+        except KeyboardInterrupt:
+            script_command(link, SCRIPT_STOP, name.encode())
+            raise
+    elif op == "output":
+        script_follow(link, 0)
+    elif op == "log":
+        path = f"{SCRIPT_LOG_DIR}/{script_name(args.name)}.log"
+        sys.stdout.write(fs_read(link, path).decode(errors="replace"))
+    elif op == "autostart":
+        script_command(link, SCRIPT_AUTOSTART, bytes([args.state == "on"])
+                       + script_name(args.name).encode())
+    elif op == "rm":
+        fs_remove(link, f"{SCRIPT_DIR}/{script_name(args.name)}"
+                        f"{SCRIPT_SUFFIX}")
+    elif op == "clear":
+        script_command(link, SCRIPT_CLEAR)
+
+
+def cmd_channel(link: Link, args) -> None:
+    if not 1 <= args.number <= 0xFFFF:
+        raise LinkError("channels are numbered from 1")
+    link.command(CMD_CHANNEL, struct.pack("<H", args.number - 1))
+
+
 # -- KISS TNC ---------------------------------------------------------------------
 #
 # AX.25 frames of the APRS mode as a KISS TNC for Direwolf, Xastir, APRSdroid
@@ -4783,6 +4935,38 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--keep-going", action="store_true",
                    help="report a failed command and go on")
     p.set_defaults(func=cmd_run)
+
+    p = sub.add_parser("script", help="scripts that run on the radio itself, "
+                       "in the background and without a PC")
+    script = p.add_subparsers(dest="op", required=True)
+    script.add_parser("ls", help="list them and their state")
+    q = script.add_parser("put", help="copy a script to the radio and check "
+                          "it")
+    q.add_argument("file")
+    q.add_argument("name", nargs="?", help="name on the radio")
+    q = script.add_parser("run", help="copy, start and follow the output; "
+                          "ctrl-C stops the script")
+    q.add_argument("file")
+    for op, text in (("check", "compile it without running it"),
+                     ("start", "start it; it runs on without the PC"),
+                     ("log", "print its log file"),
+                     ("rm", "delete it")):
+        q = script.add_parser(op, help=text)
+        q.add_argument("name")
+    q = script.add_parser("stop", help="stop one, or all")
+    q.add_argument("name", nargs="?")
+    script.add_parser("output", help="print what ECHO writes, ctrl-C ends")
+    q = script.add_parser("autostart", help="start it at power-on; the "
+                          "setting script_boot switches them all")
+    q.add_argument("name")
+    q.add_argument("state", choices=["on", "off"])
+    script.add_parser("clear", help="start at power-on again after a crash")
+    p.set_defaults(func=cmd_script)
+
+    p = sub.add_parser("channel", help="tune a channel of the memory, by its "
+                       "number (of the bank in use)")
+    p.add_argument("number", type=int)
+    p.set_defaults(func=cmd_channel)
     return parser
 
 

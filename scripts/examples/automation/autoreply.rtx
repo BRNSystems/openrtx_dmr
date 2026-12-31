@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Answers a message once in ten minutes with the battery charge.
+# Transmits: turn on "May transmit" in Tools > Scripts > Settings first, on
+# the radio. The text received is never a command, only a value.
+
+SET last = -600
+ON message WHERE $event.kind == "dmr" AND $uptime - $last >= 600
+SET last = $uptime
+IF sms $event.from "Away. Battery $charge %"
+LOG answered $event.from
+ELSE
+LOG no answer to $event.from: $error
+END
+END

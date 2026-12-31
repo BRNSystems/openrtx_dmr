@@ -2038,6 +2038,119 @@ class ConfigSet(unittest.TestCase):
         self.assertIn('pocsag_text = "A B" ; text', out)
 
 
+class FakeScriptRadio:
+    """The script commands, and a volume with only their files."""
+
+    def __init__(self) -> None:
+        self.files: dict = {}
+        self.running: set = set()
+        self.autostart: set = set()
+        self.output = b""
+        self.sent: list = []
+
+    def command(self, cmd, payload=b"", timeout=0.5, once=False):
+        self.sent.append((cmd, payload))
+        if cmd == rtxctl.CMD_FS_MKDIR:
+            return b""
+        if cmd == rtxctl.CMD_FS_WRITE:
+            offset, size = struct.unpack("<IB", payload[:5])
+            path = payload[5:5 + size].decode()
+            old = self.files.get(path, b"") if offset else b""
+            self.files[path] = old + payload[5 + size:]
+            return b""
+        if cmd == rtxctl.CMD_FS_RENAME:
+            old, new = payload.decode().split("\0")
+            self.files[new] = self.files.pop(old)
+            return b""
+        if cmd == rtxctl.CMD_CHANNEL:
+            return b""
+        assert cmd == rtxctl.CMD_SCRIPT
+        return self.script(payload[0], payload[1:], once)
+
+    def script(self, op, data, once):
+        assert once
+        if op == rtxctl.SCRIPT_LIST:
+            names = sorted(path[9:-4] for path in self.files)
+            index = struct.unpack("<H", data)[0]
+            if index >= len(names):
+                raise rtxctl.LinkError("none", -rtxctl.ENOENT)
+            name = names[index]
+            return (bytes([name in self.running, name in self.autostart])
+                    + name.encode())
+        if op in (rtxctl.SCRIPT_START, rtxctl.SCRIPT_CHECK):
+            if b"BAD" in self.files[f"/scripts/{data.decode()}.rtx"]:
+                raise rtxctl.LinkError("EINVAL", -22,
+                                       b"\x03\x00unknown command")
+            if op == rtxctl.SCRIPT_START:
+                self.output += b"hello: hi\n"
+        if op == rtxctl.SCRIPT_OUTPUT:
+            position = struct.unpack("<I", data)[0]
+            return (struct.pack("<I", len(self.output))
+                    + self.output[position:])
+        if op == rtxctl.SCRIPT_STATUS:
+            return bytes([len(self.running), 0, 1, 0])
+        return b""
+
+
+class ScriptsOnTheRadio(unittest.TestCase):
+    def run_cli(self, radio, *argv):
+        args = rtxctl.build_parser().parse_args(argv)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            args.func(radio, args)
+        return out.getvalue()
+
+    def file(self, name, text):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name) / name
+        path.write_text(text)
+        return str(path)
+
+    def test_put_and_run(self):
+        radio = FakeScriptRadio()
+        radio.output = b"old: before\n"
+        path = self.file("hello.rtx", "ECHO hi\n")
+        self.assertEqual(self.run_cli(radio, "script", "run", path),
+                         "hello: hi\n")
+        self.assertEqual(radio.files, {"/scripts/hello.rtx": b"ECHO hi\n"})
+        self.run_cli(radio, "script", "put", path, "other")
+        self.assertIn("/scripts/other.rtx", radio.files)
+
+    def test_an_error_names_its_line(self):
+        radio = FakeScriptRadio()
+        with self.assertRaisesRegex(rtxctl.LinkError,
+                                    "line 3: unknown command"):
+            self.run_cli(radio, "script", "put", self.file("x.rtx", "BAD"))
+
+    def test_list(self):
+        radio = FakeScriptRadio()
+        radio.files = {"/scripts/a.rtx": b"", "/scripts/b.rtx": b""}
+        radio.running, radio.autostart = {"b"}, {"a"}
+        text = self.run_cli(radio, "script", "ls").splitlines()
+        self.assertRegex(text[0], "^a +stopped +at power-on$")
+        self.assertRegex(text[1], "^b +running$")
+        self.assertIn("may transmit: no", text[2])
+        self.assertIn("crashed", text[3])
+
+    def test_names(self):
+        self.assertEqual(rtxctl.script_name("/tmp/a.b.rtx"), "a.b")
+        for name in ("", ".rtx", ".hidden", "x" * 24):
+            with self.assertRaises(rtxctl.LinkError):
+                rtxctl.script_name(name)
+
+    def test_bytes_sent(self):
+        radio = FakeScriptRadio()
+        self.run_cli(radio, "script", "autostart", "a", "on")
+        self.run_cli(radio, "script", "stop")
+        self.run_cli(radio, "channel", "300")
+        self.assertEqual(radio.sent, [(rtxctl.CMD_SCRIPT, b"\x05\x01a"),
+                                      (rtxctl.CMD_SCRIPT, b"\x04"),
+                                      (rtxctl.CMD_CHANNEL, b"\x2b\x01")])
+        with self.assertRaises(rtxctl.LinkError):
+            self.run_cli(radio, "channel", "0")
+
+
 if __name__ == "__main__":
     if "--tun-ping-child" in sys.argv:
         tun_ping_child()

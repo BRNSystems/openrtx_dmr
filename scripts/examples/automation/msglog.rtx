@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Every message received goes to /scripts/log/msglog.log.
+
+ON message
+LOG $event.kind from $event.from to $event.to at $event.rssi dBm: $event.text
+END
