@@ -27,8 +27,10 @@ enum codedSteps {
 static constexpr uint32_t SURE = 0xFFFF; // A sure bit corrected
 
 FrameDecoder::FrameDecoder()
-    : streamValid(false), packetCorrected(0), bertCorrected(0),
-      bertEnabled(false)
+    : streamValid(false)
+    , packetCorrected(0)
+    , bertCorrected(0)
+    , bertEnabled(false)
 {
     bertFrame.fill(0);
 }

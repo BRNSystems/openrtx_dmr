@@ -26,8 +26,8 @@ static int set(const std::string &text)
     uint8_t resp[8];
     size_t respLen;
 
-    return hostlink_configCommand((const uint8_t *)arg.data(), arg.size(),
-                                  resp, &respLen);
+    return hostlink_configCommand((const uint8_t *)arg.data(), arg.size(), resp,
+                                  &respLen);
 }
 
 static std::string line(const char *name, const char *value)

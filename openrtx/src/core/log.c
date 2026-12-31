@@ -65,7 +65,7 @@ static size_t prefix(char *line, const enum logLevel level, const char *module)
 {
     long long now = getTick();
     int n = sniprintf(line, LOG_LINE_MAX, "%6lld.%03lld %c %s: ", now / 1000,
-                     now % 1000, levelLetter[level], module);
+                      now % 1000, levelLetter[level], module);
 
     return (n < 0) ? 0 : (size_t)n;
 }
@@ -150,7 +150,7 @@ static int writeDropLine(struct fsFile *file, const uint32_t drops)
 
     size_t len = prefix(line, LOG_LEVEL_WARN, "log");
     int n = sniprintf(line + len, LOG_LINE_MAX - len, "%lu lines dropped",
-                     (unsigned long)drops);
+                      (unsigned long)drops);
     if (n > 0)
         len += (size_t)n;
 

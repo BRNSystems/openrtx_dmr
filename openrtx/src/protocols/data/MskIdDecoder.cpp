@@ -49,7 +49,7 @@ bool MskIdDecoder::takeFleetsync()
         return false;
 
     sniprintf(lastId.data(), lastId.size(), "%u-%u", (unsigned)packet.fleet,
-             (unsigned)packet.unit);
+              (unsigned)packet.unit);
     return true;
 }
 

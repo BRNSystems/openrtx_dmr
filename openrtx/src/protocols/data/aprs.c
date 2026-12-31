@@ -80,7 +80,7 @@ bool aprs_format_position(const int32_t latitude_microdegrees,
     format_coordinate(longitude_microdegrees, 3U, longitude, 'E', 'W');
 
     const int written = sniprintf(output, capacity, "!%s%c%s%c%s", latitude,
-                                 symbol_table, longitude, symbol, comment);
+                                  symbol_table, longitude, symbol, comment);
     return (written >= 0) && ((size_t)written < capacity)
         && ((size_t)written <= APRS_POSITION_MAX_LENGTH);
 }
@@ -154,7 +154,7 @@ bool aprs_format_message(const char *addressee, const char *text, char *output,
     normalizedAddressee[addresseeLength] = '\0';
 
     const int written = sniprintf(output, capacity, ":%-9.9s:%s",
-                                 normalizedAddressee, text);
+                                  normalizedAddressee, text);
     return (written >= 0) && ((size_t)written < capacity)
         && ((size_t)written <= 11U + APRS_MESSAGE_MAX_LENGTH)
         && (addresseeLength <= 9U);

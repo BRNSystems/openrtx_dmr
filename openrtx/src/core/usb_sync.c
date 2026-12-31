@@ -34,13 +34,13 @@ enum syncJob {
     JOB_APPLY,
 };
 
-static bool openAsked;      ///< Files to be written and shown.
-static bool applyAsked;     ///< Files to be compared and read.
-static bool compared;       ///< changed is valid.
-static uint8_t changed;     ///< Left to apply, enum configFile bits.
-static enum syncJob job;    ///< Started and not yet joined.
-static bool threaded;       ///< The job has a thread to join.
-static bool done;           ///< The job ended; set by its thread.
+static bool openAsked;   ///< Files to be written and shown.
+static bool applyAsked;  ///< Files to be compared and read.
+static bool compared;    ///< changed is valid.
+static uint8_t changed;  ///< Left to apply, enum configFile bits.
+static enum syncJob job; ///< Started and not yet joined.
+static bool threaded;    ///< The job has a thread to join.
+static bool done;        ///< The job ended; set by its thread.
 static pthread_t thread;
 
 /*

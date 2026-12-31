@@ -361,7 +361,7 @@ void state_flushSettings(const channel_t *vfo)
 static uint16_t settingsCrc(const channel_t *vfo)
 {
     return crc_ccitt(&state.settings, sizeof(state.settings))
-           ^ crc_ccitt(vfo, sizeof(*vfo));
+         ^ crc_ccitt(vfo, sizeof(*vfo));
 }
 
 int state_saveSettingsNow(const channel_t *vfo)

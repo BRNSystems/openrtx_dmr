@@ -130,10 +130,10 @@ static size_t printAlive(char *line)
     size_t n = (size_t)sniprintf(line, LINE_MAX, "threads last ran:");
 
     for (size_t i = 0; i < TRACE_THREADS; i++) {
-        n += (size_t)sniprintf(line + n, LINE_MAX - n, " %s %lu.%01lu",
-                              threadNames[i],
-                              (unsigned long)(previousAlive[i] / 1000),
-                              (unsigned long)((previousAlive[i] % 1000) / 100));
+        n += (size_t)sniprintf(
+            line + n, LINE_MAX - n, " %s %lu.%01lu", threadNames[i],
+            (unsigned long)(previousAlive[i] / 1000),
+            (unsigned long)((previousAlive[i] % 1000) / 100));
         if (n >= (LINE_MAX - 2))
             break;
     }
@@ -151,10 +151,10 @@ static size_t printBeat(char *line, const char *what,
         return (size_t)sniprintf(line, LINE_MAX, "%s: none\n", what);
 
     return (size_t)sniprintf(line, LINE_MAX,
-                            "%s: b%u %lu.%03lu s %u mV heap %lu\n", what,
-                            beat->boot, (unsigned long)(beat->time / 1000),
-                            (unsigned long)(beat->time % 1000), beat->vbat,
-                            (unsigned long)beat->heapFree);
+                             "%s: b%u %lu.%03lu s %u mV heap %lu\n", what,
+                             beat->boot, (unsigned long)(beat->time / 1000),
+                             (unsigned long)(beat->time % 1000), beat->vbat,
+                             (unsigned long)beat->heapFree);
 }
 
 /*
@@ -208,9 +208,9 @@ size_t trace_report(char *buf, const size_t len, const size_t first,
         // An event cut by a reset may lack its null byte
         memcpy(text, entry->text, sizeof(text));
         text[sizeof(text) - 1] = '\0';
-        n = (size_t)sniprintf(line, LINE_MAX, "b%u %5lu.%03lu %s\n", entry->boot,
-                             (unsigned long)(entry->time / 1000),
-                             (unsigned long)(entry->time % 1000), text);
+        n = (size_t)sniprintf(line, LINE_MAX, "b%u %5lu.%03lu %s\n",
+                              entry->boot, (unsigned long)(entry->time / 1000),
+                              (unsigned long)(entry->time % 1000), text);
         if (!append(buf, len, &used, line, n))
             break;
         (*count)++;
