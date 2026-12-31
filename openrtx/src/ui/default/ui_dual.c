@@ -191,12 +191,9 @@ static void swapBytes(void *a, void *b, const size_t len)
  */
 static void swapSides(bool *sync_rtx)
 {
-#ifdef CONFIG_EMCOM
-    // Each side keeps its own channel
-    _ui_scheduleEnd();
-#endif
     struct dualSide *other = &state.dualOther;
 
+    // Each side keeps its own channel
     state_ownChannel();
     const bool shownMem = (state.ui_screen == MAIN_MEM);
     const uint16_t index = state.channel_index;

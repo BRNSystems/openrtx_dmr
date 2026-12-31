@@ -14,6 +14,7 @@
 #include "core/sat_track.h"
 #include "core/schedule.h"
 #include "core/state.h"
+#include "core/ui.h"
 #include "core/voicePrompts.h"
 #include "interfaces/delays.h"
 #include "interfaces/platform.h"
@@ -203,12 +204,24 @@ static void goThere(bool *sync_rtx)
 }
 
 /*
+ * A message its mode has not begun with: the UI goes back to another mode
+ * after it. Not inlined: the copy of the status is large.
+ */
+static bool __attribute__((noinline)) messageWaits(void)
+{
+    const rtxStatus_t status = rtx_getCurrentStatus();
+
+    return (state.smsTxRequest != SMS_TX_REQUEST_NONE)
+        || (status.smsTxRequest != SMS_TX_REQUEST_NONE);
+}
+
+/*
  * Whether the radio may be tuned now: nothing is going on.
  */
 static bool isFree(const bool editing)
 {
     if (editing || !onMainScreen() || ((getTick() - run->busyAt) < QUIET_MS)
-        || (state.smsTxRequest != SMS_TX_REQUEST_NONE))
+        || messageWaits())
         return false;
 #ifdef CONFIG_PARROT
     if (gateway_isAway())
@@ -242,9 +255,9 @@ static void followSlot(const uint32_t now, const bool editing, bool *sync_rtx)
         return;
     }
 
-    // Somebody else tuned the radio: it stays there
-    if ((state.channel.rx_frequency != run->there.rx_frequency)
-        || (state.channel.mode != run->there.mode)) {
+    // Somebody else tuned the radio: it stays there. The macro menu may
+    // change the mode, without a wish to stay
+    if (state.channel.rx_frequency != run->there.rx_frequency) {
         state.scheduleAway = false;
         run->active = false;
         *sync_rtx = true;
@@ -316,11 +329,15 @@ bool _ui_scheduleKey(const kbd_msg_t msg, const bool locked, bool *sync_rtx)
         return false;
 
     run->noticeUp = false;
-    if (!state.scheduleAway || locked || !onMainScreen())
+    if (!state.scheduleAway || locked)
         return false;
 
     goHome();
     *sync_rtx = true;
+    // A menu opened by the PC: what it changes is the user's channel
+    if (!onMainScreen())
+        return false;
+
     if (msg.keys & KEY_ENTER) {
         run->scan = false;
         memcpy(where, run->slot.entry.where, sizeof(where));
@@ -357,10 +374,13 @@ void _ui_scheduleSkip(void)
         run->active = false;
 }
 
-void _ui_scheduleEnd(void)
+void ui_scheduleEnd(void)
 {
-    if (state.scheduleAway)
-        goHome();
+    if (!state.scheduleAway)
+        return;
+
+    goHome();
+    ui_pushEvent(EVENT_HOST, 0);
 }
 
 static void printMinute(char *buf, const size_t size, const uint32_t minute)

@@ -13,11 +13,13 @@ extern "C" {
 #include "core/cps.h"
 #include "core/gateway.h"
 #include "core/hostlink.h"
+#include "core/schedule.h"
 #include "core/state.h"
 #include "core/ui.h"
 #include "interfaces/nvmem.h"
 #include "ui/ui_default.h"
 #include "ui/ui_dual.h"
+#include "ui/ui_field.h"
 #include "ui/ui_scan.h"
 }
 #include "core/config_file.h"
@@ -66,6 +68,7 @@ static void start()
     state.ui_screen = MAIN_VFO;
     state.txDisable = false;
     state.uiTxDisable = false;
+    state.scheduleAway = false;
     emulator_state.RSSI = -125.0f;
     rtx_init(&rtxMutex);
 
@@ -116,7 +119,7 @@ static void leaveHome()
         gateway_run(now);
     }
     REQUIRE(gateway_isAway());
-    REQUIRE(state.channel.mode == OPMODE_M17);
+    CHECK(state.channel.mode == OPMODE_M17);
 }
 
 static void end()
@@ -144,7 +147,7 @@ TEST_CASE("The VFO saved at the power-off", "[state]")
     }
     ui_terminate();
     state_terminate();
-    REQUIRE(savedVfo() == HOME);
+    CHECK(savedVfo() == HOME);
     end();
 }
 
@@ -221,4 +224,178 @@ TEST_CASE("The gateway is away", "[gateway]")
         REQUIRE(state.channel.rx_frequency == MEMORY);
     }
     end();
+}
+
+static constexpr freq_t NET = 433500000;
+
+static void writeSchedule()
+{
+    static const char slot[] = "12:00,daily,30,433.5,Net\n";
+    struct fsFile *f;
+
+    fs_mkdir("/config");
+    REQUIRE(fs_open(&f, SCHEDULE_FILE, FS_O_WRITE | FS_O_CREATE) == 0);
+    REQUIRE(fs_write(f, slot, strlen(slot)) == (int)strlen(slot));
+    REQUIRE(fs_close(f) == 0);
+}
+
+/*
+ * In the slot of another day: each is taken once.
+ */
+static void nextDay()
+{
+    static int8_t date = 0;
+
+    date++;
+    state.time = { 12, 1, 5, 1, date, 3, 26 };
+}
+
+/*
+ * The slot begins, and the channel is quiet.
+ */
+static void tuneToNet(bool &sync)
+{
+    bool wake;
+
+    writeSchedule();
+    state.settings.scheduleTune = 1;
+    state.settings.utc_timezone = 0;
+    nextDay();
+    for (int i = 0; (i < 400) && !state.scheduleAway; i++) {
+        now += 25;
+        _ui_scheduleTick(false, &wake, &sync);
+    }
+    REQUIRE(state.scheduleAway);
+    REQUIRE(state.channel.rx_frequency == NET);
+    REQUIRE_FALSE(state_txAllowed());
+}
+
+static bool onNet()
+{
+    return state.scheduleAway && !state_txAllowed();
+}
+
+static bool atHome(const freq_t frequency = HOME)
+{
+    return !state.scheduleAway && (state.channel.rx_frequency == frequency);
+}
+
+TEST_CASE("The radio listens to the channel of a schedule", "[schedule]")
+{
+    bool sync = false;
+    bool wake;
+    channel_t vfo;
+
+    start();
+    tuneToNet(sync);
+
+    SECTION("when a scan begins")
+    {
+        ui_scanHostRequest(SCAN_REQUEST_START_VFO, &sync);
+        REQUIRE(ui_scanRunning());
+        ui_scanHostRequest(SCAN_REQUEST_STOP, &sync);
+        CHECK(atHome());
+    }
+    SECTION("when the side of the dual watch changes")
+    {
+        state.dualOther.channel = cps_getDefaultChannel();
+        state.dualRequest = DUAL_REQUEST_B;
+        ui_dualUpdate(false, &sync);
+        state.dualRequest = DUAL_REQUEST_A;
+        ui_dualUpdate(false, &sync);
+        CHECK(atHome());
+    }
+    SECTION("when the PC or a script changes the frequency")
+    {
+        const uint32_t f = MEMORY;
+        uint8_t arg[8];
+        memcpy(arg, &f, 4);
+        memcpy(arg + 4, &f, 4);
+        REQUIRE(hostlink_run(HOSTLINK_CMD_SET_FREQ, arg, sizeof(arg)) == 0);
+        CHECK(atHome(MEMORY));
+        _ui_scheduleTick(false, &wake, &sync);
+        CHECK(atHome(MEMORY));
+    }
+    SECTION("when the PC or a script changes the mode")
+    {
+        const uint8_t mode = OPMODE_M17;
+        REQUIRE(hostlink_run(HOSTLINK_CMD_SET_MODE, &mode, 1) == 0);
+        CHECK(atHome());
+        CHECK(state.channel.mode == OPMODE_M17);
+    }
+    SECTION("when the PC saves or reads the settings")
+    {
+        ui_hostVfoGet(false, &vfo);
+        REQUIRE(vfo.rx_frequency == HOME);
+        REQUIRE(state_saveSettingsNow(&vfo) == 0);
+        REQUIRE(state_reloadSettings(nullptr) == 0);
+        CHECK(savedVfo() == HOME);
+        CHECK(onNet());
+    }
+    SECTION("when the settings are saved after a while")
+    {
+        state.settings.sqlLevel ^= 1;
+        for (int i = 0; i < 200; i++) {
+            now += 25;
+            ui_flushSettings();
+        }
+        CHECK(savedVfo() == HOME);
+        CHECK(onNet());
+    }
+    SECTION("when its mode is changed with the macro menu")
+    {
+        // Nobody chose to stay
+        state.channel.mode = OPMODE_M17;
+        _ui_scheduleTick(true, &wake, &sync);
+        CHECK(onNet());
+    }
+    SECTION("when a key is pressed on another screen")
+    {
+        kbd_msg_t msg;
+        msg.value = 0;
+        msg.keys = KEY_DOWN;
+        state.ui_screen = MENU_CHANNEL;
+        REQUIRE_FALSE(_ui_scheduleKey(msg, false, &sync));
+        CHECK(atHome());
+    }
+    SECTION("until it is switched off")
+    {
+        ui_terminate();
+        state_terminate();
+        CHECK(savedVfo() == HOME);
+    }
+
+    state.settings.scheduleTune = 0;
+    now += 60000;
+    state.ui_screen = MAIN_VFO;
+    for (int i = 0; i < 400; i++) {
+        now += 25;
+        _ui_scheduleTick(false, &wake, &sync);
+    }
+    rtx_terminate();
+}
+
+TEST_CASE("A schedule waits for a message of the user", "[schedule]")
+{
+    bool sync = false;
+    bool wake;
+
+    start();
+    writeSchedule();
+    state.settings.scheduleTune = 1;
+    state.settings.utc_timezone = 0;
+    nextDay();
+    // Its mode waits for the channel, the UI goes back to FM after it
+    rtx_requestSmsTx(SMS_TX_REQUEST_M17);
+    rtx_task();
+    for (int i = 0; i < 400; i++) {
+        now += 25;
+        _ui_scheduleTick(false, &wake, &sync);
+    }
+    CHECK_FALSE(state.scheduleAway);
+    state.settings.scheduleTune = 0;
+    _ui_scheduleTick(false, &wake, &sync);
+    rtx_requestSmsTx(SMS_TX_REQUEST_CANCEL);
+    rtx_task();
+    rtx_terminate();
 }
