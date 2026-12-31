@@ -33,6 +33,7 @@
  */
 enum placeRow {
     PLACE_LOCATOR = 0,
+    PLACE_SOURCE, ///< Of the position.
     PLACE_RISE,
     PLACE_SET,
     PLACE_LENGTH, ///< Of the day.
@@ -143,7 +144,7 @@ static void printLength(char *buf, const size_t size)
 static void row(const size_t index, char *left, char *right, const size_t size)
 {
     static const char *const names[PLACE_ROWS] = {
-        "Locator", "Sunrise", "Sunset", "Day", "Dawn", "Dusk", "Sun noon",
+        "Locator", "Position", "Sunrise", "Sunset", "Day", "Dawn", "Dusk", "Sun noon",
     };
 
     snprintf(left, size, "%s", names[index]);
@@ -151,6 +152,12 @@ static void row(const size_t index, char *left, char *right, const size_t size)
         char locator[LOCATOR_SIZE];
         locator_print(locator, place->pos.latitude, place->pos.longitude);
         snprintf(right, size, "%s", locator);
+        return;
+    }
+
+    if (index == PLACE_SOURCE) {
+        snprintf(right, size, "%s",
+                 (place->pos.source == POSITION_FIXED) ? "fixed" : "GPS");
         return;
     }
 

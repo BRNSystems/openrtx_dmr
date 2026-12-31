@@ -11,6 +11,7 @@
 #include "core/bandplan.h"
 #include "core/gps.h"
 #include "core/graphics.h"
+#include "core/position.h"
 #include "core/repeaters.h"
 #include "core/state.h"
 #include "ui/ui_default.h"
@@ -20,6 +21,7 @@
 
 static struct repeaters *list; ///< While the screen is shown.
 static const char *message;    ///< Instead of the list, NULL for none.
+static bool fixed;             ///< Distances are from the fixed position.
 
 static void look(void)
 {
@@ -36,13 +38,17 @@ static void look(void)
     }
 
     list->count = 0;
-    if (!gps_hasPosition(&state.gps_data)) {
+    struct position here;
+    const uint8_t source = position_get(&here, &state.gps_data,
+                                        &state.settings);
+    fixed = source == POSITION_FIXED;
+    if (source == POSITION_NONE) {
         message = "No position";
         return;
     }
 
-    const int ret = repeaters_nearest(state.gps_data.latitude,
-                                      state.gps_data.longitude, &base, list);
+    const int ret = repeaters_nearest(here.latitude, here.longitude, &base,
+                                      list);
     if (ret == -ENOENT)
         message = "No repeaters.csv";
     else if (ret == -EINVAL)
@@ -159,7 +165,7 @@ void _ui_drawRepeaters(ui_state_t *ui_state)
 {
     gfx_clearScreen();
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-              theme_color(THEME_TEXT), "Nearest");
+              theme_color(THEME_TEXT), fixed ? "Nearest, fixed" : "Nearest");
 
     if (message != NULL)
         gfx_print(layout.line2_pos, layout.menu_font, TEXT_ALIGN_CENTER,

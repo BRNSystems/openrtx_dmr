@@ -63,6 +63,8 @@ extern const struct fieldTool ui_radarTool;
 
 extern const struct fieldTool ui_placeTool;
 
+extern const struct fieldTool ui_fixedTool;
+
 /**
  * Open the field tools.
  *
@@ -154,6 +156,20 @@ uint8_t _ui_fieldMove(const uint8_t selected, const size_t count,
  * @return the seconds, 0 if it was never set.
  */
 uint32_t _ui_fieldClock(const datetime_t *time);
+
+/**
+ * On the GPS screen: the fixed position in the bottom line, while it is used.
+ */
+void _ui_fieldDrawFixed(void);
+
+/**
+ * An angle as decimal degrees.
+ *
+ * @param buf: the text, "-179.12345".
+ * @param size: its bytes.
+ * @param microdegrees: the angle.
+ */
+void _ui_fieldDegrees(char *buf, const size_t size, const int32_t microdegrees);
 
 /**
  * A time as local hours and minutes.

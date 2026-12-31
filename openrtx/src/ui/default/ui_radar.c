@@ -255,6 +255,8 @@ static void drawSelected(const struct position *here, const int selected)
              gps_bearing(here->latitude, here->longitude, station->latitude,
                          station->longitude));
     drawText(4, color, text);
+    if (here->source == POSITION_FIXED)
+        drawText(6, theme_color(THEME_WARNING), "Fixed");
 }
 
 static void draw(void)

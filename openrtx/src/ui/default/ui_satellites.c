@@ -68,6 +68,7 @@ struct satTool {
     uint8_t selected;
     bool searching;          ///< Of sat, passes are being looked for.
     bool detail;             ///< One pass is shown.
+    bool fixed;              ///< Seen from the fixed position.
 };
 
 static struct satTool *st;
@@ -101,6 +102,7 @@ static const char *prepare(void)
     if (position_get(&pos, &state.gps_data, &state.settings) == POSITION_NONE)
         return "No position";
 
+    st->fixed = pos.source == POSITION_FIXED;
     satPass_observer(&st->here, pos.latitude, pos.longitude, pos.altitude);
     nextSatellite(now);
     return NULL;
@@ -334,8 +336,9 @@ static void passRow(const size_t index, char *left, char *right,
 
 static void drawList(void)
 {
-    char title[TEXT_SIZE] = "Passes";
+    char title[TEXT_SIZE];
 
+    snprintf(title, sizeof(title), "Passes%s", st->fixed ? ", fixed" : "");
     if (st->searching)
         snprintf(title, sizeof(title), "Passes %u/%u", st->next,
                  (unsigned int)st->list.count);

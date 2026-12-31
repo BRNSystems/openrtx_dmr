@@ -39,10 +39,12 @@ static const struct fieldTool *const tools[] = {
     &ui_radarTool,
 #endif
     &ui_placeTool,
+    &ui_fixedTool,
     &optionsTool,
 };
 
 static const uint16_t options[] = {
+    SETTING_GPS_FIXED,
 #ifdef CONFIG_SATELLITES
     SETTING_SAT_DOPPLER,
     SETTING_SAT_MIN_ELEVATION,
