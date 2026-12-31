@@ -13,10 +13,13 @@ The "radio" is a fake port that answers PING and records what it is sent.
 import base64
 import http.client
 import io
+import json
 import os
 import queue
+import shutil
 import socket
 import struct
+import subprocess
 import sys
 import threading
 import unittest
@@ -71,10 +74,10 @@ def client_frame(opcode: int, payload: bytes) -> bytes:
 
 
 class WsClient:
-    def __init__(self, port: int, origin=None):
+    def __init__(self, port: int, origin=None, host=None):
         self.sock = socket.create_connection(("127.0.0.1", port), timeout=3)
         key = base64.b64encode(os.urandom(16)).decode()
-        lines = ["GET /ws HTTP/1.1", f"Host: 127.0.0.1:{port}",
+        lines = ["GET /ws HTTP/1.1", f"Host: {host or f'127.0.0.1:{port}'}",
                  "Upgrade: websocket", "Connection: Upgrade",
                  f"Sec-WebSocket-Key: {key}", "Sec-WebSocket-Version: 13"]
         if origin:
@@ -139,10 +142,35 @@ class Bridge(unittest.TestCase):
         self.server.shutdown()
         self.server.server_close()
 
-    def get(self, path):
+    def get(self, path, host=None):
         conn = http.client.HTTPConnection("127.0.0.1", self.port)
-        conn.request("GET", path)
+        conn.request("GET", path, headers={"Host": host} if host else {})
         return conn.getresponse()
+
+    def test_foreign_host_name_refused(self):
+        for host in ("evil.example", f"evil.example:{self.port}", "",
+                     "localhost.evil.example", "a@localhost", "localhost/x"):
+            for path in ("/", "/api/info", "/ws"):
+                if host:
+                    self.assertEqual(self.get(path, host).status, 403, host)
+        for host in (f"localhost:{self.port}", "127.0.0.1", "[::1]:80"):
+            self.assertEqual(self.get("/", host).status, 200, host)
+
+    def test_rebound_name_with_its_own_origin_refused(self):
+        ws = WsClient(self.port, origin="http://evil.example",
+                      host="evil.example")
+        self.assertIn("403", ws.status)
+        ws.close()
+        self.assertEqual(FakePort.instances, [])
+
+    def test_no_page_from_elsewhere(self):
+        r = self.get("/")
+        policy = r.headers["Content-Security-Policy"]
+        self.assertIn("default-src 'none'", policy)
+        self.assertIn("frame-ancestors 'none'", policy)
+        self.assertIn(f"ws://127.0.0.1:{self.port};", policy)
+        self.assertNotIn("unsafe", policy)
+        self.assertEqual(r.headers["X-Content-Type-Options"], "nosniff")
 
     def test_serves_the_app(self):
         r = self.get("/")
@@ -192,6 +220,7 @@ class Bridge(unittest.TestCase):
         sent = [(f[0], bytes(f[2])) for f in frames]
         self.assertIn((rtxctl.CMD_PTT, b"\x00"), sent)
         self.assertIn((rtxctl.CMD_SET_EVENTS, b"\x00"), sent)
+        self.assertIn((rtxctl.CMD_KISS, bytes([rtxctl.KISS_STOP])), sent)
         self.assertLess(sent.index((rtxctl.CMD_PTT, b"\x01")),
                         sent.index((rtxctl.CMD_PTT, b"\x00")))
 
@@ -202,6 +231,67 @@ class Bridge(unittest.TestCase):
         ws = WsClient(self.port)
         self.assertIn("503", ws.status)
         ws.close()
+        self.assertEqual(json.loads(self.get("/api/info").read()),
+                         {"port": "/fake", "error": "no such device"})
+
+
+class NetworkPort(unittest.TestCase):
+    def setUp(self):
+        self.saved = (rtxctl.UdpPort, rtxctl.network_password)
+
+    def tearDown(self):
+        rtxctl.UdpPort, rtxctl.network_password = self.saved
+
+    def test_password_asked_once_for_all_clients(self):
+        asked, opened = [], []
+
+        class FakeUdp:
+            refusal = None
+
+            def __init__(self, host, password):
+                opened.append((host, password()))
+
+        rtxctl.UdpPort = FakeUdp
+        rtxctl.network_password = lambda: asked.append(1) or "secret"
+        open_port = serve.port_opener("udp:127.0.0.1")
+        open_port("udp:127.0.0.1")
+        open_port("udp:127.0.0.1")
+        self.assertEqual(opened, [("127.0.0.1", "secret")] * 2)
+        self.assertEqual(len(asked), 1)
+
+    def test_not_over_the_air(self):
+        with self.assertRaises(rtxctl.LinkError):
+            serve.port_opener("udp:12.1.2.3")
+
+    def test_radio_that_refuses(self):
+        class Refusing:
+            refusal = "no network password is set"
+            closed = False
+
+            def __init__(self, host, password):
+                pass
+
+            def close(self):
+                Refusing.closed = True
+
+        rtxctl.UdpPort = Refusing
+        rtxctl.network_password = lambda: None
+        with self.assertRaisesRegex(rtxctl.LinkError, "no network password"):
+            serve.port_opener("udp")("udp")
+        self.assertTrue(Refusing.closed)
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class PageModules(unittest.TestCase):
+    """The modules of the page that need no browser, under node."""
+
+    def test_modules(self):
+        for test in sorted((serve.APP_DIR / "test").glob("*.test.mjs")):
+            with self.subTest(test.name):
+                done = subprocess.run(["node", str(test)], text=True,
+                                      capture_output=True, timeout=60)
+                self.assertEqual(done.returncode, 0,
+                                 done.stdout + done.stderr)
 
 
 if __name__ == "__main__":

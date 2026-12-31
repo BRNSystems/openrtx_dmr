@@ -640,7 +640,9 @@ class UdpPort:
     HELLO, CHALLENGE, LOGIN, WELCOME, DATA, NO_SESSION = (
         b"RL" + bytes([n]) for n in range(1, 7))
 
-    def __init__(self, host: str) -> None:
+    def __init__(self, host: str, password=None) -> None:
+        """password: a function that gives it, instead of asking for it."""
+        self.password = password or network_password
         self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.socket.connect((host or RADIO_ADDRESS, HOSTLINK_UDP_PORT))
         # Not the end of a cable, or an own address, which may be either
@@ -688,7 +690,7 @@ class UdpPort:
                                 "Set it on the radio, USB Network > Password, "
                                 "or in settings.ini over the serial port")
                 return
-            password = network_password()
+            password = self.password()
             if not password:
                 raise LinkError("the radio asks for the network password: set "
                                 "OPENRTX_PASSWORD or OPENRTX_PASSWORD_FILE")
