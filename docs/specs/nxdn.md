@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
 # NXDN
 
 Voice calls of NXDN on conventional channels: 4800 bit/s in 6.25 kHz and

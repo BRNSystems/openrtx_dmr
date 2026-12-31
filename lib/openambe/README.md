@@ -19,7 +19,8 @@ the origin of its decoder, [mbelib-neo](https://github.com/arancormonk/mbelib-ne
 commit `f7b04d6fde7e17ab5029c65bc94a0804f005ac24`, GPL-2.0-or-later:
 
 - `src/ambe/ambe3600x2400.c`, `src/internal/ambe3600x2400_const.h` (D-STAR)
-- `src/imbe/imbe7200x4400.c`, `src/internal/imbe7200x4400_const.h` (P25)
+- `src/imbe/imbe7200x4400.c`, `src/internal/imbe7200x4400_const.h` (P25).
+  Not built yet: the framing of the voice is missing, `docs/specs/p25.md`.
 
 OpenDMR's own wrapper (`opendmr.cpp`) is not used: it expects frames in
 canonical order and packs the encoder's parameters by field length, not in
