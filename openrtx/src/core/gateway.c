@@ -36,6 +36,7 @@
 #define SETTLE_MS 500       ///< From the change of mode to the first look.
 #define LISTEN_MS 5000      ///< For a quiet channel, then back.
 #define SEND_MS 30000       ///< The transmission is over by then.
+#define ENCRYPTED "~E"      ///< Start of a frame of core/msg_crypt.h.
 #define ACK_TEXT "ACK of #" ///< What a mesh acknowledgement reads.
 
 enum gatewayState {
@@ -159,7 +160,8 @@ static bool isWorth(const struct sms_history_entry *entry)
 
     if ((entry->flags != 0) || (entry->text[0] == '\0')
         || (modeOf(entry->transport) == OPMODE_NONE) || isOwn(entry)
-        || gateway_isMarked(entry->text))
+        || gateway_isMarked(entry->text)
+        || (strncmp(entry->text, ENCRYPTED, strlen(ENCRYPTED)) == 0))
         return false;
     // Positions other stations send to an APRS gateway are not for us
     if (isDmr && (entry->destination != state.settings.dmr_id))
@@ -213,6 +215,9 @@ static int findContact(const uint8_t from)
             || (c->transport == SMS_TRANSPORT_MESH)
             || (c->transport == SMS_TRANSPORT_RTTY)
             || (modeOf(c->transport) == modeOf(from)))
+            continue;
+        // Its texts may not go out in clear, and ours are too long
+        if ((state.settings.msgEncrypt != 0) && (c->key[0] != '\0'))
             continue;
         gw->to = *c;
         ret = 0;

@@ -248,6 +248,33 @@ TEST_CASE("To DMR it needs a memory channel", "[gateway]")
     REQUIRE(state.channel.mode == OPMODE_POCSAG);
 }
 
+TEST_CASE("Nothing encrypted goes through the gateway", "[gateway]")
+{
+    Gateway g;
+
+    SECTION("To a contact with a key")
+    {
+        contactsFile = "Relay,m17,OK2XYZ,home\n";
+        state.settings.msgEncrypt = 1;
+        g.receive(SMS_TRANSPORT_POCSAG, "Hello there");
+        g.pass(130000);
+        state.settings.msgEncrypt = 0;
+        REQUIRE(g.requests.empty());
+    }
+    SECTION("A text that was encrypted")
+    {
+        struct sms_history_entry entry = {};
+        entry.transport = SMS_TRANSPORT_POCSAG;
+        entry.flags = SMS_HISTORY_ENCRYPTED;
+        strcpy(entry.text, "Hello there");
+        gateway_received(&entry, g.now);
+        // And one the radio did not even try to read
+        g.receive(SMS_TRANSPORT_POCSAG, "~EAAECAwQFBg");
+        g.pass(130000);
+        REQUIRE(g.requests.empty());
+    }
+}
+
 TEST_CASE("The gateway does not transmit while TX is inhibited", "[gateway]")
 {
     Gateway g;

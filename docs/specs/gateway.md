@@ -22,7 +22,8 @@ Off by default. Untested on the radio.
 - The text becomes `>OK1ABC text`: the address of the sender, or the RIC of a
   page, comes first. It is cut to what the other mode carries.
 - Not sent on: weather alerts, mesh acknowledgements, positions of other
-  stations, and what the radio decrypted.
+  stations, and what came encrypted. With the encryption of texts on, contacts
+  with a key are passed over.
 
 ## One receiver
 

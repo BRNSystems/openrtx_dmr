@@ -66,6 +66,7 @@
 #include "core/net_guard.h"
 #include "core/net_air.h"
 #include "core/gateway.h"
+#include "core/msg_crypt.h"
 #include "core/parrot.h"
 #include "core/relay_tx.h"
 #include "core/net_hostlink.h"
@@ -111,6 +112,8 @@
  * room in hostlinkThread() below every other command too.
  */
 #define OWN_FRAME __attribute__((noinline))
+
+#define SMS_HEADER 5             ///< Transport and number, before the text.
 
 #define STACKS_MAX 16           ///< Threads in a stack report, 256 bytes.
 
@@ -1293,11 +1296,12 @@ static int OWN_FRAME sendAprs(const uint8_t *text, const size_t len)
 }
 #endif
 
-static int cmdSendSms(const uint8_t *arg, const size_t len)
+/*
+ * Send a text: transport, number of the recipient, then the text, which for
+ * M17 and APRS starts with the callsign and a NUL.
+ */
+static int sendSms(const uint8_t *arg, const size_t len)
 {
-    if (len < 6)
-        return -EINVAL;
-
     const uint8_t *text = arg + 5;
     size_t textLen = len - 5;
 
@@ -1333,6 +1337,57 @@ static int cmdSendSms(const uint8_t *arg, const size_t len)
         default:
             return -ENOTSUP;
     }
+}
+
+#ifdef CONFIG_MSG_CRYPT
+/*
+ * As sendSms(), with the text encrypted if the recipient has a key.
+ */
+static int OWN_FRAME sendSealed(const uint8_t *arg, const size_t len)
+{
+    const bool isCall = msgContacts_callsignAddress(arg[0]);
+    char address[12];
+    char text[SMS_HISTORY_TEXT_SIZE];
+    uint8_t out[SMS_HEADER + sizeof(address) + MSG_CRYPT_FRAME_MAX + 1];
+    size_t at = SMS_HEADER;
+
+    if (isCall) {
+        const size_t callLen = strnlen((const char *)arg + at, len - at);
+        if ((callLen >= sizeof(address)) || ((at + callLen) >= len))
+            return -EINVAL;
+        memcpy(address, arg + at, callLen + 1);
+        at += callLen + 1;
+    } else {
+        sniprintf(address, sizeof(address), "%lu",
+                  (unsigned long)getLe32(arg + 1));
+    }
+
+    const size_t textLen = len - at;
+    if (textLen >= sizeof(text))
+        return sendSms(arg, len); // Refused there: no mode has room for it
+    memcpy(text, arg + at, textLen);
+    text[textLen] = '\0';
+    memcpy(out, arg, at);
+
+    const int ret = msgCrypt_seal(arg[0], address, text, (char *)out + at);
+    if (ret < 0)
+        return ret;
+    if (ret == MSG_CRYPT_CLEAR)
+        return sendSms(arg, len);
+    return sendSms(out, at + strlen((char *)out + at));
+}
+#endif
+
+static int cmdSendSms(const uint8_t *arg, const size_t len)
+{
+    if (len <= SMS_HEADER)
+        return -EINVAL;
+
+#ifdef CONFIG_MSG_CRYPT
+    return sendSealed(arg, len);
+#else
+    return sendSms(arg, len);
+#endif
 }
 
 #ifdef CONFIG_CHIP_MODEM
