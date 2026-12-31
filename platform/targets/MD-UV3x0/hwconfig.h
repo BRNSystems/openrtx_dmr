@@ -237,6 +237,7 @@ extern const struct Adc adc1;
 /* Tools > More tools, ui/ui_field.h */
 #define CONFIG_FIELD_TOOLS
 #define CONFIG_SATELLITES /* Passes, Doppler: docs/specs/satellites.md */
+#define CONFIG_RADAR      /* APRS stations around: docs/specs/radar.md */
 
 /* Scripts on the radio, core/script_run.h, docs/specs/automation.md */
 #define CONFIG_SCRIPT

@@ -46,6 +46,11 @@ size_t _ui_aprsCount(void)
     return stations.count;
 }
 
+const struct aprs_station_list *_ui_aprsStations(void)
+{
+    return &stations;
+}
+
 void _ui_aprsSelect(const size_t index)
 {
     shown = stations.stations[index];

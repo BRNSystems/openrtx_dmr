@@ -57,6 +57,10 @@ void _ui_satellitesFollow(bool *sync_rtx);
 bool _ui_satellitesDrawTop(void);
 #endif
 
+#ifdef CONFIG_RADAR
+extern const struct fieldTool ui_radarTool;
+#endif
+
 /**
  * Open the field tools.
  *
@@ -119,6 +123,11 @@ typedef void (*fieldRow_t)(const size_t index, char *left, char *right,
  */
 void _ui_fieldList(const char *title, const size_t count, const size_t selected,
                    fieldRow_t row);
+
+/**
+ * Draw a title at the top.
+ */
+void _ui_fieldTitle(const char *title);
 
 /**
  * Draw a title, and a message in the middle of the screen.

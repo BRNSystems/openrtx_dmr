@@ -1812,6 +1812,11 @@ void _ui_aprsHeard(const struct aprs_station *heard);
 size_t _ui_aprsCount(void);
 
 /**
+ * @return the list itself, only for the UI thread.
+ */
+const struct aprs_station_list *_ui_aprsStations(void);
+
+/**
  * Pick the station the details screen shows. The details keep a copy, so a
  * station heard meanwhile does not change them.
  *

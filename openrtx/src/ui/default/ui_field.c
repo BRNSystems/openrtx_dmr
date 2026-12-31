@@ -35,6 +35,9 @@ static const struct fieldTool *const tools[] = {
 #ifdef CONFIG_SATELLITES
     &ui_satellitesTool,
 #endif
+#ifdef CONFIG_RADAR
+    &ui_radarTool,
+#endif
     &optionsTool,
 };
 
@@ -42,6 +45,9 @@ static const uint16_t options[] = {
 #ifdef CONFIG_SATELLITES
     SETTING_SAT_DOPPLER,
     SETTING_SAT_MIN_ELEVATION,
+#endif
+#ifdef CONFIG_RADAR
+    SETTING_RADAR_COURSE_UP,
 #endif
 };
 
@@ -156,7 +162,7 @@ static void optionsDraw(void)
  * Drawing
  */
 
-static void drawTitle(const char *title)
+void _ui_fieldTitle(const char *title)
 {
     _ui_printFitted(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
                     theme_color(THEME_TEXT), _ui_lineWidth(), "%s", title);
@@ -171,7 +177,7 @@ void _ui_fieldList(const char *title, const size_t count, const size_t selected,
     char left[ROW_SIZE];
     char right[ROW_SIZE];
 
-    drawTitle(title);
+    _ui_fieldTitle(title);
     for (size_t i = first; (i < count) && (i < (first + rows)); i++) {
         left[0] = '\0';
         right[0] = '\0';
@@ -183,7 +189,7 @@ void _ui_fieldList(const char *title, const size_t count, const size_t selected,
 
 void _ui_fieldMessage(const char *title, const char *message)
 {
-    drawTitle(title);
+    _ui_fieldTitle(title);
     _ui_printFitted(layout.line2_pos, layout.menu_font, TEXT_ALIGN_CENTER,
                     theme_color(THEME_TEXT), _ui_lineWidth(), "%s", message);
 }
