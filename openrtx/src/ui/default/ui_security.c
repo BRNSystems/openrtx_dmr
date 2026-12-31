@@ -28,6 +28,8 @@ const uint16_t ui_securitySettings[] = {
     SETTING_STANDBY,
     SETTING_STANDBY_TIME,
     SETTING_STANDBY_TX,
+    SETTING_STANDBY_START,
+    SETTING_STANDBY_PIN,
 #endif
 #ifdef CONFIG_RX_SAVE
     SETTING_RX_SAVE,

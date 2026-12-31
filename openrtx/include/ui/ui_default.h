@@ -702,7 +702,9 @@ enum tuningSetting
     TUNE_VOX_LEVEL,
     TUNE_VOX_HANG,
     TUNE_FM_ADMIT,
+#ifdef CONFIG_DTMF_KEYS
     TUNE_DTMF_KEYS,
+#endif
     TUNE_ROGER_BEEP,
     TUNE_TONE_SEARCH_KIND,
 };
@@ -1781,6 +1783,20 @@ extern const uint8_t ui_securitySettingsNum;
  * @return true if it is time.
  */
 bool _ui_autoLockDue(const long long idleMs);
+
+/**
+ * Start what the setting standby_start says, ui_standby.c.
+ *
+ * @param sync_rtx: set if the rtx needs a new configuration.
+ */
+void _ui_standbyEnter(bool *sync_rtx);
+
+/**
+ * End what _ui_standbyEnter() started.
+ *
+ * @param sync_rtx: set if the rtx needs a new configuration.
+ */
+void _ui_standbyLeave(bool *sync_rtx);
 
 /**
  * Draw the power-on lock screen: one asterisk per digit typed, and a

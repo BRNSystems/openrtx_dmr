@@ -42,6 +42,7 @@ static uint16_t homeCrc;     // Channel shown when the engine started
 static uint16_t otherCrc;    // Other side when the engine started
 static uint16_t settingsKey; // Dual watch settings when it started
 static bool running;         // The engine runs
+static bool forced;          // Whatever the setting says
 static bool txInhibited;     // Dual watch disabled TX while away
 static bool alertShown;      // The alert mark is on
 
@@ -248,8 +249,8 @@ void ui_dualUpdate(bool editMode, bool *sync_rtx)
         && (state.settings.dualPtt == DUAL_PTT_HEARD))
         swapSides(sync_rtx);
 
-    const bool active = state.settings.dualWatch && mainScreen() && !editMode
-                     && !ui_scanRunning() && !platform_getPttStatus()
+    const bool wanted = state.settings.dualWatch || forced;
+    const bool active = wanted && mainScreen() && !editMode && !ui_scanRunning() && !platform_getPttStatus()
                      && !rtx_isTransmitting() && watchable(&state.channel);
     if (active == false) {
         stop(sync_rtx);
@@ -263,6 +264,11 @@ void ui_dualUpdate(bool editMode, bool *sync_rtx)
         start();
 
     apply(dualwatch_tick(&dw, getTick(), rtx_rxActivity()), sync_rtx);
+}
+
+void ui_dualForce(bool on)
+{
+    forced = on;
 }
 
 void ui_dualKey(bool *sync_rtx)

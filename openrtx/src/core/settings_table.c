@@ -416,6 +416,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_DMR_PREAMBLE] = NUM("dmr_preamble", 0, 7),
     [SETTING_DTMF_KEYS] = NUM("dtmf_keys", 0, DTMF_KEYS_NUM - 1),
     [SETTING_FREQ_TRIM] = NUM("freq_trim", -FREQ_TRIM_MAX, FREQ_TRIM_MAX),
+    [SETTING_STANDBY_START] = NUM("standby_start", 0, STANDBY_START_NUM - 1),
+    [SETTING_STANDBY_PIN] = NUM("standby_pin", 0, 1),
 };
 // clang-format on
 
@@ -863,6 +865,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->standbyTime;
         case SETTING_STANDBY_TX:
             return s->standbyTx;
+        case SETTING_STANDBY_START:
+            return s->standbyStart;
+        case SETTING_STANDBY_PIN:
+            return s->standbyPin;
         case SETTING_SCRIPT_TX:
             return s->scriptTx;
         case SETTING_SCRIPT_BOOT:
@@ -1457,6 +1463,12 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_STANDBY_TX:
             s->standbyTx = v;
+            break;
+        case SETTING_STANDBY_START:
+            s->standbyStart = v;
+            break;
+        case SETTING_STANDBY_PIN:
+            s->standbyPin = v;
             break;
         case SETTING_SCRIPT_TX:
             s->scriptTx = v;

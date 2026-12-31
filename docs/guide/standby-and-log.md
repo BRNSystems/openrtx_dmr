@@ -27,6 +27,18 @@ keeps working.
 | Knob off | Power off, Stay on | Power off |
 | Stay on for | 1, 4, 12, 24 h | 4 h |
 | Stay on, TX | Off, On, Answers | Off |
+| When dark, do | Nothing, Scan, Dual watch, Script | Nothing |
+| PIN after dark | Off, On | Off |
+
+**When dark, do** starts a scan, dual watch or the script `/scripts/dark.rtx`
+as the radio goes dark, and ends it when you turn the knob on. Leave the radio
+on its main screen for scan and dual watch: from a menu they do not start.
+
+**PIN after dark** asks for your PIN (**Settings > Security > PIN**) when the
+radio comes back. It does nothing if no PIN is set.
+
+Five minutes before the time is over the radio notes it in the
+[text log](#text-log).
 
 Things to know:
 

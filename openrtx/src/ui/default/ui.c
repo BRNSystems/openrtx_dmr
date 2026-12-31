@@ -1977,10 +1977,22 @@ static void _ui_followKnob(bool *sync_rtx)
 
     knobOff = state.standby;
     *sync_rtx = true;
-    if (knobOff)
+    if (knobOff) {
         _ui_enterStandby();
-    else
-        _ui_exitStandby(getTick());
+#ifdef CONFIG_STANDBY
+        _ui_standbyEnter(sync_rtx);
+#endif
+        return;
+    }
+
+    _ui_exitStandby(getTick());
+#ifdef CONFIG_STANDBY
+    _ui_standbyLeave(sync_rtx);
+#endif
+#ifdef CONFIG_PIN_LOCK
+    if (state.settings.standbyPin && (state.settings.pin[0] != '\0'))
+        ui_state.pin_locked = true;
+#endif
 }
 
 // TODO: find a better home for this function

@@ -372,7 +372,7 @@ typedef struct
     uint8_t standby        : 2,          // enum standbyMode, knob at off
             standbyTime    : 2,          // enum standbyTime
             standbyTx      : 2,          // enum standbyTx
-            _reservedSb1   : 2;
+            standbyStart   : 2;          // enum standbyStart
 #ifdef CONFIG_SCRIPT
     uint8_t scriptTx       : 1,          // Scripts may transmit
             scriptBoot     : 1,          // Scripts start at power-on
@@ -384,7 +384,7 @@ typedef struct
     uint8_t rxSave         : 2,          // enum rxSave, low power watch
             rxSaveSleep    : 2,          // enum rxSaveSleep
             dmrPreamble    : 3,          // Preamble of data, dmr_signal.h
-            _reservedRs1   : 1;
+            standbyPin     : 1;          // The PIN is asked after standby
     int8_t  freqTrim;                    // Oscillator trim, core/freq_trim.h
 }
 __attribute__((packed)) settings_t;
@@ -771,6 +771,17 @@ enum standbyTx {
     STANDBY_TX_ALL,     ///< Everything.
     STANDBY_TX_REPLIES, ///< Answers to what it receives, nothing else.
     STANDBY_TX_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * What entering standby starts. Leaving it ends that again.
+ */
+enum standbyStart {
+    STANDBY_START_NOTHING = 0, ///< What ran goes on.
+    STANDBY_START_SCAN,        ///< Scan, from a main screen.
+    STANDBY_START_DUAL,        ///< Dual watch, from a main screen.
+    STANDBY_START_SCRIPT,      ///< The script "dark".
+    STANDBY_START_NUM,         ///< Number of choices, not a choice.
 };
 
 /**

@@ -338,6 +338,16 @@ static const struct settingHelp help[SETTING_COUNT] = {
                              "or dark. Answers: only answers to what it "
                              "receives, no beacons and no PTT.",
                              "Off|On|Answers"),
+    [SETTING_STANDBY_START] =
+        H("Settings > Security > When dark, do",
+          "What the radio starts as it goes dark or the knob is off, and ends "
+          "after. Scan and dual watch only from the main screen. Script: "
+          "the one with the name dark.",
+          "Nothing|Scan|Dual watch|Script"),
+    [SETTING_STANDBY_PIN] = H("Settings > Security > PIN after dark",
+                              "The radio asks for the PIN after it was dark "
+                              "or the knob off, not only at power on.",
+                              "Off|On"),
     [SETTING_RX_SAVE] = H("Settings > Security > Battery save",
                           "On a channel quiet for 5 s the receiver is off, "
                           "and on for a moment every off time to look for "

@@ -52,6 +52,13 @@ enum uiDualSetting {
 void ui_dualUpdate(bool editMode, bool *sync_rtx);
 
 /**
+ * Run dual watch whatever its setting says, or follow the setting again.
+ *
+ * @param on: run it.
+ */
+void ui_dualForce(bool on);
+
+/**
  * A key on the main VFO or MEM screen: go home if the other side is tuned,
  * and count home as busy from now. The key then works as usual.
  *

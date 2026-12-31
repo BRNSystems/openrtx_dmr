@@ -220,6 +220,7 @@ const settings_t default_settings =
     .standby = STANDBY_MODE_OFF,        // The knob powers the radio down
     .standbyTime = STANDBY_4H,          // Standby lasts 4 h at most
     .standbyTx = 0,                     // Standby does not transmit
+    .standbyStart = STANDBY_START_NOTHING, // Standby starts nothing
     .fmAdmit = FM_ADMIT_ALWAYS,         // PTT works on a busy channel
     .batteryWarn = 0,                   // No beep at a low battery
     .dmrCallAlertAck = 0,               // A call alert is not acknowledged
@@ -264,5 +265,6 @@ const settings_t default_settings =
     .rxSaveSleep = RX_SAVE_200MS,       // if it does, 0.2 s at a time
     .dtmfKeys = 0,                      // Digits and *, # is the 1750 Hz tone
     .freqTrim = 0,                      // Oscillator as calibrated
+    .standbyPin = 0,                    // No PIN after standby
     .dmrPreamble = 0,                   // DMR data starts with its header
 };

@@ -290,6 +290,8 @@ static const char *const NAMES[] = {
     "dmr_preamble",
     "dtmf_keys",
     "freq_trim",
+    "standby_start",
+    "standby_pin",
 };
 
 static bool isNumber(const struct settingInfo *info)
