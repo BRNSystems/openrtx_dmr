@@ -140,10 +140,14 @@ enum Mod17Flags {
 #define CONFIG_SCRIPT
 
 /*
- * Relays: the parrot repeater, docs/specs/parrot.md. Needs CONFIG_HOSTLINK,
+ * Relays: the parrot repeater and the text gateway, docs/specs/parrot.md and
+ * gateway.md. Needs CONFIG_HOSTLINK,
  * CONFIG_SCRIPT and CONFIG_VOICE_RECORDER.
  */
 #define CONFIG_PARROT
+
+/* Encrypted texts, docs/specs/message-encryption.md */
+#define CONFIG_MSG_CRYPT
 
 /* Services of the USB network, docs/specs/net-services.md */
 #define CONFIG_NET_SERVICES

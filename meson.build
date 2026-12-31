@@ -80,6 +80,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/inet.c',
                'openrtx/src/core/ip_packet.c',
                'openrtx/src/core/aes256.c',
+               'openrtx/src/core/msg_crypt.c',
                'openrtx/src/core/remote_status.c',
                'openrtx/src/core/game_random.c',
                'openrtx/src/core/game_session.c',
@@ -371,6 +372,7 @@ stm32f405_src = ['platform/mcu/STM32F4xx/boot/startup.cpp',
                  'platform/mcu/STM32F4xx/drivers/USART3.cpp',
                  'platform/mcu/STM32F4xx/drivers/flash.c',
                  'platform/mcu/STM32F4xx/drivers/rng.c',
+                 'platform/mcu/STM32F4xx/drivers/uid.c',
                  'platform/mcu/STM32F4xx/drivers/rcc.c',
                  'platform/mcu/STM32F4xx/drivers/i2c_stm32.c',
                  'platform/drivers/ADC/adc_stm32f4.c',
@@ -496,6 +498,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'platform/drivers/GPS/gps_linux.c',
              'platform/mcu/x86_64/drivers/delays.c',
              'platform/mcu/x86_64/drivers/rng.cpp',
+             'platform/mcu/x86_64/drivers/uid.c',
              'platform/drivers/baseband/radio_linux.cpp',
              'platform/drivers/audio/audio_linux.c',
              'platform/drivers/audio/file_source.c',
@@ -2312,6 +2315,18 @@ aes256_test = executable('aes256_test',
                                     'tests/unit/aes256.cpp'],
                          kwargs  : own_test_opts)
 
+msg_crypt_test = executable('msg_crypt_test',
+                            sources : ['openrtx/src/core/aes256.c',
+                                       'openrtx/src/core/base64.c',
+                                       'openrtx/src/core/csv.c',
+                                       'openrtx/src/core/msg_contacts.c',
+                                       'openrtx/src/core/msg_crypt.c',
+                                       'openrtx/src/core/sha256.c',
+                                       'openrtx/src/core/text_file.c',
+                                       'openrtx/src/protocols/data/sms_history.c',
+                                       'tests/unit/msg_crypt.cpp'],
+                            kwargs  : own_test_opts)
+
 sha256_test = executable('sha256_test',
                          sources : ['openrtx/src/core/sha256.c',
                                     'tests/unit/sha256.cpp'],
@@ -2830,6 +2845,7 @@ test('Network Password Test', net_auth_test)
 test('TCP Server Test', tcp_test)
 test('SHA-256 Test', sha256_test)
 test('AES-256 Test', aes256_test)
+test('Message Encryption Test', msg_crypt_test)
 test('M17 fast packet frames', m17_fast_test)
 test('M17 confirmed packets', m17_arq_test)
 test('M17 packets confirmed together', m17_bundle_test)
