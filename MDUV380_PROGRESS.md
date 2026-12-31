@@ -12,7 +12,23 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Newest (20:15 on 2026-12-31): `mduv3x0p` at 68924880**, all checks OK,
+- **Newest (20:50 on 2026-12-31): `mduv3x0p` at 637f3e8f**, all checks OK,
+  flashed. Nothing pushed. No agent running.
+  - Merged: docs-features (docs/guide/features.md, all docs checked),
+    vfo-b-reload (VFO B of settings.ini in use at once, CW text after 52
+    characters, name on USB for file access).
+  - On the air OK: SSTV Robot 36 received, SAME, DTMF 16 digits, APRS message
+    sent, MDC1200 received, 5-tone both ways, roger beep High-low, CTCSS sent
+    (71.9 Hz, 370 Hz deviation) and tone squelch (opens for its tone only).
+    To put into docs/guide/features.md, limits.md, data-modes.md.
+  - Open: DCS, nothing measured on the air with `vfo_b.tx_tone=D023N` set by
+    the PC; look at the screen and try the menu. APRS acknowledgement (the pager
+    has to send with TO N0CALL). Burst of the own MDC1200 ID not decoded yet.
+  - Pager 8471ec6 flashed: first web page by M17 failed too. Sweeps to do are in
+    the report: TRACK 1/0, DEV, FOC, MDM2, BS, then DMR.
+  - Test helpers: `S/vfo.sh MODE` (VFO of side B, checks the screen),
+    `S/sdrwav.sh`, `S/air.sh`, `S/subiq.py`, `S/dcs.py`, `S/tone.sh`.
+- **Before (20:15 on 2026-12-31): `mduv3x0p` at 68924880**, all checks OK,
   flashed. Nothing pushed.
   - `tx-everywhere` merged: `tx_in_menus` (PTT in menus) and `tx_own` (TX without
     PTT: main screen, any screen, also when dark). On the radio in M17 with a
