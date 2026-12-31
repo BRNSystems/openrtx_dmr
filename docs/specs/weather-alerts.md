@@ -25,7 +25,16 @@ it while it receives FM.
 - The same header is shown once, until FM is left or the setting changes.
 - Any FM channel, squelch open or not, stock radios too (300 to 3000 Hz is
   enough). About 1 KB of heap while in FM.
-- Not built: choosing the own counties, waking the speaker for an alert.
+- Setting `same_places` (Warn counties): only alerts for these places. Five
+  digits each, state and county (FIPS); two digits or the county 000 are the
+  whole state; other characters may stand between them. Six counties fit without
+  any. On the radio the digits are typed one after the other. Empty, or nothing
+  readable: all places. An alert for a whole state or the whole country counts
+  for its counties, and one received with possible errors (`? `) always counts:
+  a wrong digit must not hide a warning.
+- Setting `same_sound` (Warn sound): Off, Beeps (three, default), Siren 10 s.
+  With the volume of the other beeps. Only for alerts that are shown.
+- Not built: opening the speaker for the spoken warning.
 - Canada used the same signal on the same frequencies. The page of the service
   says it is no longer in service
   (<https://www.canada.ca/en/environment-climate-change/services/weatheradio.html>,

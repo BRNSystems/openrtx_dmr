@@ -72,6 +72,9 @@ enum scriptEventType {
     SCRIPT_EVT_STANDBY,   ///< Dark or lit again, or about to go off.
     SCRIPT_EVT_OOK,       ///< A remote or sensor heard in the mode OOK.
     SCRIPT_EVT_OVER,      ///< A reception came into the event log.
+    SCRIPT_EVT_FILE,      ///< A file transfer ended.
+    SCRIPT_EVT_PICTURE,   ///< A received SSTV picture was saved.
+    SCRIPT_EVT_DATA,      ///< A data packet that is no text message.
     SCRIPT_EVT_COUNT,     ///< Number of events, not an event.
 };
 

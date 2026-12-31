@@ -256,7 +256,7 @@ bool fmRxId_takeCode(char id[FM_RXID_BYTES], bool *tones)
 void fmRxId_stop(void)
 {
 }
-bool fmRxId_takeAlert(char *, const size_t, char *, const size_t)
+bool fmRxId_takeAlert(const char *, char *, const size_t, char *, const size_t)
 {
     return false;
 }

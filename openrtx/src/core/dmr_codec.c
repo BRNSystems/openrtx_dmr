@@ -17,6 +17,9 @@
 #include "core/voice_level.h"
 #include "interfaces/delays.h"
 #include "hwconfig.h"
+#ifdef CONFIG_MIC_COMP
+#include "core/mic_comp.h"
+#endif
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
@@ -147,6 +150,10 @@ static void *encodeFunc(void *arg)
 
     dsp_resetState(dcBlock);
     dsp_resetState(decimator);
+#ifdef CONFIG_MIC_COMP
+    struct micComp comp;
+    micComp_reset(&comp);
+#endif
 
     while (reqStop == false) {
         if (audioPath_getStatus(audioPath) != PATH_OPEN)
@@ -169,6 +176,10 @@ static void *encodeFunc(void *arg)
             sample = dsp_dcBlockFilter(&dcBlock, sample);
             audio.data[outIdx++] = s16_mulSat(sample, CONFIG_MIC_GAIN);
         }
+
+#ifdef CONFIG_MIC_COMP
+        micComp_apply(&comp, state.settings.micComp, audio.data, outIdx);
+#endif
 
         // The PC holds the PTT: its audio, or silence, not the microphone
         if (hostlink_ptt() && (hostlink_takeAudio(audio.data) == false))

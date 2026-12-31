@@ -35,6 +35,7 @@ struct netHostlink {
 
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static struct netHostlink *nh; ///< Under the mutex.
+static bool readOnly;          ///< Of the bytes read last; host link thread.
 
 int netHostlink_start(const bool air)
 {
@@ -83,7 +84,9 @@ bool netHostlink_active(const bool air)
  */
 static bool sessionOpen(void)
 {
-    return netAuth_open(&nh->session, state.settings.netPassword, nh->now);
+    const struct netPasswords passwords = netAuth_passwords(&state.settings);
+
+    return netAuth_open(&nh->session, &passwords, nh->now);
 }
 
 /*
@@ -114,9 +117,17 @@ size_t netHostlink_input(const struct netHostlinkPeer *from,
 
     pthread_mutex_lock(&mutex);
     if (nh != NULL) {
+        const struct netPasswords passwords =
+            netAuth_passwords(&state.settings);
         nh->now = now;
-        answer = netAuth_input(&nh->session, state.settings.netPassword, data,
-                               len, now, out, &frames, &framesLen);
+        answer = netAuth_input(&nh->session, &passwords, data, len, now, out,
+                               &frames, &framesLen);
+        // A login: what waits is of the one before, who may do more or less
+        if ((frames != NULL) && (answer > 0)) {
+            nh->inCount = 0;
+            nh->outLen = 0;
+            nh->outRd = 0;
+        }
         if (frames != NULL) {
             nh->peer = *from;
             queueInput(frames, framesLen);
@@ -170,10 +181,17 @@ ssize_t netHostlink_read(void *buf, const size_t len)
             dst[i] = nh->in[(nh->inRd + i) % IN_BYTES];
         nh->inRd = (nh->inRd + n) % IN_BYTES;
         nh->inCount -= n;
+        if (n > 0)
+            readOnly = nh->session.readOnly;
     }
     pthread_mutex_unlock(&mutex);
 
     return n;
+}
+
+bool netHostlink_readOnly(void)
+{
+    return readOnly;
 }
 
 ssize_t netHostlink_write(const void *buf, const size_t len)

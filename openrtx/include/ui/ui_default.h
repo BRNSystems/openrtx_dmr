@@ -592,6 +592,9 @@ enum settingsRadioItems
     R_TX_IN_MENUS,
     R_TX_OWN,
 #endif
+#ifdef CONFIG_MIC_COMP
+    R_MIC_COMP,
+#endif
 };
 
 enum settingsM17Items
@@ -865,6 +868,7 @@ typedef struct ui_state_t
     char new_sms_text[SMS_HISTORY_TEXT_SIZE];
     bool text_ptt_held;     // PTT seen held, in a text mode or not
     bool edit_sms_target;
+    bool sms_target_call;   // Mesh: a callsign is typed, no number
     bool edit_sms_text;
     struct sms_history_entry sms_history[8]; // Inbox rows on screen
     uint8_t sms_history_count;               // Rows loaded
@@ -883,7 +887,7 @@ typedef struct ui_state_t
     char new_date_buf[9];
     char new_time_buf[9];
 #endif
-    char new_callsign[22]; ///< Callsign, or string of a settings list.
+    char new_callsign[SETTINGS_SAME_PLACES_MAX + 1]; ///< Longest typed
 #ifdef CONFIG_CPS_EDIT
     char new_channel_name[CPS_STR_SIZE + 1U];
     bool edit_channel_name;
@@ -1322,6 +1326,13 @@ bool _ui_gamesOpen(void);
 bool _ui_gamesKey(const kbd_msg_t msg);
 
 /**
+ * Open the help page of the selected game.
+ *
+ * @return 0, -ENOENT when the list of games is not shown, or -ENOMEM.
+ */
+int _ui_gamesHelp(void);
+
+/**
  * Time goes on, each period of the UI, whatever the screen.
  *
  * @param hidden: the screen shows something else, or nothing: games that
@@ -1429,6 +1440,13 @@ int _ui_toolsEnterField(const struct fieldTool *tool);
 bool _ui_toolsKey(const kbd_msg_t msg, bool *sync_rtx);
 
 /**
+ * Open the help page of the selected entry of the Tools menu.
+ *
+ * @return 0, -ENOENT when no menu is shown, or -ENOMEM.
+ */
+int _ui_toolsHelp(void);
+
+/**
  * Draw the Tools screen.
  */
 void _ui_drawTools(void);
@@ -1454,6 +1472,20 @@ void _ui_helpClose(void);
  * @return 0, or -ENOMEM.
  */
 int _ui_helpShowSetting(const char *menu, const char *label);
+
+/**
+ * Open the help page with a text.
+ *
+ * @param title: the entry it is about.
+ * @param text: the help.
+ * @return 0, or -ENOMEM.
+ */
+int _ui_helpShowText(const char *title, const char *text);
+
+/**
+ * @return title, line break and text of the open page, or NULL.
+ */
+const char *_ui_helpText(void);
 
 /**
  * Open the help page with the key map of the radio.
@@ -1487,6 +1519,7 @@ enum usbNetItem {
     USB_NET_ITEM_SERVICES,
     USB_NET_ITEM_CHANGE,
     USB_NET_ITEM_PASSWORD,
+    USB_NET_ITEM_READ_PASSWORD,
     USB_NET_ITEM_PAGES,
     USB_NET_ITEM_AIR,
     USB_NET_ITEM_DNS,
@@ -1503,6 +1536,14 @@ enum usbNetItem {
  * @return the enum settingId of the row, or SETTING_COUNT.
  */
 uint16_t _ui_usbNetSetting(const uint8_t item);
+
+#ifdef CONFIG_NET_SERVICES
+/**
+ * @param item: enum usbNetItem.
+ * @return true if a password is typed there.
+ */
+bool _ui_usbNetIsPassword(const uint8_t item);
+#endif
 
 /**
  * Draw the USB Network screen: the address of the PC, and what may be sent
@@ -1536,11 +1577,21 @@ void _ui_drawNetAir(ui_state_t *ui_state);
 #endif
 
 /**
- * Open the help page of the selected entry of a settings menu.
+ * Help of a menu entry that is no setting.
+ *
+ * @param screen: enum uiScreen the entry is on; TOOLS for the field tools
+ * too.
+ * @param label: the entry, as the menu shows it.
+ * @return the text, or NULL when there is none.
+ */
+const char *_ui_menuHelpText(const uint8_t screen, const char *label);
+
+/**
+ * Open the help page of the selected entry of a menu.
  *
  * @param ui: the UI state, its menu_selected and radio_section.
  * @param screen: enum uiScreen shown.
- * @return 0, -ENOENT when the screen is no settings menu, or -ENOMEM.
+ * @return 0, -ENOENT when the screen is no menu, or -ENOMEM.
  */
 int _ui_menuEntryHelp(const ui_state_t *ui, const uint8_t screen);
 

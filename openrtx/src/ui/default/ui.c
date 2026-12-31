@@ -63,6 +63,7 @@
 #ifdef CONFIG_SCRIPT
 #include "core/script_run.h"
 #endif
+#include "core/callsign_id.h"
 #include "core/converter.h"
 #include "core/tune_target.h"
 #include "core/dmr_call.h"
@@ -88,6 +89,8 @@
 #include "core/dtmf_keys.h"
 #include "core/freq_trim.h"
 #include "core/selcall.h"
+#include "core/fm_rxid.h"
+#include "protocols/data/same.h"
 #include "core/rssi.h"
 #include "hwconfig.h"
 #include "core/gateway.h"
@@ -641,6 +644,9 @@ const char *const settings_radio_items[] =
     "PTT in menus",
     "TX without PTT",
 #endif
+#ifdef CONFIG_MIC_COMP
+    "Mic compressor",
+#endif
 };
 
 #ifdef CONFIG_RTTY
@@ -909,6 +915,9 @@ static const uint8_t radioTxItems[] = {
 #ifdef CONFIG_TX_IN_MENUS
     R_TX_IN_MENUS,
     R_TX_OWN,
+#endif
+#ifdef CONFIG_MIC_COMP
+    R_MIC_COMP,
 #endif
 };
 
@@ -2504,8 +2513,7 @@ static void _ui_editToneTail(const kbd_msg_t msg, bool *sync_rtx)
         return;
 
     if (ui_state.menu_selected == FM_TONE_TAIL) {
-        settings->toneTail = (settings->toneTail == TONE_TAIL_ON)
-                           ? TONE_TAIL_OFF : TONE_TAIL_ON;
+        _ui_settingsListChange(SETTING_TONE_TAIL, up);
     } else {
         uint16_t ms = settings->toneTailMs;
         if ((ms < TONE_TAIL_MIN_MS) || (ms > TONE_TAIL_MAX_MS))
@@ -3771,7 +3779,7 @@ static void _ui_netIpKey(const kbd_msg_t msg, const uint16_t id)
 }
 
 /*
- * Typing the network password: nothing typed removes it, one too short is
+ * Typing a network password, the selected one: nothing typed removes it, one too short is
  * not taken and stays to go on with.
  */
 static void _ui_netPasswordKey(const kbd_msg_t msg)
@@ -3782,7 +3790,8 @@ static void _ui_netPasswordKey(const kbd_msg_t msg)
         ui_state.edit_mode = false;
     } else if (msg.keys & KEY_ENTER) {
         const size_t len = (strcmp(buf, "_") == 0) ? 0 : strlen(buf);
-        if (settings_setData(&state.settings, SETTING_NET_PASSWORD,
+        const uint16_t id = _ui_usbNetSetting(ui_state.menu_selected);
+        if (settings_setData(&state.settings, id,
                              (const uint8_t *)buf, len) == 0)
             ui_state.edit_mode = false;
     } else if (msg.keys & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)) {
@@ -3862,7 +3871,7 @@ static void _ui_usbNetKey(const kbd_msg_t msg)
 {
 #ifdef CONFIG_NET_SERVICES
     if (ui_state.edit_mode) {
-        if (ui_state.menu_selected == USB_NET_ITEM_PASSWORD)
+        if (_ui_usbNetIsPassword(ui_state.menu_selected))
             _ui_netPasswordKey(msg);
         else
             _ui_netIpKey(msg, _ui_usbNetSetting(ui_state.menu_selected));
@@ -3879,7 +3888,7 @@ static void _ui_usbNetKey(const kbd_msg_t msg)
         return;
     }
     if ((msg.keys & KEY_ENTER)
-        && (ui_state.menu_selected == USB_NET_ITEM_PASSWORD)) {
+        && _ui_usbNetIsPassword(ui_state.menu_selected)) {
         _ui_textInputReset(ui_state.new_sms_text,
                            sizeof(ui_state.new_sms_text));
         ui_state.edit_mode = true;
@@ -4293,6 +4302,15 @@ static bool _ui_sms_callsignRecipient(const uint8_t transport)
 }
 
 /*
+ * Whether letters are typed for the recipient: also for mesh, after #.
+ */
+static bool _ui_sms_typesCall(void)
+{
+    return _ui_sms_callsignRecipient(ui_state.sms_transport)
+        || ui_state.sms_target_call;
+}
+
+/*
  * Longest message a transport carries.
  */
 static uint8_t _ui_sms_textMax(const uint8_t transport)
@@ -4637,6 +4655,28 @@ static bool _ui_sms_badRecipient(ui_state_t *ui_state)
     return _ui_sms_notSent(ui_state, currentLanguage->msgCheckRecipient);
 }
 
+/*
+ * Put the DMR ID of the callsign typed for a mesh message in its place, or
+ * say why there is none.
+ */
+static void _ui_sms_findCall(ui_state_t *ui_state)
+{
+    char *target = ui_state->new_sms_target;
+    uint32_t id;
+
+    ui_state->sms_target_call = false;
+    const int ret = callsignId_find(target, &id);
+    if (ret == 0) {
+        sniprintf(target, sizeof(ui_state->new_sms_target), "%lu",
+                  (unsigned long)id);
+        return;
+    }
+
+    target[0] = '\0';
+    _ui_msgNotice(ui_state, (ret == -EEXIST) ? "Has several IDs" :
+                                               "Callsign unknown");
+}
+
 #ifdef CONFIG_MSG_CRYPT
 /*
  * Why a message to a contact with a key is not sent.
@@ -4812,6 +4852,7 @@ void _ui_msgComposeTo(ui_state_t *ui_state, const uint8_t transport,
 void _ui_msgTypeRecipient(ui_state_t *ui_state)
 {
     ui_state->edit_sms_target = true;
+    ui_state->sms_target_call = false;
     ui_state->input_position = strlen(ui_state->new_sms_target);
     ui_state->last_keypress = 0;
     state.ui_screen = SMS_COMPOSE;
@@ -5448,6 +5489,77 @@ static bool _ui_shortcutKey(const kbd_msg_t msg, bool *sync_rtx)
 }
 #endif
 
+#ifdef CONFIG_SELCALL
+#define WARN_LOW_HZ 900
+#define WARN_HIGH_HZ 1500
+#define WARN_TONE_TICKS 16 ///< 400 ms of each half second.
+#define WARN_GAP_MS 500
+#define WARN_BEEPS 3
+#define WARN_SIREN 20 ///< Tones, 10 seconds.
+#define WARN_EMERGENCY 6
+
+static uint8_t warnTones; ///< Still to play.
+
+/*
+ * The sound for a weather alert (setting same_sound).
+ */
+static void _ui_warnAlert(void)
+{
+    if (state.settings.sameSound == SAME_SOUND_SIREN)
+        warnTones = WARN_SIREN;
+    else if (state.settings.sameSound == SAME_SOUND_BEEPS)
+        warnTones = WARN_BEEPS;
+}
+
+/*
+ * Play the tones of a weather alert or an MDC1200 emergency.
+ */
+static void _ui_warnUpdate(void)
+{
+    static long long playedAt;
+    const long long now = getTick();
+
+    if (fmRxId_takeEmergency()) {
+        warnTones = WARN_EMERGENCY;
+        log_write(LOG_LEVEL_WARN, "fm", "MDC1200 emergency received");
+    }
+
+    if ((warnTones == 0) || ((now - playedAt) < WARN_GAP_MS))
+        return;
+
+    playedAt = now;
+    warnTones--;
+    vp_tone(((warnTones % 2) != 0) ? WARN_LOW_HZ : WARN_HIGH_HZ,
+            WARN_TONE_TICKS);
+}
+#endif
+
+#ifdef CONFIG_LONE_WORKER
+/*
+ * The timer of a lone worker: the screen follows it.
+ */
+static void _ui_loneUpdate(bool *sync_rtx)
+{
+    const uint8_t wants = _ui_loneTick(sync_rtx);
+
+    if ((wants >= LONE_UI_WAKE) && (state.settings.blackout < BLACKOUT_SCREEN))
+        _ui_exitStandby(getTick());
+    if ((wants == LONE_UI_SEND) && (state.ui_screen != LOW_BAT)
+        && (state.ui_screen != MENU_BACKUP)
+        && (state.ui_screen != MENU_RESTORE)) {
+        // As if the menus had been left: there the radio may transmit
+        macro_latched = false;
+        macro_menu = false;
+        ui_state.edit_mode = false;
+        _ui_helpClose();
+        if ((state.ui_screen != MAIN_VFO) && (state.ui_screen != MAIN_MEM))
+            state.ui_screen = ui_state.last_main_state;
+    }
+    if ((wants != LONE_UI_NOTHING) && !standby)
+        redraw_needed = true;
+}
+#endif
+
 void ui_updateFSM(bool *sync_rtx)
 {
     const uint8_t screen = state.ui_screen;
@@ -5465,6 +5577,9 @@ void ui_updateFSM(bool *sync_rtx)
 #ifdef CONFIG_SELCALL
     if (codeSquelch_takeCall())
         vp_tone(CALLED_TONE_HZ, CALLED_TONE_TICKS);
+#endif
+#ifdef CONFIG_SELCALL
+    _ui_warnUpdate();
 #endif
 #ifdef CONFIG_FM_ADMIT
     _ui_fmRefusedUpdate();
@@ -5523,6 +5638,9 @@ void ui_updateFSM(bool *sync_rtx)
     if (_ui_zonePlaceTick(ui_state.edit_mode || macro_menu, sync_rtx)
         && !standby)
         redraw_needed = true;
+#endif
+#ifdef CONFIG_LONE_WORKER
+    _ui_loneUpdate(sync_rtx);
 #endif
 #ifdef CONFIG_EMCOM
     bool remind;
@@ -5893,6 +6011,13 @@ static void _ui_updateFSMStep(bool *sync_rtx)
         lastUseTick = now;
 #endif
         enum vpQueueFlags queueFlags = vp_getVoiceLevelQueueFlags();
+#ifdef CONFIG_LONE_WORKER
+        if (_ui_loneKey(msg, sync_rtx)) {
+            _ui_exitStandby(now);
+            redraw_needed = true;
+            return;
+        }
+#endif
         // If we get out of standby, we ignore the kdb event
         // unless is the MONI key for the MACRO functions
         if (_ui_exitStandby(now) && !(msg.keys & KEY_MONI))
@@ -6486,15 +6611,23 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     if (msg.keys & KEY_ENTER) {
                         _ui_textInputConfirm(ui_state.new_sms_target);
                         ui_state.edit_sms_target = false;
+                        if (ui_state.sms_target_call)
+                            _ui_sms_findCall(&ui_state);
+                    } else if ((msg.keys & KEY_HASH) && !_ui_sms_typesCall()
+                               && (ui_state.sms_transport
+                                   == SMS_TRANSPORT_MESH)) {
+                        ui_state.sms_target_call = true;
+                        _ui_textInputReset(ui_state.new_sms_target,
+                                           sizeof(ui_state.new_sms_target));
                     } else if (msg.keys & KEY_ESC) {
                         ui_state.edit_sms_target = false;
                     } else if (msg.keys & KEY_UP || msg.keys & KEY_DOWN ||
                                msg.keys & KEY_LEFT || msg.keys & KEY_RIGHT) {
                         _ui_textInputDel(ui_state.new_sms_target);
-                    } else if (_ui_sms_callsignRecipient(ui_state.sms_transport)
+                    } else if (_ui_sms_typesCall()
                                    ? input_isCharPressed(msg)
                                    : input_isNumberPressed(msg)) {
-                        if (_ui_sms_callsignRecipient(ui_state.sms_transport))
+                        if (_ui_sms_typesCall())
                             _ui_textInputKeypad(ui_state.new_sms_target,
                                                 SMS_TARGET_MAX,
                                                 msg, true);
@@ -8008,6 +8141,14 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             break;
                         }
 #endif
+#ifdef CONFIG_MIC_COMP
+                        case R_MIC_COMP:
+                            if (msg.keys & (KEY_UP | KNOB_RIGHT))
+                                _ui_settingsListChange(SETTING_MIC_COMP, true);
+                            else if (msg.keys & (KEY_DOWN | KNOB_LEFT))
+                                _ui_settingsListChange(SETTING_MIC_COMP, false);
+                            break;
+#endif
 #ifdef CONFIG_USB_MTP
                         case R_USB_FILES_END:
                             state.settings.usbFilesExit =
@@ -9211,6 +9352,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 status.smsRxDestinationCall,
                 sizeof(received.destination_call) - 1U);
             _ui_sms_queue(&received, status.smsRxGeneration);
+#ifdef CONFIG_SELCALL
+            if (received.transport == SMS_TRANSPORT_WEATHER)
+                _ui_warnAlert();
+#endif
 #ifdef CONFIG_PARROT
             gateway_received(&received, (uint32_t)getTick());
 #endif
@@ -9839,6 +9984,9 @@ bool ui_updateGUI()
 #ifdef CONFIG_IDLE_OFF
     if (last_state.idleEnds)
         _ui_drawNoticeBox("Off in a minute: press a key");
+#endif
+#ifdef CONFIG_LONE_WORKER
+    _ui_drawLone();
 #endif
 #ifdef CONFIG_TX_IN_MENUS
     if (txMarked)

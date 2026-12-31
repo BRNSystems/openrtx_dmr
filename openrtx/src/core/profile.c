@@ -94,6 +94,12 @@ static const char *const harmless[] = {
     "pager_rx",
     "nxdn_rate",
     "nxdn_rx_ran",
+    "battery_log",
+    "night_",
+    "boot_",
+    "qr_",
+    "spectrum_",
+    "same_",
 };
 
 /// Parts of a name that take a setting off that list again.

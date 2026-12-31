@@ -32,6 +32,7 @@
     "Dark green|Blue|Navy|Yellow|Amber|Orange|Cyan|Magenta|Pink"
 #define RL "Tools > More tools > Relay > "
 #define MT "Tools > More tools > Settings > "
+#define LW "Tools > More tools > Lone worker > "
 #define D "Settings > Display > "
 #define G "Settings > GPS > "
 #define T "Settings > Radio > TX & shift > "
@@ -276,8 +277,10 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
                             "At PTT release, keep the "
                             "carrier without CTCSS (or with the DCS "
                             "turn-off code) so the receiver squelch closes "
-                            "without a noise burst.",
-                            OFF_ON),
+                            "without a noise burst. 120 or 180 degrees: the "
+                            "CTCSS tone stays, turned by that much, which "
+                            "many radios close on faster.",
+                            "Off|On|120 degrees|180 degrees"),
     [SETTING_TONE_TAIL_MS] = H(FM "Tail time",
                                "Length of the tone tail, "
                                "ms.",
@@ -1718,6 +1721,46 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
           "itself from the memory screen. It needs the GPS or an own "
           "position.",
           "Off|Ask|Switch"),
+    [SETTING_MIC_COMP] =
+        H(T "Mic compressor",
+          "Raise a quiet voice and lower a loud one before it is sent, in FM, "
+          "M17, DMR and Fusion. Noise in the pauses is not raised.",
+          "Off|Light|Medium|Strong"),
+    [SETTING_LONE_TIME] =
+        H(LW "Ask after",
+          "Timer for somebody alone: after this time without a key or the PTT "
+          "the radio asks for one, then counts down, then sounds the alarm. "
+          "Not with the knob off.",
+          "Off|5 min|10 min|15 min|30 min|45 min|1 hour|2 hours"),
+    [SETTING_LONE_ANSWER] =
+        H(LW "Answer in",
+          "Time for the answer, with a beep every 5 s. After it 30 s are "
+          "counted down on the whole screen, with a beep each second.",
+          "30 s|1 min|2 min|5 min"),
+    [SETTING_LONE_ALARM] =
+        H(LW "Alarm (TX)",
+          "What the alarm does besides the siren. DMR: TRANSMITS the "
+          "emergency, which has to be on in DMR Extras. APRS: TRANSMITS an "
+          "SOS beacon each minute. Only while the radio is in that mode, on "
+          "the channel in use, and where it may transmit.",
+          "Siren only|DMR emergency|APRS emergency"),
+    [SETTING_SAME_PLACES] =
+        H(SE "Warn counties",
+          "Only warnings for these counties: five digits each, the state and "
+          "the county (FIPS), such as 39173, one after the other. 39000 is "
+          "the whole state. Empty: all. Warnings for the whole country, and "
+          "those received badly, always count.",
+          NULL),
+    [SETTING_SAME_SOUND] =
+        H(SE "Warn sound",
+          "Sound for a warning that is shown, with the volume of the beeps.",
+          "Off|Beeps|Siren 10 s"),
+    [SETTING_NET_READ_PASSWORD] =
+        H(NW "Read password",
+          "A second password for others, 6 to 20 characters: who logs in with it "
+          "sees what the password shows, and changes nothing. It counts only "
+          "while Password is set. Empty: there is none.",
+          NULL),
     [SETTING_NET_SHELL] =
         H(NW "Command line",
           "Take commands as text from the network, on port 23. It needs the "

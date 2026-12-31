@@ -202,7 +202,7 @@ static uint32_t dmrRxGroup[DMR_RX_GROUP_SIZE];
  */
 static uint16_t toneTailMs(const settings_t *settings)
 {
-    if (settings->toneTail != TONE_TAIL_ON)
+    if (settings->toneTail == TONE_TAIL_OFF)
         return 0;
 
     if ((settings->toneTailMs < TONE_TAIL_MIN_MS)
@@ -210,6 +210,17 @@ static uint16_t toneTailMs(const settings_t *settings)
         return TONE_TAIL_DEFAULT_MS;
 
     return settings->toneTailMs;
+}
+
+/*
+ * Degrees the tail turns a CTCSS tone by, 0 to switch it off.
+ */
+static uint8_t toneTailTurn(const settings_t *settings)
+{
+    if (settings->toneTail == TONE_TAIL_180)
+        return 180;
+
+    return (settings->toneTail == TONE_TAIL_120) ? 120 : 0;
 }
 #endif
 
@@ -486,6 +497,7 @@ void *ui_threadFunc(void *arg)
             rtx_cfg.toneTailMs     = toneTailMs(&state.settings);
             rtx_cfg.toneTailNoCode = (state.settings.toneTailDcs
                                       == TONE_TAIL_DCS_NO_CODE);
+            rtx_cfg.toneTailTurn   = toneTailTurn(&state.settings);
 #endif
             rtx_cfg.ledsOff        = (state.settings.blackout
                                       != BLACKOUT_OFF) || state.standby;

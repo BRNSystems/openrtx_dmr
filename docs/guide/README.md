@@ -110,7 +110,7 @@ most places.
    backup: it holds the calibration of your radio.
 2. Set your callsign and your DMR ID.
 3. Check the transmit power (**MONI + 6**). It is 1 W as delivered.
-4. Hold `#` on any entry of a settings menu to read what it does.
+4. Hold `#` on any entry of a menu to read what it does.
 5. Learn the [MONI macros](screens-and-keys.md#moni-macros). They are the
    quickest way to tones, bandwidth, mode, power and squelch.
 6. Optional: load the [voice prompts](recorder.md#voice-prompts), a

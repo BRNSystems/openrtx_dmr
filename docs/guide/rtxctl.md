@@ -94,7 +94,7 @@ All of these transmit (TX).
 | `rtxctl.py sms 1234567 "Hello"` | DMR text |
 | `rtxctl.py sms 1234567 "Hello" -f etsi` | tms standard etsi hytera defined |
 | `rtxctl.py m17 ALL "Hello"` | M17 text |
-| `rtxctl.py mesh 16777215 "Hello"` | mesh over M17, to everybody or a DMR ID |
+| `rtxctl.py mesh 16777215 "Hello"` | mesh over M17, to everybody, a DMR ID or a callsign |
 | `rtxctl.py aprs N0CALL-7 "Hello"` | APRS message |
 | `rtxctl.py pocsag 1000 "Hello"` | page |
 | `rtxctl.py rtty 16777215 "Hello"` | RTTY to everybody |
@@ -188,6 +188,7 @@ See [Scripts](scripts.md).
 | `rtxctl.py nc 1234567 23 --shell` | (TX) command line of another radio, [by radio](networking.md#the-radio-as-a-client) |
 | `rtxctl.py -p udp nc 10.184.255.1 23 --shell` | command line of your own radio, over USB Network |
 | `rtxctl.py kiss --aprs` | modem for APRS programs |
+| `rtxctl_igate.py` | received APRS packets to the internet, [one way](data-modes.md#igate-what-the-radio-hears-on-the-internet) |
 | `rtxctl.py spy` | raw digital frames, for developers |
 
 See [Networking](networking.md).

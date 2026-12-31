@@ -55,7 +55,7 @@ More in [Voice modes](voice-modes.md#fm).
 | Noise squelch | opens by noise, or by both | Settings > FM > Sql type | **Tests only** |
 | CTCSS, DCS | tones for sending and receiving | MONI + 1, 2, 3 | **On the air**: SDR, both ways |
 | Tone search | finds the tone of a signal | Settings > FM > Tone search | **On the air**: SDR, a CTCSS tone; DCS in tests only |
-| Tone tail | no noise at the end of an over | Settings > FM > Tone tail | **On the air**: SDR, CTCSS and DCS |
+| Tone tail | no noise at the end of an over: the tone off, or turned by 120 or 180 degrees | Settings > FM > Tone tail | **On the air**: SDR, CTCSS and DCS off; turned in tests only |
 | Roger beep | five patterns at the end of an over | Settings > FM > Roger beep | **On the air**: SDR, all five |
 | 1750 Hz tone burst | opens older repeaters | PTT + `#` | **Tests only** |
 | DTMF text | sends digits as tones | Messages > New Message, `rtxctl dtmf` | **On the air**: SDR read all 16 |
@@ -65,9 +65,11 @@ More in [Voice modes](voice-modes.md#fm).
 | DTMF keys | digits typed while transmitting | PTT + digits, Settings > FM > DTMF keys | **Tests only** |
 | 5-tone IDs | ZVEI1, CCIR, EEA: send yours, show others | Settings > Selcall | **On the air**: sent to the SDR in CCIR, received from the pager |
 | MDC1200 IDs | send yours, show others | Settings > Selcall | **On the air**: both ways, SDR and pager |
+| MDC1200 emergency | shown in red as `1234 EMERG`, six tones, in the log | Settings > Selcall > Data IDs | **Tests only** |
 | FleetSync IDs | show others | Settings > Selcall > Data IDs | **Tests only** |
 | Busy channel | refuses the PTT on a channel in use | Settings > FM > When busy | **On the air**: SDR as the other station |
 | VOX | transmits when you speak | Settings > FM > VOX (TX) | **Tests only** |
+| Microphone compressor | raises a quiet voice, lowers a loud one; not the noise between words | Settings > Radio > TX & shift > Mic compressor | **Tests only** |
 | USB sound card | received audio or the microphone on the PC | Settings > FM > USB sound | **On the radio** |
 | PC audio on the air | sends what the PC plays | Settings > FM > USB TX | **On the air**: tone heard by the SDR |
 | Repeater shift | offset by band, by hand or by itself | MONI + 0, Settings > Radio > TX & shift | **Tests only** |
@@ -173,6 +175,7 @@ More in [Data modes](data-modes.md#aprs).
 | What a position holds | own symbol, comment, SSID, course, speed, altitude | Settings > APRS > Beacons, SSID | **Tests only** |
 | Acknowledge | answers messages | Settings > APRS > Acknowledge | **Tests only** |
 | Digipeater | relays others | Settings > APRS > Digipeater | **Tests only** |
+| iGate, receive only | the PC passes what the radio hears on to APRS-IS; a dry run without server, callsign and passcode | `scripts/rtxctl_igate.py` | **Tests only** |
 | KISS | a modem for APRS programs | Settings > APRS > KISS, `rtxctl kiss` | **Tests only** |
 
 ## Text and paging
@@ -216,6 +219,7 @@ More in [Data modes](data-modes.md#ook-remotes).
 | Weather balloons (mod) | RS41 and DFM: position, height, speed | mode SONDE, `rtxctl sonde` | **On the air**: RS41 and DFM from the SDR, no real balloon |
 | Ships: DSC and ATIS | calls, distress, position as a message; ATIS as the caller | Settings > Selcall > Ships | **On the air**: test calls at 433.5 MHz |
 | Weather warnings (USA) | SAME data in FM as a message | Settings > Selcall > Warnings | **On the air**: a test alert from the SDR |
+| Warnings by county, with sound | only your counties; beeps or a siren | Settings > Selcall > Warn counties, Warn sound | **Tests only** |
 
 ## Scanning and scope
 
@@ -243,6 +247,7 @@ More in [Networking](networking.md).
 |---|---|---|---|
 | USB Network | a network card for the PC | Menu > USB Network | **On the radio**: Linux only |
 | Web page | channel, signal, files, message board, forms | USB Network > Services | **On the radio** |
+| Read-only password | others may look, not change: web page, `rtxctl.py`, command line | USB Network > Read password | **Tests only** |
 | Chat and board for guests | any number of people write in the browser, no password if you allow it | USB Network > Web pages, Writing | **On the radio**: eight people at once |
 | Pages of what was heard | APRS, pager, sensors, balloons, warnings, signal, satellites, pictures, games | USB Network > Web pages | **On the radio** |
 | Pages by scripts | own pages in `/www` | USB Network > Web pages | **Tests only** |
@@ -270,12 +275,14 @@ More in [Scripts](scripts.md) and [More tools](more-tools.md).
 | Feature | What it does | Where | State |
 |---|---|---|---|
 | Scripts on the radio | react to messages, signals, times | Tools > Scripts, `rtxctl script` | **On the radio** |
+| Scripts: files, pictures, data | react to a file, an SSTV picture, a data packet | events `file`, `picture`, `data` | **Tests only** |
 | Start at power-on | without a PC | Tools > Scripts > Settings | **On the radio** |
 | [Demo](demo.md) | scripts, web pages and samples for the flash | `rtxctl demo-install` | **On the radio** |
 | Scripts that transmit | with limits of time and band | Tools > Scripts > Settings > May transmit | **On the air**: SDR, FM, cut off at the limit |
 | Command files | commands run by the PC | `rtxctl run` | **Tests only** |
 | Settings profiles | all settings under a name, with a look at what changes | More tools > Profiles, `rtxctl profile` | **Tests only** |
 | Schedules | alarm, tunes to a net, only listens | More tools > Schedules | **On the radio** |
+| Lone worker timer | asks for a key press, counts down, then the siren; **(TX)** an emergency of DMR or APRS only if you choose it | More tools > Lone worker | **Tests only** |
 | Parrot | repeats each over | More tools > Relay > Repeat voice | **On the air**: SDR, FM |
 | Text gateway | passes texts on in another mode | More tools > Relay > Repeat text | **On the air**: SDR, POCSAG to M17 and back |
 
@@ -292,6 +299,7 @@ More in [Messages](messages.md).
 | Encrypted texts, M17 (mod) | AES-256 between own radios | Messages > Settings > Private text | **On the air**: SDR, both ways |
 | Encrypted texts, DMR | the same | as above | **Tests only** |
 | Mesh (mod) | texts over radios in between | Messages > Settings > Mesh relay | **Tests only** |
+| Mesh text to a callsign | the DMR ID comes from contacts or the user database | `#` when typing the recipient | **Tests only** |
 
 ## Storage and files
 
@@ -334,6 +342,7 @@ More in [rtxctl.py](rtxctl.md).
 | Companion app | messages, codeplug, heard, scope, pictures, recordings, scripts, satellites, files, settings, backup in the browser | `rtxctl serve` | **On the radio**: every page opens and reads; writing and sending not tried |
 | rigctld | control by Hamlib programs | `scripts/rtxctl_rigctld.py` | **On the radio** |
 | Fault reports | last crash, memory, stacks | `rtxctl crash`, Tools > Diagnostics | **On the radio** |
+| Crash in the event log | cause and address, at the start after it | `rtxctl log`, the log pages | **Tests only** |
 | Bootloader | update without opening the radio | Settings > Bootloader, `rtxctl dfu` | **On the radio** |
 
 ## Emergency tools
@@ -365,6 +374,7 @@ More in [Screens and keys](screens-and-keys.md).
 | Other actions of F1 | 20 to choose from | Settings > Accessibility | **Tests only** |
 | Digit shortcuts | a digit opens a menu or setting, runs a script | More tools > Shortcuts, `rtxctl shortcut` | **Tests only** |
 | Help on a setting | explains the entry | hold `#` | **On the radio** |
+| Help on every menu entry | menus, tools and games too | hold `#` | **Tests only** |
 | Voice prompts, reading aloud | English, files on the flash | Settings > Accessibility > Voice | **On the radio**: runs, nobody judged it |
 | Volume lock | the knob cannot change the volume | Settings > Accessibility | **Tests only** |
 
@@ -410,6 +420,7 @@ More in [GPS and tools](gps-and-tools.md), [More tools](more-tools.md) and
 | Seven other games | Breakout, Pong, Blocks, Snake, 2048, Mines, Four in a row | Menu > Games | **Tests only** |
 | Games between radios | by APRS, M17 or DMR | Games > Radio games | **Tests only** |
 | GPS position, trip, waypoints | also UTM and MGRS | Menu > GPS | **Tests only** |
+| Another name for a waypoint | | GPS, 2, `*` | **Tests only** |
 | Nearest repeaters | from your own list | GPS, 4 | **Tests only** |
 | Satellites in view | map of the sky, signal of each GPS satellite | GPS, 5 | **Tests only** |
 | Track log, signal log | files for a map | Settings > GPS | **Tests only** |
@@ -445,10 +456,10 @@ More in [GPS and tools](gps-and-tools.md), [More tools](more-tools.md) and
 | Sensors with FSK, tyre sensors | the receiver is too narrow | **Not built** |
 | Sending a recorded remote as it is | known codes can be sent from a preset | **Not built** |
 | Decoder for DTMF | | **Not built** |
-| Sending FleetSync, MDC1200 emergency | no safe description found | **Not built** |
+| Sending FleetSync, sending an MDC1200 emergency | no safe description found | **Not built** |
 | Opening the squelch by your own 5-tone ID | | **Not built** |
 | System Fusion texts, positions, Wires-X | not published by the maker | **Not built** |
-| Import of factory scan lists | | **Not built** |
+| Import of factory scan lists | their layout is described nowhere | **Not built** |
 | Phone app | the companion app runs on a PC | **Not built** |
 | Menus in other languages | English only; a Spanish table is not used | **Not built** |
 | SSB, AM, broadcast FM | the receiver cannot do it | **Not built** |

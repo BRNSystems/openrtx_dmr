@@ -29,6 +29,14 @@ enum direction {
     TO_PC = 1,
 };
 
+struct netPasswords netAuth_passwords(const settings_t *s)
+{
+    return (struct netPasswords){
+        .full = s->netPassword,
+        .read = (s->netPassword[0] != '\0') ? s->netReadPassword : "",
+    };
+}
+
 uint32_t netAuth_wait(const struct netAuthLimit *limit, const uint32_t now)
 {
     if (limit->failures < FREE_TRIES)
@@ -102,7 +110,8 @@ static size_t noSession(uint8_t *out)
     return HEADER_BYTES;
 }
 
-static size_t challenge(struct netAuthSession *s, const char *password,
+static size_t challenge(struct netAuthSession *s,
+                        const struct netPasswords *passwords,
                         const uint8_t *data, const uint32_t now, uint8_t *out)
 {
     // Kept for a while: others asking must not spoil a login under way
@@ -115,7 +124,7 @@ static size_t challenge(struct netAuthSession *s, const char *password,
 
     putHeader(out, NET_AUTH_CHALLENGE);
     uint8_t *p = out + HEADER_BYTES;
-    *p++ = (password[0] != '\0') ? 1 : 0;
+    *p++ = (passwords->full[0] != '\0') ? 1 : 0;
     memcpy(p, data + HEADER_BYTES, NET_AUTH_NONCE_BYTES);
     p += NET_AUTH_NONCE_BYTES;
     memcpy(p, s->nonce, NET_AUTH_NONCE_BYTES);
@@ -123,22 +132,42 @@ static size_t challenge(struct netAuthSession *s, const char *password,
 }
 
 /*
+ * Whether a login proves this password.
+ *
+ * @param key: set to the key of the session it would open.
+ */
+static bool proves(const char *password, const uint8_t *data, uint8_t *key)
+{
+    uint8_t proof[SHA256_BYTES];
+
+    if (password[0] == '\0')
+        return false;
+
+    makeKey(password, data + HEADER_BYTES, key);
+    makeProof(key, "login", proof);
+    return sha256_same(proof, data + PROOF_OFFSET, NET_AUTH_PROOF_BYTES);
+}
+
+/*
  * Check a login and open the session.
  *
  * @param proof: set to the proof of the radio when accepted.
  */
-static enum netAuthResult login(struct netAuthSession *s, const char *password,
+static enum netAuthResult login(struct netAuthSession *s,
+                                const struct netPasswords *passwords,
                                 const uint8_t *data, const uint32_t now,
                                 uint8_t *proof)
 {
+    const char *password = passwords->full;
     uint8_t key[SHA256_BYTES];
 
     if (netAuth_wait(&s->limit, now) != 0)
         return NET_AUTH_WAIT;
 
-    makeKey(password, data + HEADER_BYTES, key);
-    makeProof(key, "login", proof);
-    if (!sha256_same(proof, data + PROOF_OFFSET, NET_AUTH_PROOF_BYTES)) {
+    const bool full = proves(password, data, key);
+    if (full == false)
+        password = passwords->read;
+    if ((full == false) && !proves(password, data, key)) {
         netAuth_failed(&s->limit, now);
         return NET_AUTH_REFUSED;
     }
@@ -151,11 +180,13 @@ static enum netAuthResult login(struct netAuthSession *s, const char *password,
     s->heard = now;
     s->received = 0;
     s->sent = 0;
+    s->readOnly = (full == false);
     s->open = true;
     return NET_AUTH_ACCEPTED;
 }
 
-static size_t answerLogin(struct netAuthSession *s, const char *password,
+static size_t answerLogin(struct netAuthSession *s,
+                          const struct netPasswords *passwords,
                           const uint8_t *data, const uint32_t now, uint8_t *out,
                           const uint8_t **payload)
 {
@@ -163,12 +194,12 @@ static size_t answerLogin(struct netAuthSession *s, const char *password,
     uint8_t proof[SHA256_BYTES];
 
     // An old nonce is no wrong password: the PC starts again
-    if ((password[0] == '\0') || (s->hasNonce == false)
+    if ((passwords->full[0] == '\0') || (s->hasNonce == false)
         || ((now - s->nonceTime) >= NONCE_MS)
         || (memcmp(nonce, s->nonce, NET_AUTH_NONCE_BYTES) != 0))
         return noSession(out);
 
-    const enum netAuthResult result = login(s, password, data, now, proof);
+    const enum netAuthResult result = login(s, passwords, data, now, proof);
     uint8_t *p = out + HEADER_BYTES;
 
     putHeader(out, NET_AUTH_WELCOME);
@@ -192,9 +223,11 @@ void netAuth_init(struct netAuthSession *s, uint32_t (*random)(void))
     s->random = random;
 }
 
-bool netAuth_open(struct netAuthSession *s, const char *password,
-                  const uint32_t now)
+bool netAuth_open(struct netAuthSession *s,
+                  const struct netPasswords *passwords, const uint32_t now)
 {
+    const char *password = s->readOnly ? passwords->read : passwords->full;
+
     if (s->open
         && (((now - s->heard) >= IDLE_MS)
             || (strcmp(s->password, password) != 0))) {
@@ -206,9 +239,10 @@ bool netAuth_open(struct netAuthSession *s, const char *password,
     return s->open;
 }
 
-size_t netAuth_input(struct netAuthSession *s, const char *password,
-                     const uint8_t *data, const size_t len, const uint32_t now,
-                     uint8_t *out, const uint8_t **payload, size_t *payloadLen)
+size_t netAuth_input(struct netAuthSession *s,
+                     const struct netPasswords *passwords, const uint8_t *data,
+                     const size_t len, const uint32_t now, uint8_t *out,
+                     const uint8_t **payload, size_t *payloadLen)
 {
     uint8_t mac[SHA256_BYTES];
 
@@ -218,13 +252,13 @@ size_t netAuth_input(struct netAuthSession *s, const char *password,
         return 0;
 
     if ((data[2] == NET_AUTH_HELLO) && (len == HELLO_BYTES))
-        return challenge(s, password, data, now, out);
+        return challenge(s, passwords, data, now, out);
     if ((data[2] == NET_AUTH_LOGIN) && (len == LOGIN_BYTES))
-        return answerLogin(s, password, data, now, out, payload);
+        return answerLogin(s, passwords, data, now, out, payload);
     if ((data[2] != NET_AUTH_DATA) || (len < NET_AUTH_DATA_OFFSET))
         return 0;
 
-    if (netAuth_open(s, password, now) == false)
+    if (netAuth_open(s, passwords, now) == false)
         return noSession(out);
     makeMac(s, TO_RADIO, data, len, mac);
     if (!sha256_same(mac, data + MAC_OFFSET, NET_AUTH_MAC_BYTES))

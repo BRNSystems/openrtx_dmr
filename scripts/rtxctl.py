@@ -190,7 +190,7 @@ LOG_READ_MAX = 15
 LOG_RECORD = struct.Struct("<IIHBBbB9s9s")
 LOG_CONVERTER = 0x80000000  # EVENTLOG_CONVERTER, in the frequency
 ROLL_PATH = "/nets/current.csv"  # ROLL_FILE, core/roll_call.h
-LOG_KINDS = {1: "TX", 2: "RX", 3: "MSG"}
+LOG_KINDS = {1: "TX", 2: "RX", 3: "MSG", 4: "CRASH"}
 CMD_SHIFT = 0x67
 CMD_CONFIG = 0x69
 CONFIG_RELOAD = 0x00
@@ -360,6 +360,8 @@ TRANSPORT_SELCALL = 15
 TRANSPORT_MESH = 13
 MESH_TEXT_MAX = 32          # MESH_WRAP_TEXT_MAX of core/mesh.h
 MESH_BROADCAST = 0xFFFFFF
+MESH_CALL_MAX = 9           # A callsign the radio looks up
+LOOKUP_TIMEOUT = 15.0       # Reading a large user database, s
 TRANSPORT_POCSAG = 2
 TRANSPORT_RTTY = 1
 TRANSPORT_APRS = 3
@@ -1384,14 +1386,29 @@ def cmd_pocsag(link: Link, args) -> None:
 
 
 def cmd_mesh(link: Link, args) -> None:
-    """Mesh message to a station ID, sent by the radio's M17 mode."""
-    if not 1 <= args.id <= MESH_BROADCAST:
+    """Mesh message to a station ID or callsign, by the radio's M17 mode."""
+    number = int(args.id) if args.id.isdecimal() else 0
+    if args.id.isdecimal() and not 1 <= number <= MESH_BROADCAST:
         raise LinkError("a mesh station ID is 1 to 16777215")
+    call = b"" if number else args.id.upper().encode("ascii", "replace")
+    if not number and not 1 <= len(call) <= MESH_CALL_MAX:
+        raise LinkError(f"a callsign is 1 to {MESH_CALL_MAX} characters")
     text = args.text.encode("ascii", errors="replace")
     if not 1 <= len(text) <= MESH_TEXT_MAX:
         raise LinkError(f"a mesh message is 1 to {MESH_TEXT_MAX} characters")
-    link.command(CMD_SEND_SMS, struct.pack("<BI", TRANSPORT_MESH, args.id)
-                 + text)
+    if call:
+        text = call + b"\0" + text
+    try:
+        link.command(CMD_SEND_SMS, struct.pack("<BI", TRANSPORT_MESH, number)
+                     + text, timeout=LOOKUP_TIMEOUT if call else Link.TIMEOUT_S)
+    except LinkError as error:
+        if call and error.status == ENOENT:
+            raise LinkError(f"no contact and no user {args.id.upper()}: use "
+                            "the DMR ID", ENOENT) from error
+        if call and error.status == EEXIST:
+            raise LinkError(f"{args.id.upper()} has several DMR IDs: use one "
+                            "of them", EEXIST) from error
+        raise
 
 
 def cmd_m17(link: Link, args) -> None:
@@ -2748,6 +2765,9 @@ def log_record_text(r: dict) -> str:
         average = log_average(r)
         if average is not None:
             text += f" (average {average})"
+    if r["kind"] == 4:
+        return f"{log_time(r['time'])} CRASH {r['src']}" + (
+            f" at {r['dst']}" if r["dst"] else "")
     if r["src"] or r["dst"]:
         text += f" {r['src'] or '-'} > {r['dst'] or '-'}"
     if r["converter"]:
@@ -5920,8 +5940,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_m17)
 
     p = sub.add_parser("mesh", help="send a mesh message, over M17")
-    p.add_argument("id", type=int, help="DMR ID of the station; 16777215 for "
-                   "everybody")
+    p.add_argument("id", help="DMR ID of the station, or its callsign, which "
+                   "the radio looks up in its contacts and user database; "
+                   "16777215 for everybody")
     p.add_argument("text")
     p.set_defaults(func=cmd_mesh)
 

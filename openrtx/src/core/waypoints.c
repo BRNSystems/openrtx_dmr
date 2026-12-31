@@ -179,6 +179,31 @@ void waypoints_remove(struct waypoints *list, const size_t index)
     list->count--;
 }
 
+int waypoints_rename(struct waypoints *list, const size_t index,
+                     const char *name)
+{
+    char line[WAYPOINTS_LINE_SIZE];
+    struct waypoint named = list->point[index];
+    struct waypoint read;
+
+    name += strspn(name, " ");
+    size_t length = strlen(name);
+    while ((length > 0) && (name[length - 1U] == ' '))
+        length--;
+    if ((length == 0) || (length >= sizeof(named.name)))
+        return -EINVAL;
+
+    memset(named.name, 0, sizeof(named.name));
+    memcpy(named.name, name, length);
+    if ((waypoints_formatLine(&named, line, sizeof(line)) < 0)
+        || (waypoints_parseLine(line, &read) != 0)
+        || (strcmp(read.name, named.name) != 0))
+        return -EINVAL;
+
+    list->point[index] = named;
+    return 0;
+}
+
 static void onLine(void *ctx, char *line, uint16_t lineNo)
 {
     struct loader *ld = ctx;

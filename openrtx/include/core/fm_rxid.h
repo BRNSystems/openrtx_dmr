@@ -91,8 +91,10 @@ void fmRxId_get(char id[FM_RXID_BYTES]);
 bool fmRxId_takeCode(char id[FM_RXID_BYTES], bool *tones);
 
 /**
- * Take a weather alert received since the last call.
+ * Take a weather alert received since the last call. One that may have errors
+ * is for all places.
  *
+ * @param places: the places wanted, as for same_isFor().
  * @param text: filled with the event, the places and the time; "? " before it
  * if it may have errors.
  * @param size: size of text, at least 66.
@@ -100,8 +102,16 @@ bool fmRxId_takeCode(char id[FM_RXID_BYTES], bool *tones);
  * @param senderSize: size of sender.
  * @return false if there is none.
  */
-bool fmRxId_takeAlert(char *text, const size_t size, char *sender,
-                      const size_t senderSize);
+bool fmRxId_takeAlert(const char *places, char *text, const size_t size,
+                      char *sender, const size_t senderSize);
+
+/**
+ * Take an MDC1200 emergency received since the last call. Its ID stands as
+ * "1234 EMERG" for the over, whatever else the radio sends.
+ *
+ * @return true if there was one.
+ */
+bool fmRxId_takeEmergency(void);
 
 /**
  * Take a digital selective call received since the last call.

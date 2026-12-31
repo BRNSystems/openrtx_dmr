@@ -167,7 +167,7 @@ Of 204 features 83 can be shown alone, 110 with a second station, 11 have no dem
 | Noise squelch | Alone | change Sql type and tune to a weak signal |
 | CTCSS, DCS | Second | an FM radio with the same tone is heard, without it not |
 | Tone search | Second | an FM radio that sends a tone: the tone appears |
-| Tone tail | Second | an FM radio with a tone: compare the end of an over |
+| Tone tail | Second | an FM radio with a tone: compare the end of an over with Off, On and 180 degrees |
 | Roger beep | Second | any FM radio: hears the beep at your end |
 | 1750 Hz tone burst | Second | any FM radio: hears it with PTT + `#` |
 | DTMF text | Second | any FM radio: hears the tones; an own radio shows the digits |
@@ -177,9 +177,11 @@ Of 204 features 83 can be shown alone, 110 with a second station, 11 have no dem
 | DTMF keys | Second | any FM radio: hears the digits you press |
 | 5-tone IDs | Second | own radio or one with 5-tone |
 | MDC1200 IDs | Second | own radio or one with MDC1200 |
+| MDC1200 emergency | **None** | an alarm is nothing to play with; a radio with MDC1200 and a dummy load |
 | FleetSync IDs | Second | a radio with FleetSync |
 | Busy channel | Second | any FM radio: while it sends, your PTT is refused |
 | VOX | Second | any FM radio: hears you without the PTT |
+| Microphone compressor | Second | any FM radio: whisper and shout with Off and Strong |
 | USB sound card | Alone | switch it on, record from the sound card on the PC with the squelch open |
 | PC audio on the air | Second | any FM radio: hears the music of the PC |
 | Repeater shift | Alone | MONI + 0 on a repeater frequency: the shift stands on the screen. To use it, a repeater |
@@ -247,6 +249,7 @@ Of 204 features 83 can be shown alone, 110 with a second station, 11 have no dem
 | What a position holds | Second | an APRS receiver that shows symbol, course and speed |
 | Acknowledge | Second | own radio: its message is marked as received |
 | Digipeater | Second | two APRS stations |
+| iGate, receive only | Second | `scripts/rtxctl_igate.py --aprs` without more: prints what it would send |
 | KISS | Alone | start an APRS program on the PC with `rtxctl kiss`: it shows what is received on 144.800 MHz |
 
 ### Text and paging
@@ -281,6 +284,7 @@ Of 204 features 83 can be shown alone, 110 with a second station, 11 have no dem
 | Record a signal (mod) | Second | a remote for 433.92 MHz: `rtxctl ook capture` |
 | Weather balloons (mod) | Second | a weather balloon in range, mostly after noon and midnight UTC |
 | Weather warnings (USA) | Second | the weekly test of a NOAA station |
+| Warnings by county, with sound | Second | the same with a county that is not in the test, then with one that is |
 
 ### Scanning and scope
 
@@ -309,6 +313,7 @@ Of 204 features 83 can be shown alone, 110 with a second station, 11 have no dem
 | Pages by scripts | Alone | Status, Antenna, Oracle, Tune |
 | Test services | Alone | set Services to Page, test, then `nc 10.184.255.1 13` tells the time |
 | Command line, chat room | Alone | `telnet 10.184.255.1 87` from two windows: a chat |
+| Read-only password | Alone | set USB Network > Read password, open the web page with it: forms ask for the other one |
 | Browser | Alone | Tools > Web pages, Bookmarks, Demo page: it comes from the own flash |
 | Terminal, IRC | Alone | Tools > Terminal, Kind: Own chat, with somebody in the chat room in the browser. IRC needs a server on the PC |
 | List of addresses | Alone | Tools > All addresses, or `rtxctl net` |
@@ -332,6 +337,7 @@ Of 204 features 83 can be shown alone, 110 with a second station, 11 have no dem
 | Start at power-on | Alone | `*` on `demo-clock`, At power-on in the settings of Scripts, then switch off and on |
 | [Demo](demo.md) | Alone | this page |
 | Scripts that transmit | Second | any FM radio hears `demo-send-tx` |
+| Files, pictures, data in scripts | Second | start `received.rtx` from `scripts/examples/automation`, send a file from an own radio |
 | Command files | Alone | `rtxctl run scripts/demo/show.txt`: the PC leads the radio through frequencies and the scope, and takes a picture of the screen |
 | Settings profiles | Alone | More tools > Profiles, `*` saves one; change Brightness and VOX, then Enter on it: VOX is marked `!`, Enter leaves it alone |
 | Schedules | Alone | copy `/demo/schedule.txt`, change a time to the next minute |
@@ -349,6 +355,7 @@ Of 204 features 83 can be shown alone, 110 with a second station, 11 have no dem
 | Encrypted texts, M17 (mod) | Second | own radio with the same key, and a third that sees only signs |
 | Encrypted texts, DMR | Second | the same |
 | Mesh (mod) | **None** | needs three radios, two of them out of reach of each other |
+| Mesh text to a callsign | Alone | Messages > New Message > Mesh, `#`, type a callsign of your contacts, Enter: its ID appears |
 
 ### Storage and files
 
@@ -386,6 +393,7 @@ Of 204 features 83 can be shown alone, 110 with a second station, 11 have no dem
 | Companion app | Alone | `rtxctl serve` |
 | rigctld | Alone | start `scripts/rtxctl_rigctld.py`, connect a Hamlib program |
 | Fault reports | Alone | Tools > Diagnostics |
+| Crash in the event log | **None** | needs a crash; it then stands in the log as CRASH |
 | Bootloader | **None** | the radio only goes dark, and it is for updates |
 
 ### Emergency tools
@@ -396,6 +404,7 @@ Of 204 features 83 can be shown alone, 110 with a second station, 11 have no dem
 | Net control | Alone | `*`, type some callsigns, Enter changes the state |
 | Quiet stations of a net | Alone | set Quiet stations to 5 min, check two callsigns in, press `1` on one after 5 minutes: the other one is quiet, `3` goes to it |
 | APRS emergency | **None** | it would send an alarm to everyone |
+| Lone worker timer | Alone | leave Alarm at Siren only, set 5 min and wait. Any key answers, Enter ends the siren |
 
 ### Display and controls
 
@@ -411,6 +420,7 @@ Of 204 features 83 can be shown alone, 110 with a second station, 11 have no dem
 | Other actions of F1 | Alone | choose another one, press F1 |
 | Digit shortcuts | Alone | `rtxctl shortcut set 1 menu Scope`, then hold `1` on the main screen |
 | Help on a setting | Alone | hold `#` on any setting |
+| Help on every menu entry | Alone | hold `#` in the main menu, in Tools or in Games |
 | Voice prompts, reading aloud | Alone | needs the voice files, `rtxctl voice`; then turn Voice on and walk through the menu |
 | Volume lock | Alone | switch it on and turn the knob |
 
@@ -451,6 +461,7 @@ Of 204 features 83 can be shown alone, 110 with a second station, 11 have no dem
 | Seven other games | Alone | Menu > Games |
 | Games between radios | Second | own radio with Radio games on; each move transmits |
 | GPS position, trip, waypoints | Alone | `demo-gps` outdoors. Copy `/demo/waypoints.csv`, then GPS, 2 |
+| Another name for a waypoint | Alone | GPS, 2, then `*` on a waypoint, type, Enter |
 | Nearest repeaters | Alone | copy `/demo/repeaters.csv`, then GPS, 4. Without a fix use Fixed position |
 | Satellites in view | Alone | outdoors: GPS, 5. Enter shows the signals |
 | Track log, signal log | Alone | switch it on, take a walk, open the file in a map program |

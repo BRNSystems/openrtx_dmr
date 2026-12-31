@@ -185,6 +185,30 @@ TEST_CASE("SAME tests told from warnings", "[same]")
         REQUIRE_FALSE(same_isTest(event));
 }
 
+TEST_CASE("SAME alerts chosen by place", "[same]")
+{
+    const std::string header = "ZCZC-WXR-TOR-039173-139051-017000"
+                               "+0030-1591829-KCLE/NWS-";
+    const std::string country = "ZCZC-PEP-EAN-000000+0030-1591829-WHITEHSE-";
+    struct sameAlert alert;
+    REQUIRE(same_parse(header.c_str(), &alert) > 0);
+
+    // One of the counties, a part of one, its state, a state as a whole
+    for (const char *wanted :
+         { "39173", "39051", "39", "39000", "17031", "12001,39173",
+           "1200139173", "12 39051", "OH 39173" })
+        REQUIRE(same_isFor(&alert, wanted));
+    for (const char *wanted : { "39174", "12", "12001 12003" })
+        REQUIRE_FALSE(same_isFor(&alert, wanted));
+
+    // Nothing that says a place: all
+    for (const char *wanted : { "", " ", "OH", "123" })
+        REQUIRE(same_isFor(&alert, wanted));
+
+    REQUIRE(same_parse(country.c_str(), &alert) > 0);
+    REQUIRE(same_isFor(&alert, "39174"));
+}
+
 TEST_CASE("SAME received", "[same]")
 {
     for (const float level : { 0.6f, 1.0f, 1.6f }) {

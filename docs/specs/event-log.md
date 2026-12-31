@@ -26,7 +26,7 @@ record as an event. Settings > Radio > Logging > Event Log switches recording of
 | 0 | u32 | UTC time: year - 2000 (bits 26-31), month (22-25), day (17-21), hour (12-16), minute (6-11), second (0-5); 0 when unknown |
 | 4 | u32 | frequency, Hz (TX frequency of a transmission, RX otherwise), as tuned; bit 31 set with a [converter](converter.md) |
 | 8 | u16 | length, 0.1 s (saturates at 6553.5 s) |
-| 10 | u8 | kind: 1 TX, 2 RX, 3 message |
+| 10 | u8 | kind: 1 TX, 2 RX, 3 message, 4 crash |
 | 11 | u8 | operating mode (`enum opmode`) |
 | 12 | i8 | RX: strongest RSSI of the over, dBm; otherwise 0 |
 | 13 | u8 | TX: power, 50 mW units; RX in DMR: colour code (bits 0-3), average level (bits 4-6: 0 none, else 1 + steps of 2 dB below the strongest, 6 for 12 dB and more), bit 7 private call; RX in other modes: average RSSI of the over, dBm (i8), 0 when unknown; message: transport (`enum sms_transport`) |
@@ -38,6 +38,14 @@ OpMode stops hearing its mode (`rtx_rxActivity()`: FM squelch, DMR call,
 M17 or YSF sync) for longer than 1 s, so a short fade does not split an
 over. Overs shorter than 0.5 s are not recorded. A message when the rtx
 layer counts a new one (`smsRxGeneration`).
+
+A **crash** is recorded at the start after it (`core/crash_event.h`), if the
+[crash report](diagnostics.md) has an error or the watchdog reset the radio:
+the source is the cause (STACK, NO MEMORY, HARDFAULT, MEMFAULT, BUSFAULT,
+USEFAULT, DEADLOCK, WATCHDOG, ERROR), the destination the address of the
+instruction if it is known, the time that of the start; frequency and mode are
+0. A normal power-on or a restart on request is not recorded. The full text
+stays in the crash report until the next restart. MD-UV3x0 only.
 
 ## Interfaces
 `core/eventlog.h` (`CONFIG_EVENT_LOG`, needs `CONFIG_FLASH_FS`):

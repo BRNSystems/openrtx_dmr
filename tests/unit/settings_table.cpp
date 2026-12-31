@@ -437,6 +437,13 @@ static const char *const NAMES[] = {
     "boot_time",
     "qr_content",
     "spectrum_peaks",
+    "mic_comp",
+    "lone_time",
+    "lone_answer",
+    "lone_alarm",
+    "same_places",
+    "same_sound",
+    "net_read_password",
 };
 
 static bool isNumber(const struct settingInfo *info)

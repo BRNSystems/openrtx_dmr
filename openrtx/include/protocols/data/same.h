@@ -37,6 +37,16 @@ enum sameRx {
 };
 
 /**
+ * Sound for an alert that is shown, settings_t.sameSound.
+ */
+enum sameSound {
+    SAME_SOUND_OFF = 0, ///< None.
+    SAME_SOUND_BEEPS,   ///< Three beeps.
+    SAME_SOUND_SIREN,   ///< Two tones for ten seconds.
+    SAME_SOUND_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
  * What a header says.
  */
 struct sameAlert {
@@ -64,6 +74,17 @@ int same_parse(const char *header, struct sameAlert *alert);
  * @return true for tests and messages that are no warning.
  */
 bool same_isTest(const char *event);
+
+/**
+ * Whether an alert is for one of the places wanted.
+ *
+ * @param alert: the alert.
+ * @param wanted: state and county (FIPS), five digits each; two digits, or
+ * the county 000, are the whole state. Other characters may stand between
+ * them. Without any place all alerts are wanted.
+ * @return true if it is, or if it holds for the whole country.
+ */
+bool same_isFor(const struct sameAlert *alert, const char *wanted);
 
 /**
  * Describe an alert: event, places, how long and since when. Places which do

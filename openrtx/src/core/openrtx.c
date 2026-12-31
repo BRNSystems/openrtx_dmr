@@ -34,6 +34,7 @@
 #include "core/msg_contacts.h"
 #endif
 #ifdef CONFIG_EVENT_LOG
+#include "core/crash_event.h"
 #include "core/eventlog.h"
 #include "core/http_pages.h"
 #include "core/ook_presets.h"
@@ -95,6 +96,7 @@ void openrtx_init()
     #ifdef CONFIG_EVENT_LOG
     eventlog_init();
     eventlog_setEnabled(state.settings.event_log);
+    crashEvent_report();
     #endif
 
     #ifdef CONFIG_SSTV_SAVE

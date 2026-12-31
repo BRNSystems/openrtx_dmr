@@ -204,10 +204,9 @@ struct Bridge {
     }
 
     /// Log in, as docs/specs/net-services.md says.
-    void login()
+    void login(const std::string &password = "password")
     {
-        const std::string password = "password";
-        strcpy(state.settings.netPassword, password.c_str());
+        strcpy(state.settings.netPassword, "password");
         std::vector<uint8_t> hello(19, 9);
         memcpy(hello.data(), "RL\x01", 3);
         REQUIRE(sendHostlink(hello) == (42 + 36));
@@ -481,6 +480,28 @@ TEST_CASE("Network bridge keeps the host link behind the password",
     // A new password ends the session
     strcpy(state.settings.netPassword, "different");
     REQUIRE(netHostlink_write(reply, sizeof(reply)) == -1);
+}
+
+TEST_CASE("Network bridge tells who may only read", "[netbridge]")
+{
+    Bridge b;
+    uint8_t buf[64];
+    strcpy(state.settings.netReadPassword, "only look");
+
+    b.login("only look");
+    b.sendData(3, 5);
+    REQUIRE(netHostlink_read(buf, sizeof(buf)) == 3);
+    REQUIRE(netHostlink_readOnly());
+
+    // What a reader left waiting never runs with the rights of the owner
+    b.sendData(3, 6);
+    b.login();
+    REQUIRE(netHostlink_read(buf, sizeof(buf)) == 0);
+    b.sendData(3, 7);
+    REQUIRE(netHostlink_read(buf, sizeof(buf)) == 3);
+    REQUIRE(buf[0] == 7);
+    REQUIRE_FALSE(netHostlink_readOnly());
+    state.settings.netReadPassword[0] = '\0';
 }
 
 TEST_CASE("Network bridge asks the services", "[netbridge]")

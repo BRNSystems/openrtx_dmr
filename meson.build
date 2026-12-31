@@ -109,6 +109,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/scan_skip.c',
                'openrtx/src/core/dualwatch.c',
                'openrtx/src/core/mesh.c',
+               'openrtx/src/core/data_heard.c',
                'openrtx/src/core/base64.c',
                'openrtx/src/core/inet.c',
                'openrtx/src/core/ip_packet.c',
@@ -293,6 +294,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_shortcut.c',
                   'openrtx/src/ui/default/ui_zoneplace.c',
                   'openrtx/src/ui/default/ui_relay.c',
+                  'openrtx/src/ui/default/ui_lone.c',
                   'openrtx/src/ui/default/ui_morse.c',
                   'openrtx/src/ui/default/ui_totp.c',
                   'openrtx/src/ui/default/ui_pace.c',
@@ -311,6 +313,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_msg_delivery.c',
                   'openrtx/src/ui/default/ui_settings_list.c',
                   'openrtx/src/ui/default/ui_help.c',
+                  'openrtx/src/ui/default/ui_menu_help.c',
                   'openrtx/src/ui/default/ui_scan.c',
                   'openrtx/src/ui/default/ui_dual.c',
                   'openrtx/src/ui/default/ui_roam.c',
@@ -700,6 +703,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/cipher.c',
              'openrtx/src/core/formulas.c',
              'openrtx/src/core/log.c',
+             'openrtx/src/core/crash_event.c',
              'openrtx/src/core/eventlog.c',
              'openrtx/src/core/gpx.c',
              'openrtx/src/core/gpx_log.c',
@@ -712,6 +716,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/settings_file.c',
              'openrtx/src/protocols/data/sms_history_file.c',
              'openrtx/src/core/userdb.c',
+             'openrtx/src/core/callsign_id.c',
              'openrtx/src/core/voice_words.c',
              'openrtx/src/core/settings_table.c',
              'openrtx/src/core/config_file.c',
@@ -768,6 +773,8 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/rec_queue.c',
              'openrtx/src/core/audio_loop.c',
              'openrtx/src/core/mic_vox.c',
+             'openrtx/src/core/mic_comp.c',
+             'openrtx/src/core/lone_worker.c',
              'openrtx/src/core/audio_rate.cpp',
              'openrtx/src/core/usb_sound.c',
              'openrtx/src/core/usb_sound_play.c',
@@ -980,6 +987,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/cipher.c',
                'openrtx/src/core/formulas.c',
                'openrtx/src/core/log.c',
+               'openrtx/src/core/crash_event.c',
                'openrtx/src/core/eventlog.c',
                'openrtx/src/core/gpx.c',
                'openrtx/src/core/gpx_log.c',
@@ -1045,12 +1053,15 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/settings_file.c',
                'openrtx/src/protocols/data/sms_history_file.c',
                'openrtx/src/core/userdb.c',
+               'openrtx/src/core/callsign_id.c',
                'openrtx/src/core/voice_words.c',
                'openrtx/src/core/rec_file.c',
                'openrtx/src/core/ima_adpcm.c',
                'openrtx/src/core/rec_queue.c',
                'openrtx/src/core/audio_loop.c',
                'openrtx/src/core/mic_vox.c',
+               'openrtx/src/core/mic_comp.c',
+               'openrtx/src/core/lone_worker.c',
                'openrtx/src/core/audio_rate.cpp',
                'openrtx/src/core/usb_sound.c',
                'openrtx/src/core/usb_sound_play.c',
@@ -2198,6 +2209,34 @@ aprs_digi_test = executable('aprs_digi_test',
                             sources : unit_test_src + ['tests/unit/aprs_digi.cpp'],
                             kwargs  : unit_test_opts)
 
+tone_tail_test = executable('tone_tail_test',
+                            sources : unit_test_src + ['tests/unit/tone_tail.cpp'],
+                            kwargs  : unit_test_opts)
+
+lone_worker_test = executable('lone_worker_test',
+                              sources : unit_test_src + ['tests/unit/lone_worker.cpp'],
+                              kwargs  : unit_test_opts)
+
+data_heard_test = executable('data_heard_test',
+                             sources : unit_test_src + ['tests/unit/data_heard.cpp'],
+                             kwargs  : unit_test_opts)
+
+crash_event_test = executable('crash_event_test',
+                              sources : unit_test_src + ['tests/unit/crash_event.cpp'],
+                              kwargs  : unit_test_opts)
+
+ui_menu_help_test = executable('ui_menu_help_test',
+                               sources : unit_test_src + ['tests/unit/ui_menu_help.cpp'],
+                               kwargs  : unit_test_opts)
+
+callsign_id_test = executable('callsign_id_test',
+                              sources : unit_test_src + ['tests/unit/callsign_id.cpp'],
+                              kwargs  : unit_test_opts)
+
+mic_comp_test = executable('mic_comp_test',
+                           sources : unit_test_src + ['tests/unit/mic_comp.cpp'],
+                           kwargs  : unit_test_opts)
+
 voice_level_test = executable('voice_level_test',
                               sources : unit_test_src + ['tests/unit/voice_level.cpp'],
                               kwargs  : unit_test_opts)
@@ -2997,7 +3036,8 @@ dmr_opmode_test = executable('dmr_opmode_test',
                                         'openrtx/src/core/msg_delivery.c',
                                         'openrtx/src/core/rssi.c',
                                         'openrtx/src/core/inet.c',
-                                       'openrtx/src/core/crc.c',
+                                       'openrtx/src/core/data_heard.c',
+                                  'openrtx/src/core/crc.c',
                                         'tests/unit/dmr_opmode.cpp'],
                              c_args : linux_c_args + ['-DCONFIG_DMR'],
                              cpp_args : linux_cpp_args + ['-DCONFIG_DMR'],
@@ -3279,6 +3319,13 @@ test('APRS automatic frames Test', aprs_auto_test)
 test('APRS Beacon Times and Text Test', aprs_beacon_test)
 test('APRS Away From the Channel Test', aprs_away_test)
 test('DMR voice level',      voice_level_test)
+test('Microphone compressor', mic_comp_test)
+test('Callsign to DMR ID', callsign_id_test)
+test('UI Menu Help', ui_menu_help_test)
+test('Crash Event', crash_event_test)
+test('Data heard', data_heard_test)
+test('Lone worker timer', lone_worker_test)
+test('Tone tail',            tone_tail_test)
 test('DMR roaming',          dmr_roam_test)
 test('Message delivery',     msg_delivery_test)
 test('AX.25 AFSK modulator Test', ax25_modulator_test)

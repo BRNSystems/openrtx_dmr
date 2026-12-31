@@ -11,12 +11,15 @@
 #include <errno.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #define USERDB_MAGIC 0x4244554FU ///< "OUDB", little endian.
 #define USERDB_VERSION 1
 #define RECORD_SIZE 24           ///< ID u24, callsign, name.
 #define ID_SIZE 3
+#define SCAN_BYTES 1024          ///< Read at once when all are read.
 #define ID_MAX 0xFFFFFFU
 
 /**
@@ -106,21 +109,91 @@ static int search(struct fsFile *file, const struct userdbHeader *header,
     return -ENOENT;
 }
 
+/*
+ * Open the database at its first record.
+ */
+static int openDatabase(struct fsFile **file, struct userdbHeader *header)
+{
+    int ret = fs_open(file, USERDB_PATH, FS_O_READ);
+    if (ret < 0)
+        return ((ret == -ENOENT) || (ret == -ENODEV)) ? -ENODEV : ret;
+
+    ret = fs_read(*file, header, sizeof(*header));
+    if ((ret == (int)sizeof(*header)) && headerValid(header, fs_size(*file)))
+        return 0;
+
+    fs_close(*file);
+    return -EIO;
+}
+
 static int find(const uint32_t id, struct userdbEntry *entry)
 {
     struct userdbHeader header;
     struct fsFile *file;
 
-    int ret = fs_open(&file, USERDB_PATH, FS_O_READ);
+    int ret = openDatabase(&file, &header);
     if (ret < 0)
-        return ((ret == -ENOENT) || (ret == -ENODEV)) ? -ENODEV : ret;
+        return ret;
 
-    ret = fs_read(file, &header, sizeof(header));
-    if ((ret != (int)sizeof(header)) || !headerValid(&header, fs_size(file)))
+    ret = search(file, &header, id, entry);
+    fs_close(file);
+    return ret;
+}
+
+/*
+ * Read all records, a block at a time.
+ */
+static int scan(struct fsFile *file, const struct userdbHeader *header,
+                const char *callsign, uint8_t *block, uint32_t *id)
+{
+    const uint32_t perBlock = SCAN_BYTES / header->recordSize;
+    struct userdbEntry entry;
+    bool found = false;
+
+    for (uint32_t done = 0; done < header->count;) {
+        uint32_t records = header->count - done;
+        if (records > perBlock)
+            records = perBlock;
+
+        const int bytes = (int)(records * header->recordSize);
+        if (fs_read(file, block, bytes) != bytes)
+            return -EIO;
+
+        for (uint32_t i = 0; i < records; i++) {
+            entryOf(block + (i * header->recordSize), &entry);
+            if (strcasecmp(entry.callsign, callsign) != 0)
+                continue;
+            if (found)
+                return -EEXIST;
+            *id = entry.id;
+            found = true;
+        }
+        done += records;
+    }
+
+    return found ? 0 : -ENOENT;
+}
+
+int userdb_findCallsign(const char *callsign, uint32_t *id)
+{
+    struct userdbHeader header;
+    struct fsFile *file;
+
+    int ret = openDatabase(&file, &header);
+    if (ret < 0)
+        return ret;
+
+    uint8_t *block = NULL;
+    if (header.recordSize > SCAN_BYTES)
         ret = -EIO;
     else
-        ret = search(file, &header, id, entry);
+        block = malloc(SCAN_BYTES);
+    if (block != NULL)
+        ret = scan(file, &header, callsign, block, id);
+    else if (ret == 0)
+        ret = -ENOMEM;
 
+    free(block);
     fs_close(file);
     return ret;
 }

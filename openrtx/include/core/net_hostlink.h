@@ -88,6 +88,14 @@ size_t netHostlink_output(const uint32_t now, uint8_t *out,
 ssize_t netHostlink_read(void *buf, const size_t len);
 
 /**
+ * Host link thread.
+ *
+ * @return true if the bytes of the last netHostlink_read() are of a program
+ * that logged in with the password for reading.
+ */
+bool netHostlink_readOnly(void);
+
+/**
  * Host link thread: send a frame to the program. On USB Network it waits for
  * the one before to leave.
  *

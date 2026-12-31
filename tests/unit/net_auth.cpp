@@ -47,6 +47,7 @@ static void add(Bytes &to, const Bytes &more)
 struct Radio {
     struct netAuthSession s;
     std::string password = PASSWORD;
+    std::string readPassword;
     uint32_t now = 0xFFFFFFF0;
     bool taken = false; ///< The last datagram was of the session.
     Bytes payload;
@@ -56,12 +57,20 @@ struct Radio {
         netAuth_init(&s, testRandom);
     }
 
+    bool isOpen(const char *full)
+    {
+        const struct netPasswords passwords = { full, readPassword.c_str() };
+        return netAuth_open(&s, &passwords, now);
+    }
+
     Bytes input(const Bytes &datagram)
     {
         uint8_t out[NET_AUTH_ANSWER_MAX];
         const uint8_t *data;
         size_t dataLen;
-        const size_t len = netAuth_input(&s, password.c_str(), datagram.data(),
+        const struct netPasswords passwords = { password.c_str(),
+                                                readPassword.c_str() };
+        const size_t len = netAuth_input(&s, &passwords, datagram.data(),
                                          datagram.size(), now, out, &data,
                                          &dataLen);
         REQUIRE(len <= sizeof(out));
@@ -236,9 +245,9 @@ TEST_CASE("Host link session: what is refused", "[net_auth]")
         radio.input(pc.data({}));
         REQUIRE(radio.taken);
         radio.now += 299999;
-        REQUIRE(netAuth_open(&radio.s, PASSWORD, radio.now));
-        REQUIRE_FALSE(netAuth_open(&radio.s, "correct horsf", radio.now));
-        REQUIRE_FALSE(netAuth_open(&radio.s, PASSWORD, radio.now));
+        REQUIRE(radio.isOpen(PASSWORD));
+        REQUIRE_FALSE(radio.isOpen("correct horsf"));
+        REQUIRE_FALSE(radio.isOpen(PASSWORD));
         pc.connect();
         radio.now += 300000;
         REQUIRE(radio.input(pc.data({ 1 })) == noSession);
@@ -250,8 +259,49 @@ TEST_CASE("Host link session: what is refused", "[net_auth]")
         REQUIRE(challenge[3] == 0);
         REQUIRE(radio.input(pc.login(challenge, "")) == noSession);
         REQUIRE_FALSE(radio.taken);
-        REQUIRE_FALSE(netAuth_open(&radio.s, "", radio.now));
+        REQUIRE_FALSE(radio.isOpen(""));
     }
+}
+
+TEST_CASE("Host link session: the password for reading", "[net_auth]")
+{
+    Radio radio;
+    Pc pc(radio);
+
+    const auto loginWith = [&](const char *password) {
+        pc.counter = 0;
+        return radio.input(pc.login(radio.input(pc.hello()), password))[3];
+    };
+    // Without one an empty password proves nothing
+    REQUIRE(loginWith("") == NET_AUTH_REFUSED);
+
+    radio.readPassword = "only look";
+    REQUIRE(loginWith("only look") == NET_AUTH_ACCEPTED);
+    REQUIRE(radio.s.readOnly);
+    radio.input(pc.data({ 1 }));
+    REQUIRE(radio.taken);
+
+    REQUIRE(loginWith(PASSWORD) == NET_AUTH_ACCEPTED);
+    REQUIRE_FALSE(radio.s.readOnly);
+
+    // The session ends with its own password, not with the other one
+    radio.readPassword = "another";
+    REQUIRE(radio.isOpen(PASSWORD));
+    REQUIRE(loginWith("another") == NET_AUTH_ACCEPTED);
+    REQUIRE(radio.isOpen("changed"));
+    radio.readPassword = "";
+    REQUIRE_FALSE(radio.isOpen("changed"));
+}
+
+TEST_CASE("The password for reading needs the full one", "[net_auth]")
+{
+    static settings_t s;
+
+    strcpy(s.netReadPassword, "only look");
+    REQUIRE(std::string(netAuth_passwords(&s).read).empty());
+    strcpy(s.netPassword, PASSWORD);
+    REQUIRE(std::string(netAuth_passwords(&s).read) == "only look");
+    REQUIRE(std::string(netAuth_passwords(&s).full) == PASSWORD);
 }
 
 TEST_CASE("Wrong passwords have to wait", "[net_auth]")

@@ -1012,6 +1012,37 @@ TEST_CASE("The configuration page changes what it may", "[http_server]")
     REQUIRE(std::string(state.settings.netPassword) == PASSWORD);
 }
 
+TEST_CASE("The password for reading reads and changes nothing", "[http_server]")
+{
+    Radio radio(ALL_PAGES, PASSWORD, true);
+    strcpy(state.settings.netReadPassword, "only look");
+    Browser b;
+    b.password = "only look";
+
+    for (const char *page : privatePages) {
+        const Answer a = b.get(std::string("/radio/") + page);
+        REQUIRE(a.status == ((strcmp(page, "contacts.csv") == 0) ? 404 : 200));
+        REQUIRE_FALSE(a.has("only look"));
+    }
+
+    // Not even with the token of the owner's pages
+    Browser owner;
+    owner.password = PASSWORD;
+    const std::string token = owner.token("/radio/config");
+    REQUIRE(b.request("POST", "/radio/config",
+                      "t=" + token + "&c=config&s=contrast&v=20")
+                .status
+            == 401);
+    REQUIRE(b.request("POST", "/radio/board", "t=" + token + "&x=hello").status
+            == 401);
+    REQUIRE(state.settings.contrast == 0);
+    REQUIRE_FALSE(b.get("/radio/config").has(token));
+
+    // Without the full password it opens nothing
+    state.settings.netPassword[0] = '\0';
+    REQUIRE(b.get("/radio/config").status == 403);
+}
+
 /// A script of the volume from the examples of the repository.
 static void copyExample(const std::string &name)
 {

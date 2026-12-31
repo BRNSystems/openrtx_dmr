@@ -47,6 +47,9 @@ display_timer_t;
 enum toneTailMode {
     TONE_TAIL_OFF = 0, ///< Carrier off at PTT release.
     TONE_TAIL_ON  = 1, ///< DCS turn-off code or no CTCSS tone, then off.
+    TONE_TAIL_120 = 2, ///< As TONE_TAIL_ON, a CTCSS tone moved by 120 degrees.
+    TONE_TAIL_180 = 3, ///< The same by 180 degrees: turned around.
+    TONE_TAILS,        ///< Number of choices, not a choice.
 };
 
 /**
@@ -76,6 +79,7 @@ enum toneTailTime {
  */
 #define SETTINGS_PIN_MIN 4
 #define SETTINGS_PIN_MAX 8
+#define SETTINGS_SAME_PLACES_MAX 30 ///< Characters of samePlaces.
 #define SETTINGS_DTMF_CODE_MAX 8 ///< Digits of dtmfCode, DTMF_CODE_MAX.
 
 /**
@@ -556,6 +560,15 @@ typedef struct
             _reservedQr1   : 5;
     uint8_t spectrumPeaks  : 1,          // Of the audio, ui_spectrum.c
             _reservedAs1   : 7;
+    uint8_t micComp        : 2,          // enum micCompMode, core/mic_comp.h
+            loneTime       : 3,          // enum loneTime, core/lone_worker.h
+            loneAnswer     : 2,          // enum loneAnswer
+            _reservedLf1   : 1;
+    uint8_t loneAlarm      : 2,          // enum loneAlarm
+            sameSound      : 2,          // enum sameSound, same.h
+            _reservedLf2   : 4;
+    char    samePlaces[SETTINGS_SAME_PLACES_MAX + 1]; // Counties of alerts
+    char    netReadPassword[SETTINGS_NET_PASSWORD_MAX + 1]; // Empty: none
 }
 __attribute__((packed)) settings_t;
 

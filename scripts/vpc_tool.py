@@ -63,6 +63,7 @@ ENGLISH_HEADER = ROOT / "openrtx/include/ui/EnglishStrings.h"
 TEXT_SOURCES = (
     ROOT / "openrtx/src/core/settings_help.c",
     ROOT / "openrtx/src/ui/default/ui_help.c",
+    ROOT / "openrtx/src/ui/default/ui_menu_help.c",
     ENGLISH_HEADER,
 )
 

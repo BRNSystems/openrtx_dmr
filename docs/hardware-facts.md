@@ -207,6 +207,7 @@ the encoder started by 0x86 (its bits are not documented to us).
 | Digital modes rewrite 0x15, 0x32, 0x33, 0x3A, 0x3C, 0x3F, 0x41-0x44, 0x48 (and 0x05, 0x0F on DMR); FM restored only 0x58, 0x40 until `9efeb5e3` | our `AT1846S_UV3x0.cpp` | ours |
 | 0x05 and 0x0F (page 0) are undocumented; FM values not known | our code; RF `hardware-mduv380.md` 2 ("0x0F = 0x8A24" at init) | unverified |
 | CDCSS: word in 0x4B/0x4C bit-reversed, bit clock in 0x4A, TX select in 0x4E bits 10:6, RX detect select in 0x3A bits 4:0, flags in 0x1C bits 7/6 | RF `drivers/rf/at1846s/at1846s.c:122-127, 369-467` (code) | verified with an SDR; a code is taken only when TX or RX starts |
+| CTCSS phase: no register known. 0x4A changed for 20 ms by 25 Hz turns the tone by 180 degrees, if its generator keeps the phase over the write | `core/tone_tail.h` | unverified |
 | DCS 023 Golay word 0x763813 (AT1846S and FD6818 datasheet example) | RF `drivers/rf/subaudio/subaudio.h` comment | doc (quoted) |
 | Tones from the MCU through LINE_IN (APRS, RTTY, CW, Hell, DTMF, SSTV) on the MD-UV390 Plus: 0.85 kHz deviation with +6 dB input gain and the calibrated Q; 2.8 kHz with +12 dB and 175 % of Q, about 2.3 kHz with 125 % | SDR, 433.5 MHz, 2026-12-31 | ours |
 | FM 25 kHz reaches only ≈ 3.5 kHz deviation at 0 dB mic gain in OpenRTX | DB2OE `README.md` "Known limitations" | doc (one radio) |

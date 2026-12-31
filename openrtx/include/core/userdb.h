@@ -46,6 +46,17 @@ struct userdbEntry {
  */
 int userdb_lookup(const uint32_t id, struct userdbEntry *entry);
 
+/**
+ * Look a callsign up. The database is sorted by ID, so this reads all of it:
+ * seconds for a large one. From any thread but the rtx one.
+ *
+ * @param callsign: the callsign, upper or lower case.
+ * @param id: set to the DMR ID on success.
+ * @return 0, -ENOENT, -EEXIST when it has several IDs, -ENOMEM, -ENODEV and
+ * -EIO as userdb_lookup().
+ */
+int userdb_findCallsign(const char *callsign, uint32_t *id);
+
 #ifdef __cplusplus
 }
 #endif

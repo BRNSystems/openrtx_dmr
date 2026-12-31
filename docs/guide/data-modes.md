@@ -75,6 +75,20 @@ Frequencies differ by region, for example 144.800 MHz in Europe.
 - APRS programs on a PC can use the radio as a modem. See
   [KISS](networking.md#kiss-for-aprs-programs).
 
+### iGate: what the radio hears, on the internet
+
+A PC on the USB cable can pass received APRS packets on to APRS-IS, the network
+behind the map pages. It goes one way only: nothing from the internet is ever
+transmitted. Put the radio in the APRS mode and run
+
+```
+scripts/rtxctl_igate.py
+```
+
+That only shows what it would send and connects to nothing. With
+`--server`, `--callsign` and `--passcode` it connects. You need your own callsign
+and its passcode. It was tried with programs only, never with a real server.
+
 ## SONDE: weather balloons
 
 Weather services launch balloons with a transmitter called a radiosonde, most of

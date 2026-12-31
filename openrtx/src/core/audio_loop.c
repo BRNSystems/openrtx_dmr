@@ -16,6 +16,10 @@
 #include "core/threads.h"
 #include "core/utils.h"
 #include "hwconfig.h"
+#ifdef CONFIG_MIC_COMP
+#include "core/mic_comp.h"
+#include "core/state.h"
+#endif
 
 // The filtering of the Codec2 encoder, core/audio_codec.c
 #ifndef CONFIG_MIC_GAIN
@@ -48,6 +52,10 @@ struct loop {
     uint8_t steps;                  ///< Output samples per loop sample.
     bool duplex;                    ///< The output comes and goes.
     bool received;                  ///< The input is the receiver.
+#ifdef CONFIG_MIC_COMP
+    bool voice;                     ///< The microphone goes on the air.
+    struct micComp comp;            ///< Compressor of it.
+#endif
     bool stop;                      ///< Stop asked.
     stream_sample_t in[];           ///< Double-buffered input stream.
 };
@@ -281,6 +289,11 @@ static void *loopThread(void *arg)
         if (lp->received && (ear != NULL))
             ear(audio.data, count);
 
+#ifdef CONFIG_MIC_COMP
+        if (lp->voice)
+            micComp_apply(&lp->comp, state.settings.micComp, audio.data, count);
+#endif
+
         if (lp->duplex)
             outId = duplexOut(outId);
         else if (outId >= 0)
@@ -388,6 +401,12 @@ static int startThread(const pathId in, const pathId out, const uint32_t rate,
     lp->received = (in >= 0)
                 && (audioPath_getInfo(in).source == SOURCE_RTX);
     lp->outPath = out;
+#ifdef CONFIG_MIC_COMP
+    lp->voice = (in >= 0) && (out >= 0)
+             && (audioPath_getInfo(in).source == SOURCE_MIC)
+             && (audioPath_getInfo(out).sink == SINK_RTX);
+    micComp_reset(&lp->comp);
+#endif
     peak = 0;
     running = true;
 

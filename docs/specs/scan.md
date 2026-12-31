@@ -80,3 +80,13 @@ channels with a signal on one; DMR channel stop.
 ## Isolation
 `CONFIG_SCAN`; `core/scan.c`; commits: core + test, rtx (activity flag), ui,
 docs.
+
+## Scan lists of the factory codeplug: not imported
+A channel of the TYT layout names its list by number, and that number is read.
+The lists themselves stay behind: no document describes where they are and how
+they look. RadioFoundry's `docs/spec/codeplug-stock-tyt.md`, the source for the
+other tables, leaves them out, and the backups of the test radio were made after
+its flash was formatted. A guess that is wrong would fill the lists with wrong
+channels. What is needed: a backup (`rtxctl.py backup`) of a radio that still has
+the factory codeplug with a few known scan lists. Until then type them with
+`rtxctl.py scan list`.

@@ -11,6 +11,7 @@
 #include "protocols/M17/Datatypes.hpp"
 #include "rtx/OpMode_M17.hpp"
 #include "core/audio_codec.h"
+#include "core/data_heard.h"
 #include <errno.h>
 #include <new>
 #include <cstring>
@@ -1181,6 +1182,13 @@ void OpMode_M17::packetReceived(rtxStatus_t *const status, const char *src,
             smsReceived(status, src, dst);
         return;
     }
+
+    struct dataHeard heard = {};
+    heard.kind = (packet->protocol() == PacketProtocol::IPV4) ? "ip" : "m17";
+    heard.len  = packet->size();
+    strncpy(heard.fromCall, src, sizeof(heard.fromCall) - 1);
+    strncpy(heard.toCall, dst, sizeof(heard.toCall) - 1);
+    dataHeard_note(&heard, packet->data());
 
     #ifdef CONFIG_M17_IP
     netReceived(packet->protocol(), packet->data(), packet->size());

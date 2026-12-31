@@ -178,3 +178,22 @@ TEST_CASE("Waypoints are marked and stored", "[gps][waypoints]")
     REQUIRE(fs_unmount() == 0);
     REQUIRE(waypoints_mark(1, 2, &p) < 0);
 }
+
+TEST_CASE("Waypoints get another name", "[gps][waypoints]")
+{
+    struct waypoints list = {};
+    const struct waypoint p = { 48148600, 17107700, "WP 1" };
+    REQUIRE(waypoints_append(&list, &p) == 0);
+
+    for (const char *name :
+         { "Home", "Well, the \"old\"", "0123456789abcdef", " Car park " })
+        REQUIRE(waypoints_rename(&list, 0, name) == 0);
+    REQUIRE(std::string(list.point[0].name) == "Car park");
+    REQUIRE(list.point[0].latitude == 48148600);
+
+    // Would be lost, or be read as something else
+    for (const char *name : { "", "   ", "# car", "0123456789abcdefg" })
+        REQUIRE(waypoints_rename(&list, 0, name) == -EINVAL);
+    REQUIRE(std::string(list.point[0].name) == "Car park");
+    waypoints_free(&list);
+}

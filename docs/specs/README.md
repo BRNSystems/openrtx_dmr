@@ -41,6 +41,8 @@ right.
 | [fm-everyday.md](fm-everyday.md) | busy channel, DIRECT and REVERSE, battery beep | later |
 | [dtmf-keys.md](dtmf-keys.md) | DTMF typed while transmitting | later |
 | [mic-vox.md](mic-vox.md) | VOX on the microphone | later |
+| [mic-comp.md](mic-comp.md) | Compressor of the microphone | later |
+| [lone-worker.md](lone-worker.md) | Lone worker timer | later |
 | [repeater-shift.md](repeater-shift.md) | repeater shift and band plan | M12 |
 | [tx-status.md](tx-status.md) | line shown while transmitting, TX timer | M12 |
 | [freq-trim.md](freq-trim.md) | correction of the reference oscillator | later |
@@ -82,6 +84,7 @@ right.
 | [aprs-auto.md](aprs-auto.md) | APRS acknowledgements, SOS, beacons in the APRS mode | later |
 | [aprs-beacons.md](aprs-beacons.md) | APRS beacons: speed, turns, text, from other modes | later |
 | [kiss-tnc.md](kiss-tnc.md) | KISS for APRS programs | later |
+| [aprs-igate.md](aprs-igate.md) | APRS iGate on the PC | later |
 | [sstv-rx.md](sstv-rx.md) | SSTV reception | M10 |
 | [sstv-save.md](sstv-save.md) | saving SSTV pictures | M10 follow-up |
 | [converter.md](converter.md) | frequencies shown with the offset of a converter | 11b |

@@ -192,7 +192,11 @@ file named in `OPENRTX_PASSWORD_FILE`. Without a password on the radio only
 `ping` works this way. They are proven, not encrypted: a computer between the PC and
 the radio could read them. The serial port asks for no password.
 
-The settings files, which hold the password as text, and the raw flash cannot be
+With the **Read password** `rtxctl.py` can ask for the status, the memory, the
+files, the channels and the log. Anything else is refused (EACCES). A new login
+ends the one before.
+
+The settings files, which hold the passwords as text, and the raw flash cannot be
 read this way.
 
 ## Web page and test services
@@ -205,6 +209,7 @@ Everything is **off** as delivered. In **USB Network**:
 | Services | Off; Page: the web page; Page, test: also echo, discard, daytime, chargen and SNTP |
 | Page may change | forms on the page work: frequency, mode, some settings. Needs the password |
 | Password | 6 to 20 characters. Press Enter, type, press Enter. Empty removes it |
+| Read password | a second one to give to others: they see what your password shows and change nothing. It needs *Password* to be set |
 | Web pages | one switch for each thing the page may show |
 | Writing | who may write in the chat and on the board: nobody, who knows the password, or everyone |
 

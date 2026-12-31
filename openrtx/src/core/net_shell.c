@@ -76,11 +76,14 @@ void netShell_start(struct netShellSession *s, const bool air,
     ask(s, out);
 }
 
-static bool isRight(const struct netShellSession *s, const char *line)
+static bool isRight(const struct netShellSession *s, const char *password,
+                    const char *line)
 {
-    const char *password = state.settings.netPassword;
     char right[NET_SHELL_DIGITS + 1];
     const size_t len = strlen(line);
+
+    if (password[0] == '\0')
+        return false;
 
     netShell_answer(password, s->challenge, right);
     if ((len == NET_SHELL_DIGITS) && sha256_same(line, right, NET_SHELL_DIGITS))
@@ -93,6 +96,7 @@ static bool isRight(const struct netShellSession *s, const char *line)
 static bool login(struct netShellSession *s, struct netAuthLimit *limit,
                   const char *line, const uint32_t now, struct netOutput *out)
 {
+    const struct netPasswords passwords = netAuth_passwords(&state.settings);
     const uint32_t wait = netAuth_wait(limit, now);
 
     if (wait != 0) {
@@ -100,7 +104,8 @@ static bool login(struct netShellSession *s, struct netAuthLimit *limit,
                        (unsigned long)((wait + MS_PER_S - 1) / MS_PER_S));
         return false;
     }
-    if (isRight(s, line) == false) {
+    const bool full = isRight(s, passwords.full, line);
+    if (!full && !isRight(s, passwords.read, line)) {
         netAuth_failed(limit, now);
         netOutput_line(out, "Wrong");
         if (++s->wrong == WRONG_MAX)
@@ -111,7 +116,9 @@ static bool login(struct netShellSession *s, struct netAuthLimit *limit,
     }
 
     limit->failures = 0;
-    strncpy(s->password, state.settings.netPassword, SETTINGS_NET_PASSWORD_MAX);
+    strncpy(s->password, full ? passwords.full : passwords.read,
+            SETTINGS_NET_PASSWORD_MAX);
+    s->readOnly = (full == false);
     s->open = true;
     netOutput_line(out, "Welcome. Try help");
     prompt(out);
@@ -143,6 +150,8 @@ static void help(const struct netShellSession *s, struct netOutput *out)
     if (s->air)
         return;
     netOutput_line(out, "get SETTING");
+    if (s->readOnly)
+        return;
     netOutput_line(out, "config set SETTING=VALUE, freq MHZ [TX], mode MODE, "
                         "channel N, squelch -DBM");
     netOutput_line(out, "bandwidth 12.5|25, dmr CC SLOT, scan start|stop, "
@@ -254,6 +263,8 @@ bool netShell_line(struct netShellSession *s, struct netAuthLimit *limit,
         netOutput_line(out, "Wrong value");
     else if ((strcmp(line, "get") == 0) && (words == 2))
         showSetting(line + sizeof("get"), out);
+    else if (s->readOnly)
+        netOutput_line(out, "This password only reads");
     else
         run(line, words - 1, out);
     prompt(out);
@@ -262,6 +273,9 @@ bool netShell_line(struct netShellSession *s, struct netAuthLimit *limit,
 
 bool netShell_valid(const struct netShellSession *s)
 {
+    const struct netPasswords passwords = netAuth_passwords(&state.settings);
+    const char *password = s->readOnly ? passwords.read : passwords.full;
+
     return netShell_isOn()
-        && (!s->open || (strcmp(s->password, state.settings.netPassword) == 0));
+        && (!s->open || (strcmp(s->password, password) == 0));
 }

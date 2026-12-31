@@ -15,8 +15,10 @@
 #include "core/battery.h"
 #include "core/dualwatch.h"
 #include "core/log.h"
+#include "core/lone_worker.h"
 #include "core/mesh.h"
 #include "core/mic_vox.h"
+#include "core/mic_comp.h"
 #include "core/msg_delivery.h"
 #include "core/netbridge.h"
 #include "core/ook_presets.h"
@@ -178,7 +180,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
         NUM("rssi_offset_vhf", -RSSI_OFFSET_MAX, RSSI_OFFSET_MAX),
     [SETTING_RSSI_OFFSET_UHF] =
         NUM("rssi_offset_uhf", -RSSI_OFFSET_MAX, RSSI_OFFSET_MAX),
-    [SETTING_TONE_TAIL] = NUM("tone_tail", TONE_TAIL_OFF, TONE_TAIL_ON),
+    [SETTING_TONE_TAIL] = NUM("tone_tail", TONE_TAIL_OFF, TONE_TAILS - 1),
     [SETTING_TONE_TAIL_MS] =
         STEP("tone_tail_ms", TONE_TAIL_MIN_MS, TONE_TAIL_MAX_MS,
              TONE_TAIL_STEP_MS),
@@ -587,6 +589,17 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_BOOT_TIME] = NUM("boot_time", 0, BOOT_TIMES - 1),
     [SETTING_QR_CONTENT] = NUM("qr_content", 0, QR_CONTENTS - 1),
     [SETTING_SPECTRUM_PEAKS] = FLAG("spectrum_peaks"),
+    [SETTING_MIC_COMP] = NUM("mic_comp", 0, MIC_COMP_NUM - 1),
+    [SETTING_LONE_TIME] = NUM("lone_time", 0, LONE_TIME_NUM - 1),
+    [SETTING_LONE_ANSWER] = NUM("lone_answer", 0, LONE_ANSWER_NUM - 1),
+    [SETTING_LONE_ALARM] = NUM("lone_alarm", 0, LONE_ALARM_NUM - 1),
+    [SETTING_SAME_PLACES] = TEXT("same_places", FIELD_SIZE(samePlaces)),
+    [SETTING_SAME_SOUND] = NUM("same_sound", 0, SAME_SOUND_NUM - 1),
+    [SETTING_NET_READ_PASSWORD] = { .name = "net_read_password",
+                                    .min = SETTINGS_NET_PASSWORD_MIN,
+                                    .max = FIELD_SIZE(netReadPassword),
+                                    .type = SETTING_STRING,
+                                    .flags = SETTING_SECRET },
 };
 // clang-format on
 
@@ -1030,6 +1043,13 @@ static const struct settingField fields[SETTING_COUNT] = {
     [SETTING_BOOT_TIME] = BITS(bootTime),
     [SETTING_QR_CONTENT] = BITS(qrContent),
     [SETTING_SPECTRUM_PEAKS] = BITS(spectrumPeaks),
+    [SETTING_SAME_SOUND] = BITS(sameSound),
+    [SETTING_LONE_ALARM] = BITS(loneAlarm),
+    [SETTING_LONE_ANSWER] = BITS(loneAnswer),
+    [SETTING_LONE_TIME] = BITS(loneTime),
+    [SETTING_MIC_COMP] = BITS(micComp),
+    [SETTING_NET_READ_PASSWORD] = DATA(netReadPassword),
+    [SETTING_SAME_PLACES] = DATA(samePlaces),
 };
 // clang-format on
 

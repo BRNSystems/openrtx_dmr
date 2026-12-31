@@ -134,8 +134,30 @@ The M17 text message (Packet Mode, 64 printable characters) carries it:
   acknowledgement shows as "ACK of #n (Nh)".
 - Messages menu: "Mesh relay", "Mesh ACK", "Mesh hops" (the settings).
 
+## Callsigns
+
+Frames carry IDs only. The sending radio turns a callsign into the ID before
+it sends (`core/callsign_id.[ch]`); nothing is asked over the air.
+
+1. Contacts of the messenger with the mode mesh or a DMR format, whose name is
+   the callsign, alone or before a space ("OK1ABC Eva").
+2. Private DMR contacts of the codeplug, by their name in the same way.
+3. The user database `/db/users.bin`. It is sorted by ID, so all of it is read;
+   how long a large one takes on the radio is not measured.
+
+The first source that knows the callsign answers. Two IDs in one source are
+an error (`-EEXIST`): many operators have several, and the radio cannot know
+which one is switched on. A contact settles it. An unknown callsign is
+`-ENOENT`. Nothing is sent in either case.
+
+- On the radio: `#` while the recipient is typed changes to letters; Enter
+  looks the callsign up and puts the ID in its place, or says "Callsign
+  unknown" or "Has several IDs".
+- Host link: `HOSTLINK_CMD_SEND_SMS` with transport 13 and the number 0: the
+  text starts with the callsign and a NUL. `rtxctl.py mesh OK1ABC TEXT`, the
+  companion app.
+
 ## Open
 
 - Relay timing, the 32 character text and the M17 packet airtime need
   radio checks. Nothing was transmitted.
-- A callsign recipient is not supported by mesh (ids only).

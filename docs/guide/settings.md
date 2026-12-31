@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 357 settings in use.
+There are 379 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -59,6 +59,7 @@ There are 357 settings in use.
 - [Tools > Status by radio](#tools--status-by-radio)
 - [Messages > Settings](#messages--settings)
 - [Tools > Web pages](#tools--web-pages)
+- [Tools > More tools > Lone worker](#tools--more-tools--lone-worker)
 - [Settings > NXDN](#settings--nxdn)
 - [Settings > D-STAR](#settings--d-star)
 - [Set elsewhere](#set-elsewhere)
@@ -74,7 +75,7 @@ There are 357 settings in use.
 | Menu memory | `menu_memory` | ui | 0 = Off<br>1 = On | 1 = On | Going back up a menu returns to the entry it was left from, instead of the top. |
 | Text scroll | `text_scroll` | ui | 0 = Page<br>1 = Line<br>2 = Smooth | 0 = Page | How Up and Down move the text in Files > View: by page, by line, or smoothly (held, it keeps gliding). |
 | Home screen | `home_screen` | ui | 0 = Normal<br>1 = Frequency<br>2 = Channel | 0 = Normal | What the main screen shows large. Channel is the name of the channel, on a VFO the frequency. During a call both show the caller larger. |
-| Boot screen | `boot_screen` | ui | 0 = Logo<br>1 = Callsign | 0 = Logo | What shows at power-on. Callsign shows it large with the DMR ID, or the logo while no callsign is set. |
+| Boot screen | `boot_screen` | ui | 0 = Logo<br>1 = Callsign<br>2 = Picture | 0 = Logo | What shows at power-on. Callsign shows it large with the DMR ID. Picture shows /config/boot.bmp from the radio's files. Without it, or a callsign, the logo shows. |
 | Theme | `theme` | ui | 0 = Default<br>1 = Dark<br>2 = Light<br>3 = Night<br>4 = Mono<br>5 = Custom | 0 = Default | UI colours. Custom uses the colours below; it falls back to Default while its text is too close to its background. Colour screens only. |
 | Bg colour | `theme_background` | ui | 0 = Black<br>1 = White<br>2 = Grey<br>3 = Charcoal<br>4 = Light grey<br>5 = Red<br>6 = Dark red<br>7 = Green<br>8 = Lime<br>9 = Dark green<br>10 = Blue<br>11 = Navy<br>12 = Yellow<br>13 = Amber<br>14 = Orange<br>15 = Cyan<br>16 = Magenta<br>17 = Pink | 0 = Black | Custom theme: colour of the screen background, and of the text on the selection bar. |
 | Text colour | `theme_text` | ui | as `theme_background` | 1 = White | Custom theme: colour of normal text and lines. |
@@ -86,6 +87,11 @@ There are 357 settings in use.
 | Good colour | `theme_good` | ui | as `theme_background` | 8 = Lime | Custom theme: colour of full battery and the signal level. |
 | Grid colour | `theme_grid` | ui | as `theme_background` | 3 = Charcoal | Custom theme: colour of empty cells of the band scope. |
 | Battery trim | `battery_trim` | ui | -30 to 30 | 0 | Added to the battery voltage read, in 10 mV steps, so the voltage and the charge match a meter at the battery terminals. |
+| Night theme on | `night_mode` | ui | 0 = Off<br>1 = By the clock<br>2 = By the sun | 0 = Off | Changes to the night theme and back by itself: between two hours, or from sunset to sunrise at the position of the GPS or the fixed one. The clock must be set. |
+| Night theme | `night_theme` | ui | 0 = Default<br>1 = Dark<br>2 = Light<br>3 = Night<br>4 = Mono<br>5 = Custom | 3 = Night | Colours used at night, when Night theme on is not Off. |
+| Night from | `night_from` | ui | 0 to 23 | 21 | Local hour at which the night theme starts. By the sun it counts only without a position. |
+| Night to | `night_to` | ui | 0 to 23 | 6 | Local hour at which the night theme ends. By the sun it counts only without a position. |
+| Boot time | `boot_time` | ui | 0 = 1 s<br>1 = 2 s<br>2 = 3 s<br>3 = 5 s | 0 = 1 s | How long the boot screen stays. The radio does not receive before it is gone. |
 
 ## Settings > Accessibility
 
@@ -137,7 +143,7 @@ Only in the `_mod` builds, for modified radios.
 | Search sets | `tone_search_tx` | radio | 0 = RX tone<br>1 = RX and TX | 0 = RX tone | Tone search: the tone found becomes the RX tone, or the RX and TX tones. |
 | Sql type | `sql_mode` | radio | 0 = RSSI<br>1 = Noise<br>2 = Both | 0 = RSSI | What opens the squelch: the signal strength, how quiet the received audio is, or both. |
 | Noise sql | `noise_sql` | radio | 1 to 21 | 10 | Noise squelch level: 1 opens on almost anything, 21 only on a clean signal. |
-| Tone tail | `tone_tail` | fm | 0 = Off<br>1 = On | 0 = Off | At PTT release, keep the carrier without CTCSS (or with the DCS turn-off code) so the receiver squelch closes without a noise burst. |
+| Tone tail | `tone_tail` | fm | 0 = Off<br>1 = On<br>2 = 120 degrees<br>3 = 180 degrees | 0 = Off | At PTT release, keep the carrier without CTCSS (or with the DCS turn-off code) so the receiver squelch closes without a noise burst. 120 or 180 degrees: the CTCSS tone stays, turned by that much, which many radios close on faster. |
 | Tail time | `tone_tail_ms` | fm | 50 to 1000, in steps of 50 | 200 | Length of the tone tail, ms. |
 | DCS tail | `tone_tail_dcs` | fm | 0 = Turn-off (134.4 Hz)<br>1 = No code | 0 = Turn-off (134.4 Hz) | What the tail sends on a DCS channel. |
 | Roger beep | `roger_beep` | fm | 0 = Off<br>1 = Beep<br>2 = High-low<br>3 = Rising<br>4 = K<br>5 = Chirp | 0 = Off | Tone pattern sent at PTT release, before the tone tail; PTT again cuts it. |
@@ -169,6 +175,7 @@ Only in the `_mod` builds, for modified radios.
 | TX without PTT | `tx_own` | radio | 0 = Main screen<br>1 = Any screen<br>2 = Also when dark | 0 = Main screen | Where the radio may send what no PTT started: messages, answers, beacons, files, scripts. Any screen: also in menus and with locked keys. Also when dark: it then TRANSMITS IN THE DARK too, whatever Stay on, TX is set to. Each of them still has to be on. |
 | Low pwr trim | `tx_low_trim` | radio | -8 to 8 | 0 | Power-control steps added to the 25, 10, 5 and 1 mW levels, which are estimates: raise it if they measure low, lower it if high. |
 | Frequency trim | `freq_trim` | radio | -100 to 100 | 0 | Correction of the frequency of the radio, receiving and transmitting: raise it if the radio is low. A step is 43 Hz at 433 MHz. |
+| Mic compressor | `mic_comp` | radio | 0 = Off<br>1 = Light<br>2 = Medium<br>3 = Strong | 0 = Off | Raise a quiet voice and lower a loud one before it is sent, in FM, M17, DMR and Fusion. Noise in the pauses is not raised. |
 
 ## Settings > Selcall
 
@@ -189,6 +196,8 @@ Only in the `_mod` builds, for modified radios.
 | Ships | `marine_rx` | radio | 0 = Off<br>1 = DSC<br>2 = ATIS<br>3 = Both | 0 = Off | FM: show the data that ships send. DSC: calls and distress alerts of channel 70, 156.525 MHz, as messages. ATIS: the number of a ship on inland waters after it spoke. Takes memory while in FM. |
 | Show callers | `selcall_rx` | fm | 0 = Off<br>1 = On | 0 = Off | Show the 5-tone ID a station sends in FM on the main screen and in the log. Takes about 8 KB of memory while in FM. |
 | ID | `selcall_id` | fm | 5 digits | `00000` | Own 5-tone ID, five digits; a digit equal to the one before is sent as the repeat tone. |
+| Warn counties | `same_places` | radio | text, up to 30 characters | empty | Only warnings for these counties: five digits each, the state and the county (FIPS), such as 39173, one after the other. 39000 is the whole state. Empty: all. Warnings for the whole country, and those received badly, always count. |
+| Warn sound | `same_sound` | radio | 0 = Off<br>1 = Beeps<br>2 = Siren 10 s | 1 = Beeps | Sound for a warning that is shown, with the volume of the beeps. |
 
 ## Settings > Security
 
@@ -205,6 +214,11 @@ Only in the `_mod` builds, for modified radios.
 | PIN after dark | `standby_pin` | radio | 0 = Off<br>1 = On | 0 = Off | The radio asks for the PIN after it was dark or the knob off, not only at power on. |
 | Battery save | `rx_save` | radio | 0 = Off<br>1 = When dark<br>2 = Always | 0 = Off | On a channel quiet for 5 s the receiver is off, and on for a moment every off time to look for a signal above the squelch. The start of a call or a short message may be lost. |
 | Off time | `rx_save_sleep` | radio | 0 = 0.2 s<br>1 = 0.5 s<br>2 = 1 s<br>3 = 2 s | 0 = 0.2 s | How long the receiver is off each time. More time saves more battery, but more of a call may be lost. |
+| Safe power on | `safe_start` | radio | 0 = Off<br>1 = No TX<br>2 = Quiet<br>3 = Both | 0 = Off | For a while after power on. No TX: only the PTT key transmits; no beacons, answers, messages, VOX or PC. Quiet: the volume is limited. The PTT key ends it. |
+| Safe for | `safe_start_time` | radio | 0 = 10 s<br>1 = 30 s<br>2 = 1 min<br>3 = 2 min<br>4 = 5 min | 1 = 30 s | How long the safe power on lasts. |
+| Safe volume | `safe_start_volume` | radio | 0 = 10 %<br>1 = 25 %<br>2 = 50 % | 1 = 25 % | Highest volume while the safe power on is quiet. The volume lock is not limited. |
+| Off when idle | `idle_off` | radio | 0 = Off<br>1 = 10 min<br>2 = 30 min<br>3 = 1 h<br>4 = 2 h<br>5 = 4 h<br>6 = 8 h | 0 = Off | The radio goes off after this long without a key, the PTT, the volume knob, a transmission or the PC. A beep and a line on the screen come one minute before. If it starts again by itself, this radio cannot do it: choose Off. |
+| Signals count | `idle_off_rx` | radio | 0 = Off<br>1 = On | 1 = On | A signal received keeps the radio on too, as a key does. |
 
 ## Settings > APRS > Beacons
 
@@ -379,6 +393,8 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Fox period | `fox_period` | fox | 0 = 600 ms<br>1 = 300 ms<br>2 = 1000 ms<br>3 = 1500 ms | 0 = 600 ms | Time between beeps. |
 | Peaks | `scope_peaks_off` | scope | 0 = Shown<br>1 = Off | 0 = Shown | Peak hold markers on the scope bars; Peak fall sets how they drop. |
 | Auto listen | `scope_capture` | scope | 0 = Off<br>1 = 10 dB<br>2 = 15 dB<br>3 = 20 dB | 0 = Off | The scope stops and listens on a signal this far above the noise, and moves on after the scan hang time. |
+| Fox history | `fox_history` | fox | 0 = 1 min<br>1 = 5 min<br>2 = 15 min<br>3 = 60 min | 1 = 5 min | Time the history of the level shows; \* on the fox hunt screen opens it. A change starts it again. |
+| Fox log | `fox_log` | fox | 0 = Off<br>1 = On | 0 = Off | During a fox hunt a line per second in /log/foxhunt.csv: time, frequency, level and, with a GPS fix, the position. |
 
 ## Settings > Radio > Logging
 
@@ -474,6 +490,9 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Quiet stations | `roll_quiet` | radio | 0 = Off<br>1 = 5 min<br>2 = 10 min<br>3 = 15 min<br>4 = 30 min<br>5 = 60 min | 4 = 30 min | Net control marks a station that was not heard for this long. Heard are callsigns and DMR IDs of the event log, and what you mark by hand. |
 | Shortcuts | `shortcuts` | radio | 0 = Off<br>1 = Menu<br>2 = Menu and held | 2 = Menu and held | Where a digit runs what Tools > More tools > Shortcuts gave it: in the main menu, and also held on the main screens. A digit without a shortcut does what it always did. |
 | Zone by place | `zone_auto` | radio | 0 = Off<br>1 = Ask<br>2 = Switch | 0 = Off | When the radio comes into the area of a zone, given in Tools > More tools > Zone places: ask to use the zone, or switch to it by itself from the memory screen. It needs the GPS or an own position. |
+| Battery log | `battery_log` | ui | 0 = Off<br>1 = On | 0 = Off | Writes the time, the voltage and the charge to /log/battery.csv each minute. The page Battery shows the last day without it. |
+| QR code | `qr_content` | ui | 0 = Position<br>1 = Map link<br>2 = Callsign<br>3 = DMR ID<br>4 = Channel | 0 = Position | What the page QR code shows for the camera of a phone. Map link opens openstreetmap.org at the position. Nothing is transmitted. |
+| Audio peaks | `spectrum_peaks` | ui | 0 = Off<br>1 = On | 1 = On | The page Audio spectrum also shows the highest level of the last moments of each frequency. |
 
 ## Settings > System Fusion
 
@@ -518,6 +537,14 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Entry | Key | Section | Values | Default | Meaning |
 |---|---|---|---|---|---|
 | Network | `net_way` | storage | 0 = Radio<br>1 = PC | 0 = Radio | How the network tools of the radio reach others. Radio: other stations over DMR and M17 data, which TRANSMITS. PC: through the USB port, if the PC lets the radio use its network. |
+
+## Tools > More tools > Lone worker
+
+| Entry | Key | Section | Values | Default | Meaning |
+|---|---|---|---|---|---|
+| Ask after | `lone_time` | radio | 0 = Off<br>1 = 5 min<br>2 = 10 min<br>3 = 15 min<br>4 = 30 min<br>5 = 45 min<br>6 = 1 hour<br>7 = 2 hours | 0 = Off | Timer for somebody alone: after this time without a key or the PTT the radio asks for one, then counts down, then sounds the alarm. Not with the knob off. |
+| Answer in | `lone_answer` | radio | 0 = 30 s<br>1 = 1 min<br>2 = 2 min<br>3 = 5 min | 1 = 1 min | Time for the answer, with a beep every 5 s. After it 30 s are counted down on the whole screen, with a beep each second. |
+| Alarm (TX) | `lone_alarm` | radio | 0 = Siren only<br>1 = DMR emergency<br>2 = APRS emergency | 0 = Siren only | What the alarm does besides the siren. DMR: TRANSMITS the emergency, which has to be on in DMR Extras. APRS: TRANSMITS an SOS beacon each minute. Only while the radio is in that mode, on the channel in use, and where it may transmit. |
 
 ## Settings > NXDN
 
@@ -603,6 +630,7 @@ says, in the file, or with `rtxctl.py config set`.
 | USB Network > Web pages > About | `net_page_about` | storage | 0 = Off<br>1 = On | 0 = Off | Show the model, the firmware, the callsign and the number of guests on the web page. |
 | USB Network > Writing | `net_write` | storage | 0 = Nobody<br>1 = Password<br>2 = Everyone | 1 = Password | In the chat room and on the board of the web page. Password: who knows it. Everyone: EVERYONE ON THE NETWORK reads and writes there without the password. Nobody can transmit or change the radio with it. |
 | USB Network > By radio > Writing | `net_air_write` | storage | 0 = Nobody<br>1 = Password<br>2 = Everyone | 0 = Nobody | As Writing of USB Network, for stations that open the web page by radio. Each page they open is transmitted. |
+| USB Network > Read password | `net_read_password` | storage | text, up to 20 characters | empty | A second password for others, 6 to 20 characters: who logs in with it sees what the password shows, and changes nothing. It counts only while Password is set. Empty: there is none. |
 | USB Network > Command line | `net_shell` | storage | 0 = Off<br>1 = Safe<br>2 = Password | 0 = Off | Take commands as text from the network, on port 23. It needs the password. Safe: the password itself is never sent. Password: it may also be sent as text, and EVERYONE WHO LISTENS CAN READ IT. By radio it only reads, and only with Answer on. |
 | USB Network > Group messages | `net_chat` | storage | 0 = Off<br>1 = On | 0 = Off | Port 87 takes lines of text from everyone on the network and sends each to all the others, also to the chat of the web page. By radio only with Answer on: then the radio TRANSMITS BY ITSELF what others write. |
 | USB Network > By radio > While PC is on | `net_air_usb` | storage | 0 = PC<br>1 = Services<br>2 = Second ID | 0 = PC | Who answers other stations while USB Network is open. PC: the PC alone. Services: the radio on the ports of its services, the PC on all others. Second ID: the radio has a DMR ID of its own for this, also without the PC. Only with Answer on. |

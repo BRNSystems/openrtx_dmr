@@ -49,7 +49,7 @@ const NUMBERS = {
 
 export const ADDRESS_HINT = {
   dmr: 'DMR ID', m17: 'callsign, ALL for everybody',
-  station: 'DMR ID of the station, 16777215 for everybody', aprs: 'callsign, as N0CALL-7',
+  station: 'DMR ID or callsign of the station, 16777215 for everybody', aprs: 'callsign, as N0CALL-7',
   ric: 'RIC, 0 to 2097151', rtty: 'station ID, 16777215 for everybody', none: '',
 };
 
@@ -66,7 +66,9 @@ export function plainText(text, kind) {
 export function messageProblem(kind, address, text) {
   const addr = address.trim();
   const number = NUMBERS[kind.to];
-  if (number) {
+  if (kind.to === 'station' && !/^\d+$/.test(addr)) {
+    if (!/^[A-Za-z0-9/]{1,9}$/.test(addr)) return 'The recipient is a DMR ID or a callsign';
+  } else if (number) {
     if (!/^\d+$/.test(addr)) return `The recipient is a number: ${number.name}`;
     const v = Number(addr);
     if (v < number.min || v > number.max) return `${number.name}: ${number.min} to ${number.max}`;
@@ -91,7 +93,7 @@ export function buildMessage(kind, address, text) {
   if (problem) throw new Error(problem);
   const addr = address.trim();
   const body = bytesOf(plainText(text, kind));
-  if (NUMBERS[kind.to]) return concat(pack('BI', kind.id, Number(addr)), body);
+  if (NUMBERS[kind.to] && /^\d+$/.test(addr)) return concat(pack('BI', kind.id, Number(addr)), body);
   if (kind.to === 'none') return concat(pack('BI', kind.id, 0), body);
   return concat(pack('BI', kind.id, 0), bytesOf(addr.toUpperCase()), Uint8Array.of(0), body);
 }
