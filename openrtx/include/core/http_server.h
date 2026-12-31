@@ -14,6 +14,7 @@
 
 #include "core/http.h"
 #include "core/http_pages.h"
+#include "core/script_page.h"
 #include "core/tcp.h"
 
 #ifdef __cplusplus
@@ -62,6 +63,9 @@ struct httpConn {
 struct httpServer {
     struct httpAuth auth;
     struct httpConn conns[TCP_CONNS];
+    struct scriptPage *script;         ///< The script writing a page, or NULL.
+    const struct httpConn *scriptOf;   ///< For whom.
+    struct scriptError scriptError;    ///< Why the last one did not start.
     char token[HTTP_TOKEN_SIZE]; ///< Proves that a form is one of ours.
 };
 
@@ -72,6 +76,15 @@ struct httpServer {
  * @param random: a source of random numbers no one can predict.
  */
 void httpServer_init(struct httpServer *h, uint32_t (*random)(void));
+
+/**
+ * Free what a connection holds, if it holds anything. To be called when it
+ * is gone.
+ *
+ * @param h: the server.
+ * @param index: number of the connection.
+ */
+void httpServer_drop(struct httpServer *h, const size_t index);
 
 /**
  * A step of a connection. It takes the lock only where it touches the

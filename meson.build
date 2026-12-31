@@ -508,6 +508,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/file_browser.c',
              'openrtx/src/core/xfer.c',
              'openrtx/src/core/netcard.c',
+             'openrtx/src/core/script_page.c',
              'openrtx/src/core/net_board.c',
              'openrtx/src/core/net_action.c',
              'openrtx/src/core/http_pages.c',
@@ -693,6 +694,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/protocols/data/dmr_data.c',
                'openrtx/src/core/ncm.c',
                'openrtx/src/core/netcard.c',
+               'openrtx/src/core/script_page.c',
                'openrtx/src/core/net_board.c',
                'openrtx/src/core/net_action.c',
                'openrtx/src/core/http_pages.c',
@@ -2180,7 +2182,8 @@ http_test = executable('http_test',
 
 http_server_test = executable('http_server_test',
                               sources : unit_test_src + ['tests/unit/http_server.cpp'],
-                              kwargs  : unit_test_opts)
+                              kwargs  : unit_test_opts + {'cpp_args' : linux_cpp_args +
+                                ['-DEXAMPLES_DIR="' + meson.project_source_root() + '/scripts/examples/www"']})
 
 mtp_test = executable('mtp_test',
                       sources : unit_test_src + ['tests/unit/mtp.cpp'],

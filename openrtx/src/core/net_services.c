@@ -21,7 +21,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define RETRY_MS 1000 ///< Without memory, from one try to the next.
 #define CHARGEN_WIDTH 72
 #define CHARGEN_LINE (CHARGEN_WIDTH + 2)
 #define CHARGEN_FIRST ' '
@@ -68,7 +67,6 @@ struct netServer {
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t rngMutex = PTHREAD_MUTEX_INITIALIZER;
 static struct netServer *ns; ///< Under the mutex.
-static uint32_t triedAt;       ///< Host link thread: last lack of memory.
 
 uint32_t netServices_random(void)
 {
@@ -225,7 +223,7 @@ size_t netServices_poll(const uint32_t now, uint8_t *out, uint32_t *dstIp)
 /*
  * Get or free the memory.
  */
-static void allocate(const bool wanted, const uint32_t now)
+static void allocate(const bool wanted)
 {
     struct netServer *old = ns;
     struct netServer *fresh = NULL;
@@ -234,9 +232,6 @@ static void allocate(const bool wanted, const uint32_t now)
         return;
 
     if (wanted) {
-        if ((triedAt != 0) && ((now - triedAt) < RETRY_MS))
-            return;
-        triedAt = now;
         fresh = (struct netServer *)calloc(1, sizeof(*fresh));
         if (fresh == NULL)
             return;
@@ -244,10 +239,14 @@ static void allocate(const bool wanted, const uint32_t now)
         httpServer_init(&fresh->http, netServices_random);
     }
 
-    triedAt = 0;
     pthread_mutex_lock(&mutex);
     ns = fresh;
     pthread_mutex_unlock(&mutex);
+    if (old == NULL)
+        return;
+
+    for (size_t i = 0; i < TCP_CONNS; i++)
+        httpServer_drop(&old->http, i);
     free(old);
 }
 
@@ -300,7 +299,7 @@ bool netServices_run(const bool link, const uint32_t now)
 {
     bool more = false;
 
-    allocate(link && (state.settings.netServices != NET_SERVICES_OFF), now);
+    allocate(link && (state.settings.netServices != NET_SERVICES_OFF));
     if (ns == NULL)
         return false;
 
@@ -316,6 +315,8 @@ bool netServices_run(const bool link, const uint32_t now)
 
         if (isOpen && isHttp)
             more |= httpServer_run(&ns->http, i, c, &mutex, now);
+        else
+            httpServer_drop(&ns->http, i);
     }
 
     return more;

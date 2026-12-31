@@ -9,6 +9,8 @@
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <string>
 
 #include "core/cps.h"
@@ -639,6 +641,147 @@ TEST_CASE("The configuration page changes what it may", "[http_server]")
     REQUIRE(post("c=nothing") == 400);
     REQUIRE(post("c=raw&v=99") >= 400);
     REQUIRE(std::string(state.settings.netPassword) == PASSWORD);
+}
+
+/// A script of the volume from the examples of the repository.
+static void copyExample(const std::string &name)
+{
+    std::ifstream in(std::string(EXAMPLES_DIR) + "/" + name);
+    REQUIRE(in.good());
+    writeFile("/www/" + name,
+              std::string(std::istreambuf_iterator<char>(in), {}));
+}
+
+TEST_CASE("Pages written by scripts", "[http_server]")
+{
+    Radio radio(1U << NET_PAGE_RUN, PASSWORD, true);
+    Browser b;
+    b.password = PASSWORD;
+    for (const char *name : { "now.rtx", "table.rtx", "tune.rtx" })
+        copyExample(name);
+
+    Answer a = b.get("/now.rtx");
+    REQUIRE(a.status == 200);
+    REQUIRE(a.complete);
+    REQUIRE(a.value("Content-Type") == "text/html; charset=utf-8");
+    REQUIRE(a.has("<h1>fm</h1><p>433500000 Hz, "));
+    REQUIRE(a.has("volume"));
+
+    a = b.get("/table.rtx?of=7");
+    REQUIRE(a.has("value='7'"));
+    REQUIRE(a.has("10 x 7 = 70 <br>"));
+    a = b.get("/table.rtx?of=%22%3E%3Cb%3E%27%24n");
+    REQUIRE(a.status == 200);
+    REQUIRE(a.has("value='&#34;&#62;&#60;b&#62;&#39;$n'>"));
+    REQUIRE(a.value("Content-Security-Policy").find("default-src 'self'; ")
+            == 0);
+    REQUIRE(b.get("/table.rtx").has("Give a number"));
+
+    a = b.get("/tune.rtx?mhz=145.5");
+    REQUIRE(a.has("No: access denied"));
+    REQUIRE(state.channel.rx_frequency == 433500000);
+    const std::string token = a.body.substr(a.body.find("name=t value=") + 13,
+                                            16);
+    a = b.request("POST", "/tune.rtx", "t=" + token + "&mhz=145.5");
+    REQUIRE(a.has("Tuned to 145.5 MHz"));
+    REQUIRE(state.channel.rx_frequency == 145500000);
+    REQUIRE(b.request("POST", "/tune.rtx", "mhz=145.6").status == 403);
+    state.settings.netChange = 0;
+    REQUIRE(b.request("POST", "/tune.rtx", "t=" + token + "&mhz=145.6").status
+            == 403);
+    REQUIRE(state.channel.rx_frequency == 145500000);
+
+    const Answer head = b.request("HEAD", "/now.rtx");
+    REQUIRE(head.status == 200);
+    REQUIRE(head.body == "");
+}
+
+TEST_CASE("Page scripts have limits", "[http_server]")
+{
+    Radio radio(1U << NET_PAGE_RUN, PASSWORD, true);
+    Browser b;
+    b.password = PASSWORD;
+    state.settings.scriptTx = 1;
+    state.settings.scriptTxLow = 1;
+    state.settings.scriptTxHigh = 1000000000;
+
+    // Nothing transmits, whatever the scripts of the radio may
+    writeFile("/www/send.rtx", "TRY ptt 1\nECHO a:$error\n"
+                               "TRY sms 1 x\nECHO b:$error\n"
+                               "TRY cw x\nECHO c:$error\n"
+                               "TRY config set script_tx=1\nECHO d:$error\n"
+                               "TRY rec start\nECHO e:$error\n"
+                               "LOG x\nNOTIFY y\nBEEP\npower 5000\n"
+                               "ECHO not here\n");
+    writeFile("/www/token.rtx", "ECHO $form.token");
+    const std::string token = b.get("/token.rtx").body.substr(0, 16);
+    Answer a = b.request("POST", "/send.rtx", "t=" + token);
+    for (const char *line : { "a:", "b:", "c:", "d:", "e:" })
+        REQUIRE(a.has(std::string(line) + "access denied\n"));
+    REQUIRE(a.has("<p>Line 14: access denied"));
+    REQUIRE_FALSE(a.has("not here"));
+
+    writeFile("/www/ever.rtx", "SET a = 1\nWHILE ($a)\nSET a = 2\nEND\n");
+    a = b.get("/ever.rtx");
+    REQUIRE(a.status == 200);
+    REQUIRE(a.has("The script takes too long"));
+    writeFile("/www/handler.rtx", "ECHO x\nON message\nECHO y\nEND\n");
+    REQUIRE(b.get("/handler.rtx").has("The script takes too long"));
+
+    writeFile("/www/long.rtx", "LOOP\nECHO " + std::string(60, 'x')
+                                   + "\nEND\n");
+    a = b.get("/long.rtx");
+    REQUIRE(a.has("The page is too long"));
+    REQUIRE(a.body.size() < 17000);
+
+    writeFile("/www/wrong.rtx", "ECHO a\nECHO $<b>\n");
+    a = b.get("/wrong.rtx");
+    REQUIRE(a.status == 500);
+    REQUIRE(a.has("Line 2: "));
+
+    writeFile("/www/wait.rtx", "ECHO a\nDELAY 1\nECHO b\n");
+    REQUIRE(b.get("/wait.rtx").body == "a\nb\n");
+}
+
+TEST_CASE("One page script at a time", "[http_server]")
+{
+    Radio radio(1U << NET_PAGE_RUN, PASSWORD);
+    Browser b;
+    b.password = PASSWORD;
+    writeFile("/www/wait.rtx", "ECHO a\nDELAY 5\nECHO b\n");
+    REQUIRE(b.get("/wait.rtx").status == 200);
+
+    {
+        NetClient first(80);
+        first.write("GET /wait.rtx HTTP/1.1\r\nHost: 12.255.255.1\r\n"
+                    + b.credentials("GET", "/wait.rtx") + "\r\n");
+        first.wait(100);
+        REQUIRE_FALSE(first.closed);
+        REQUIRE(b.get("/wait.rtx").status == 503);
+        first.wait(10000);
+        REQUIRE(parse(first).body == "a\nb\n");
+        first.close();
+    }
+    REQUIRE(b.get("/wait.rtx").status == 200);
+}
+
+TEST_CASE("Page scripts are private, and only those of /www", "[http_server]")
+{
+    writeFile("/www/token.rtx", "ECHO x");
+    writeFile("/scripts/one.rtx", "ECHO hello");
+    Browser b;
+    {
+        Radio radio(1U << NET_PAGE_RUN);
+        REQUIRE(b.get("/token.rtx").status == 403);
+    }
+    Radio radio(1U << NET_PAGE_RUN, PASSWORD);
+    REQUIRE(b.get("/token.rtx").status == 401);
+    b.password = PASSWORD;
+    REQUIRE(b.get("/token.rtx").body == "x\n");
+    for (const char *uri : { "/scripts/one.rtx", "/../scripts/one.rtx",
+                             "/%2e%2e/scripts/one.rtx", "/none.rtx",
+                             "/token.rtx/", "/radio/token.rtx" })
+        REQUIRE(b.get(uri).status == 404);
 }
 
 TEST_CASE("Channels, whatever their names", "[http_server]")

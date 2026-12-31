@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# http://12.255.255.1/tune.rtx: change the frequency from the browser. Needs
+# "Page may change" on the radio. The token shows that the form is ours.
+
+ECHO <!DOCTYPE html><title>Tune</title>
+IF ($form.mhz != "")
+IF freq $form.mhz
+ECHO <p>Tuned to $form.mhz MHz
+ELSE
+ECHO <p>No: $error
+END
+END
+ECHO <form method=post>
+ECHO <input type=hidden name=t value=$form.token>
+ECHO <input name=mhz placeholder=433.500> <button>Tune</button></form>

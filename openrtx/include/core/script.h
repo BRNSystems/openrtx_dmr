@@ -194,6 +194,15 @@ struct script_ops {
      * @param ms: length.
      */
     void (*signal)(void *ctx, int32_t hz, int32_t ms);
+
+    /**
+     * Read a value of the request a web page is made for, $form.NAME.
+     *
+     * @param ctx: ctx of the step.
+     * @param name: its name.
+     * @param value: filled with it, "" without one.
+     */
+    void (*form)(void *ctx, const char *name, struct scriptValue *value);
 };
 
 /**

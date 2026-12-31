@@ -43,6 +43,8 @@ enum httpContent {
     CONTENT_NOTE = 0, ///< The status in words.
     CONTENT_PAGE,     ///< Rows of a route.
     CONTENT_FILE,
+    CONTENT_SCRIPT,   ///< Written by a script.
+    CONTENT_FAILED,   ///< The script that does not compile.
     CONTENT_REDIRECT, ///< To the page after a form, or to a directory.
 };
 
@@ -92,6 +94,16 @@ void httpServer_init(struct httpServer *h, uint32_t (*random)(void))
     const unsigned long high = random();
     const unsigned long low = random();
     sniprintf(h->token, sizeof(h->token), "%08lx%08lx", high, low);
+}
+
+void httpServer_drop(struct httpServer *h, const size_t index)
+{
+    if (h->scriptOf != &h->conns[index])
+        return;
+
+    scriptPage_free(h->script);
+    h->script = NULL;
+    h->scriptOf = NULL;
 }
 
 static bool hasPassword(void)
@@ -388,32 +400,92 @@ static uint16_t decideFile(struct httpConn *hc)
 }
 
 /*
+ * Whether the request may change something.
+ */
+static bool mayChange(const struct httpConn *hc)
+{
+    return hasPassword() && (hc->auth == HTTP_AUTH_OK)
+        && (state.settings.netChange != 0);
+}
+
+/*
+ * A page a script writes. The form or the query is still to be read.
+ */
+static uint16_t decideScript(struct httpServer *h, struct httpConn *hc,
+                             const char *form, const uint32_t now)
+{
+    char path[FS_PATH_MAX + 1];
+    const char *query = hc->target + hc->query;
+    const bool isPost = (hc->method == HTTP_POST);
+
+    if (httpPages_allowed(NET_PAGE_RUN) == false)
+        return 404;
+    if (hasPassword() == false)
+        return 403;
+    if (isFull(hc) == false)
+        return 401;
+
+    const uint16_t refused = isPost ? checkForm(h, hc, form) : 0;
+    if (refused != 0)
+        return refused;
+    const uint16_t status = decideFile(hc);
+    if (status != 200)
+        return status;
+
+    hc->content = CONTENT_SCRIPT;
+    if (hc->method == HTTP_HEAD)
+        return 200;
+    if (h->script != NULL)
+        return 503;
+
+    const struct scriptPageRequest request = {
+        .form = isPost ? form : query,
+        .token = h->token,
+        .len = isPost ? hc->bodyLen : strlen(query),
+        .changes = isPost && mayChange(hc),
+    };
+    memset(&h->scriptError, 0x00, sizeof(h->scriptError));
+    volumePath(hc, path);
+    const int ret = scriptPage_start(&h->script, path, &request, now,
+                                     &h->scriptError);
+    if (ret == 0) {
+        h->scriptOf = hc;
+        return 200;
+    }
+
+    hc->content = CONTENT_FAILED;
+    return (ret == -ENOMEM) ? 503 : 500;
+}
+
+static bool isScript(const char *path)
+{
+    const char *type = strrchr(path, '.');
+
+    return (type != NULL) && (strcasecmp(type, SCRIPT_TYPE) == 0);
+}
+
+/*
  * A page of the user's: a file of /www, of a directory its index.html.
  */
 static uint16_t decideOwn(struct httpConn *hc)
 {
     const size_t len = strlen(hc->target);
-    const bool isRoot = (len == 1);
 
     if (httpPages_allowed(NET_PAGE_WWW) == false)
         return 404;
     if (isFull(hc) == false)
         return 401;
 
-    if (hc->target[len - 1] == '/') {
-        if ((len + sizeof(INDEX_FILE)) > sizeof(hc->target))
-            return 404;
-        memcpy(hc->target + len, INDEX_FILE, sizeof(INDEX_FILE));
-    }
-    const char *type = strrchr(hc->target, '.');
-    const uint16_t status = ((type != NULL)
-                             && (strcasecmp(type, SCRIPT_TYPE) == 0)) ?
-                                404 :
-                                decideFile(hc);
-    // For the page of the radio in its place
-    if (isRoot && (status == 404))
-        hc->target[1] = '\0';
+    if (hc->target[len - 1] != '/')
+        return decideFile(hc);
+    if ((len + sizeof(INDEX_FILE)) > sizeof(hc->target))
+        return 404;
 
+    memcpy(hc->target + len, INDEX_FILE, sizeof(INDEX_FILE));
+    const uint16_t status = decideFile(hc);
+    // For the page of the radio in its place
+    if (status == 404)
+        hc->target[len] = '\0';
     return status;
 }
 
@@ -505,6 +577,8 @@ static void decide(struct httpServer *h, struct httpConn *hc, const char *form,
     if (strncmp(hc->target, OWN_PATH, sizeof(OWN_PATH) - 1) == 0) {
         hc->route = httpPages_find(hc->target + sizeof(OWN_PATH) - 1);
         hc->status = decideRoute(h, hc, form, now);
+    } else if (isScript(hc->target)) {
+        hc->status = decideScript(h, hc, form, now);
     } else if (hc->method == HTTP_POST) {
         hc->status = 405;
     } else {
@@ -515,7 +589,7 @@ static void decide(struct httpServer *h, struct httpConn *hc, const char *form,
             hc->status = 200;
         }
     }
-    if (hc->status >= 400)
+    if ((hc->status >= 400) && (hc->content != CONTENT_FAILED))
         hc->content = CONTENT_NOTE;
 }
 
@@ -597,9 +671,12 @@ static void putHeader(struct httpServer *h, const struct httpConn *hc,
         if (hc->route != NULL)
             http_put(t, "Content-Disposition: attachment\r\n");
     } else {
-        http_put(t, "Content-Security-Policy: default-src 'none'; "
-                    "style-src 'unsafe-inline'; form-action 'self'; "
-                    "frame-ancestors 'none'; base-uri 'none'\r\n");
+        // Also where a script writes a value in a wrong place no code runs
+        http_printf(t,
+                    "Content-Security-Policy: default-src %s; "
+                    "style-src 'self' 'unsafe-inline'; form-action 'self'; "
+                    "frame-ancestors 'none'; base-uri 'none'\r\n",
+                    (hc->content == CONTENT_SCRIPT) ? "'self'" : "'none'");
     }
 
     if (hc->status == 401)
@@ -621,6 +698,17 @@ static void putNote(const struct httpConn *hc, struct httpText *t)
     http_printf(t, "<!DOCTYPE html><title>%s</title><p>%s", reason->reason,
                 closed ? "Set a network password on the radio first." :
                          reason->text);
+}
+
+static void putFailure(const struct httpServer *h, struct httpText *t)
+{
+    const struct scriptError *error = &h->scriptError;
+
+    http_put(t, "<!DOCTYPE html><title>Script</title><p>");
+    if (error->line > 0)
+        http_printf(t, "Line %u: ", error->line);
+    http_putEscaped(t, (error->text != NULL) ? error->text :
+                                               "No memory for the script now");
 }
 
 /*
@@ -683,8 +771,7 @@ static bool fillPage(const struct httpServer *h, struct httpConn *hc,
         .path = path,
         .token = h->token,
         .full = isFull(hc),
-        .changes = hasPassword() && (hc->auth == HTTP_AUTH_OK)
-                && (state.settings.netChange != 0),
+        .changes = mayChange(hc),
     };
 
     if (hc->route->root != NULL)
@@ -777,6 +864,11 @@ static int fill(struct httpServer *h, struct httpConn *hc, const uint32_t now,
             return fillPage(h, hc, t);
         case CONTENT_FILE:
             return fillFile(hc, t);
+        case CONTENT_SCRIPT:
+            return scriptPage_fill(h->script, t, now);
+        case CONTENT_FAILED:
+            putFailure(h, t);
+            return 1;
         case CONTENT_NOTE:
             putNote(hc, t);
             return 1;
@@ -790,13 +882,16 @@ static int fill(struct httpServer *h, struct httpConn *hc, const uint32_t now,
  *
  * @return true if the buffer is ours to fill.
  */
-static bool prepare(struct httpServer *h, struct httpConn *hc,
+static bool prepare(struct httpServer *h, const size_t index,
                     struct tcpConn *c, const uint32_t now)
 {
+    struct httpConn *hc = &h->conns[index];
+
     if (c->fresh) {
         if (c->state == TCP_SYN_RECEIVED)
             return false;
         c->fresh = false;
+        httpServer_drop(h, index);
         memset(hc, 0x00, sizeof(*hc));
         hc->state = HTTP_REQUEST;
         hc->since = now;
@@ -829,7 +924,7 @@ bool httpServer_run(struct httpServer *h, const size_t index,
     struct httpConn *hc = &h->conns[index];
 
     pthread_mutex_lock(mutex);
-    const bool ready = prepare(h, hc, c, now);
+    const bool ready = prepare(h, index, c, now);
     pthread_mutex_unlock(mutex);
     if (ready == false)
         return false;
@@ -844,8 +939,10 @@ bool httpServer_run(struct httpServer *h, const size_t index,
         .size = TCP_BLOCK,
     };
     const int ret = fill(h, hc, now, &t);
-    if (ret != 0)
+    if (ret != 0) {
         hc->state = HTTP_IDLE;
+        httpServer_drop(h, index);
+    }
 
     pthread_mutex_lock(mutex);
     tcp_send(c, t.len, ret == 1);
@@ -853,5 +950,6 @@ bool httpServer_run(struct httpServer *h, const size_t index,
         tcp_abort(c);
     pthread_mutex_unlock(mutex);
 
-    return ret == 0;
+    // A script that only waits has nothing to do at once
+    return (ret == 0) && (t.len > 0);
 }
