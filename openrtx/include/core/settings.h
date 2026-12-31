@@ -376,8 +376,8 @@ typedef struct
             fmAdmit        : 2;          // enum fmAdmit
     uint8_t standby        : 2,          // enum standbyMode, knob at off
             standbyTime    : 2,          // enum standbyTime
-            standbyTx      : 1,          // Standby may transmit
-            _reservedSb1   : 3;
+            standbyTx      : 2,          // enum standbyTx
+            _reservedSb1   : 2;
 #ifdef CONFIG_SCRIPT
     uint8_t scriptTx       : 1,          // Scripts may transmit
             scriptBoot     : 1,          // Scripts start at power-on
@@ -386,6 +386,9 @@ typedef struct
     uint32_t scriptTxLow;                // Lowest TX frequency of scripts, Hz
     uint32_t scriptTxHigh;               // Highest
 #endif
+    uint8_t rxSave         : 2,          // enum rxSave, low power watch
+            rxSaveSleep    : 2,          // enum rxSaveSleep
+            _reservedRs1   : 4;
 #ifdef CONFIG_NET_SERVICES
     uint8_t netServices    : 2,          // enum netServices, on USB Network
             netChange      : 1,          // The web page may change things
@@ -555,7 +558,7 @@ enum recMinFree
  */
 enum keyAction
 {
-    KEY_ACTION_DEFAULT = 0, ///< Voice prompt replay, summary or messages.
+    KEY_ACTION_DEFAULT = 0, ///< Messages, or with voice its replay.
     KEY_ACTION_NONE,        ///< Nothing.
     KEY_ACTION_SCAN,        ///< Start or stop a scan, as '*'.
     KEY_ACTION_AB,          ///< Swap the A and B sides, as MONI+'*'.
@@ -760,6 +763,7 @@ enum blackout
     BLACKOUT_OFF = 0,  ///< LEDs and backlight as usual.
     BLACKOUT_LEDS,     ///< The TX/RX LEDs stay dark.
     BLACKOUT_SCREEN,   ///< Dark LEDs, and RX/TX do not wake the backlight.
+    BLACKOUT_ALL,      ///< Dark and silent, as in standby, core/standby.h.
     BLACKOUT_MODES,    ///< Number of choices, not a choice.
 };
 
@@ -770,6 +774,37 @@ enum standbyMode {
     STANDBY_MODE_OFF = 0, ///< The radio powers down.
     STANDBY_MODE_ON,      ///< It stays on, dark and silent.
     STANDBY_MODE_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * What standby may transmit.
+ */
+enum standbyTx {
+    STANDBY_TX_OFF = 0, ///< Nothing.
+    STANDBY_TX_ALL,     ///< Everything.
+    STANDBY_TX_REPLIES, ///< Answers to what it receives, nothing else.
+    STANDBY_TX_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * When the receiver sleeps between looks at a quiet channel, core/rx_watch.h.
+ */
+enum rxSave {
+    RX_SAVE_OFF = 0, ///< Never.
+    RX_SAVE_STANDBY, ///< In standby: with the knob off, or dark.
+    RX_SAVE_ALWAYS,  ///< With the knob on too.
+    RX_SAVE_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * How long it sleeps between two looks.
+ */
+enum rxSaveSleep {
+    RX_SAVE_200MS = 0, ///< 0.2 s.
+    RX_SAVE_500MS,     ///< 0.5 s.
+    RX_SAVE_1S,        ///< 1 s.
+    RX_SAVE_2S,        ///< 2 s.
+    RX_SAVE_SLEEP_NUM, ///< Number of choices, not a choice.
 };
 
 /**

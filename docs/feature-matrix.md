@@ -20,45 +20,51 @@ Repos: **RF** RadioFoundry, **DB2OE** OpenRTX DB2OE fork, **TA8** TA8BMO,
 radio. Costs are **estimates** unless marked measured. Mod: needs the M17
 hardware mod.
 
+This was the planning document. The columns "In our base" (section 1) and
+"Notes" (section 4) say what is built, checked against the code on
+2026-12-31. The costs and the comparisons are those of the plan. How to use
+what is built is in [guide/](guide/README.md); what was tried on a radio is in
+[guide/limits.md](guide/limits.md).
+
 ## 1. Inventory
 
 | Feature | Best source | Evidence | Status there | 5/10 | In our base | What we learn | Our approach | Flash / RAM / CPU (est.) | Mod | Risk |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Full backup and restore incl. calibration and SPI flash | DB2OE (qRTX) | DB2OE `README.md` "With a PC (USB)" | works | both | partial: upstream `core/backup.c` (xmodem), host link | Back up calibration and the TYT codeplug before any flash; restore on a version downgrade | Host-link commands to read SPI flash and security registers; `rtxctl.py backup/restore` | 3 KB / 0.5 KB / – | no | low |
-| Build and size report | ours | `arm-miosix-eabi-size -A` | – | both | no | – | `scripts/size_report.py` comparing against a stored baseline per target | 0 | no | low |
-| RSSI in dBm, calibrated per band; squelch in dBm | DB2OE | `README.md` "Radio, display and operation" | works (one radio) | both | RSSI raw −137 dBm offset; squelch in 16 steps | Per-band offset table; squelch set on the same scale as the meter | Calibration offset per band in settings (appended); squelch level → dBm; host-link readout | 1 KB / 8 B / – | no | low |
-| DCS (CDCSS) encode/decode | RF | `drivers/rf/at1846s/at1846s.c:369-467`, `subaudio.c` | works (RF boards) | both | **yes, committed** `3fd68055`..`a43fdc5f`, untested | Register use, bit reversal | Done; **needs clean-room review** (written while reading RF code) and radio test | 1.3 KB measured / 0 / – | no | med |
-| CTCSS/DCS tail elimination | DB2OE, RF | DB2OE `README.md` FM; RF `at1846s.c` `at1846s_tx_tail()` | exp | both | no | Phase reversal / turn-off code at TX end | OpMode_FM sends 120°/180° reversal or DCS turn-off for ≈ 200 ms before PA off | 0.5 KB / – / – | no | low |
-| Channel / bank / VFO scan | DB2OE, RF, TA8 | DB2OE README "Scan"; RF `core/radio/radio_sm.c` | works | both | `rtxStatus.scan` bit only | Stop on squelch, resume timers, skip | UI-thread scan engine stepping `state.channel` through `sync_rtx` | 3 KB / 0.3 KB / low | no | low |
-| Dual watch (A/B), fast switching | UV390 | `uiDualScreen.c:150-157`, README "Row watch" | exp | both | no | Peek every 1.5 s after 3 s quiet; "switch" vs "stay" | Scan engine with two entries; second VFO in UI state | 2 KB / 0.2 KB / low | no | med (DMR sync time) |
-| Second VFO (A/B) | TA8 | README v2.0.2 "VFO A and VFO B each keep their own mode" | works | both | no | Per-VFO mode | `channel_t vfoB` stored after the settings block (append) | 1 KB / 64 B / – | no | low |
-| Band scope / spectrum | PH, TW, RT3S | PH README; TW `uiSpectrum.c`; RT3S README "VFO band scope" | works (TW, RT3S); PH sweep is dev-only host call (`spectrum.c:1-17`) | both | no | Retune + RSSI read per bin; bounded busy time; peak hold, strongest marker, re-centre | Screen that sweeps N bins around the VFO with AT1846S retune and RSSI, in the rtx thread as an OpMode `SCOPE` | 4 KB / 0.5 KB (bins on heap) / med | no | med |
-| Waterfall under the scope | TW | README "Spectrum and waterfall" | works | both | no | Colour history | Optional rows on the framebuffer | 1 KB / 0 / low | no | low |
-| Fox hunt (RSSI tone, max hold, GPS of max) | RT3S | README "Fox-hunt mode" | works | both | no | Beep pitch from RSSI, max-hold | RSSI screen with pitch beep; GPS fix of maximum if GPS | 1.5 KB / 32 B / – | no | low |
-| TX statistics (power, voltage, temperature) | PH, TW | PH README "TA2TWC screens" | works | both | no | What to show during TX | TX screen line with V, set power, TX time | 0.5 KB / – / – | no | low |
-| Files in SPI flash: text, voice recorder (rec/play/TX) | user idea; none of the references | – | – | both | no (inbox is a fixed region) | – | File system on the NVM API; Codec2 / AMBE frames stored as received; [specs/flash-files.md](specs/flash-files.md) | 15 KB / 2 KB / low | no | med (flash layout, library choice) |
-| Event log / Last heard in flash | RT3S, DB2OE | RT3S README "Event log"; DB2OE "Last Heard log" | works / exp | both | no (inbox only) | Fields, flash wear | Ring in SPI flash next to the inbox, after the flash-layout question is settled | 3 KB / 0.3 KB / – | no | med (flash layout) |
-| GPX track log | RT3S | README "GPS track log to GPX" | works | G models | no | – | Points in SPI flash ring; host link exports GPX | 2 KB / 0.2 KB / – | no | low |
-| APRS RX on stock radios | RT3S | `aprsRx.c:5`, `i2s.c:133-184` | works | both | mod only (`CONFIG_DATA_RX`) | FM audio on I2S3 at 8 kHz | `stm32_i2s` input as `SOURCE_RTX` on stock builds; reuse our AFSK demodulator | 1 KB / I2S buffers 1 KB / med | **no** | med |
-| RTTY, POCSAG, CW, DTMF RX on stock radios | RT3S (DTMF/CW) | README "DTMF and CW decoders" | works | both | mod only | as above | as above, per mode | ≈ 0 / – / – | no | med |
-| SSTV RX | RT3S | `sstvRx.h:2-10` (Robot 36/72, Martin, Scottie, PD) | works | both | TX Martin M1 only | 8 kHz FM audio suffices; VIS detection; re-time on sync | Own decoder in `protocols/SSTV`, Martin M1 and Robot 36 first, scaled to 160 × 128 | 6 KB / 8 KB heap / high | no | med |
-| HR_C6000 symbol TX (4FSK from the chip) | RF, DB2OE | RF `modem-hrc6000.md` 10.3; DB2OE `C6000_symbols.h` | works (RF, DB2OE one radio) | both | no | Slot timing, deviation scaling | `C6000Symbols` audio output driver behind `CONFIG_HRC6000_SYMBOLS` | 2 KB / 0.6 KB / low | no | med |
-| HR_C6000 FM copy RX (baseband without the mod) | RF | `modem-hrc6000.md` 10.6; `hardware-mduv380.md` 3.1 | works (Plus 10 W, P25/NXDN) | 10 W measured | no | 8 kHz, 0-2.75 kHz flat, chip stays in FM | `C6000FmCopy` audio input driver behind `CONFIG_HRC6000_FMCOPY` | 2 KB / 1 KB / low | no | med |
-| M17 on stock radios (chip modem TX + FM copy RX + I2S mic) | DB2OE, RF | DB2OE README M17; RF 10.3/10.6 | exp | both | mod only | Measured EVM; calibration ≥ 204 issue | M17 OpMode on the two drivers above; mic over I2S as DMR does today | 0.5 KB / – / – | no | high |
-| YSF on stock radios | RF | `ysf-air.md`, modem 10.3 (C4FM target /0.946) | works (RF) | both | mod only (`CONFIG_YSF`) | C4FM deviation correction | YSF OpMode on the drivers above | 0.5 KB / – / – | no | high |
-| M17 destinations, link/unlink/ECHO/INFO | DB2OE | README M17 "Destinations" | exp | both | no | Reflector commands in the M17 destination | Destination list in settings (append), ui | 3 KB / 0.3 KB / – | mod (or stock above) | low |
-| M17 BERT | DB2OE | README M17 "BERT" | works | both | no | Spec BERT pattern | protocols/M17 BERT frames + test page | 2 KB / – / – | as M17 | low |
+| Full backup and restore incl. calibration and SPI flash | DB2OE (qRTX) | DB2OE `README.md` "With a PC (USB)" | works | both | yes: [spec](specs/backup-restore.md) | Back up calibration and the TYT codeplug before any flash; restore on a version downgrade | Host-link commands to read SPI flash and security registers; `rtxctl.py backup/restore` | 3 KB / 0.5 KB / – | no | low |
+| Build and size report | ours | `arm-miosix-eabi-size -A` | – | both | yes: [spec](specs/size-report.md) | – | `scripts/size_report.py` comparing against a stored baseline per target | 0 | no | low |
+| RSSI in dBm, calibrated per band; squelch in dBm | DB2OE | `README.md` "Radio, display and operation" | works (one radio) | both | yes: [spec](specs/rssi-squelch-dbm.md) | Per-band offset table; squelch set on the same scale as the meter | Calibration offset per band in settings (appended); squelch level → dBm; host-link readout | 1 KB / 8 B / – | no | low |
+| DCS (CDCSS) encode/decode | RF | `drivers/rf/at1846s/at1846s.c:369-467`, `subaudio.c` | works (RF boards) | both | yes: [spec](specs/dcs.md); not tried with a signal | Register use, bit reversal | Done; **needs clean-room review** (written while reading RF code) and radio test | 1.3 KB measured / 0 / – | no | med |
+| CTCSS/DCS tail elimination | DB2OE, RF | DB2OE `README.md` FM; RF `at1846s.c` `at1846s_tx_tail()` | exp | both | yes, without phase reversal: [spec](specs/tone-tail.md); not tried on the air | Phase reversal / turn-off code at TX end | OpMode_FM sends 120°/180° reversal or DCS turn-off for ≈ 200 ms before PA off | 0.5 KB / – / – | no | low |
+| Channel / bank / VFO scan | DB2OE, RF, TA8 | DB2OE README "Scan"; RF `core/radio/radio_sm.c` | works | both | yes: [spec](specs/scan.md) | Stop on squelch, resume timers, skip | UI-thread scan engine stepping `state.channel` through `sync_rtx` | 3 KB / 0.3 KB / low | no | low |
+| Dual watch (A/B), fast switching | UV390 | `uiDualScreen.c:150-157`, README "Row watch" | exp | both | yes: [spec](specs/dual-watch.md) | Peek every 1.5 s after 3 s quiet; "switch" vs "stay" | Scan engine with two entries; second VFO in UI state | 2 KB / 0.2 KB / low | no | med (DMR sync time) |
+| Second VFO (A/B) | TA8 | README v2.0.2 "VFO A and VFO B each keep their own mode" | works | both | yes: [spec](specs/dual-watch.md) | Per-VFO mode | `channel_t vfoB` stored after the settings block (append) | 1 KB / 64 B / – | no | low |
+| Band scope / spectrum | PH, TW, RT3S | PH README; TW `uiSpectrum.c`; RT3S README "VFO band scope" | works (TW, RT3S); PH sweep is dev-only host call (`spectrum.c:1-17`) | both | yes: [spec](specs/band-scope.md) | Retune + RSSI read per bin; bounded busy time; peak hold, strongest marker, re-centre | Screen that sweeps N bins around the VFO with AT1846S retune and RSSI, in the rtx thread as an OpMode `SCOPE` | 4 KB / 0.5 KB (bins on heap) / med | no | med |
+| Waterfall under the scope | TW | README "Spectrum and waterfall" | works | both | yes: [spec](specs/band-scope.md) | Colour history | Optional rows on the framebuffer | 1 KB / 0 / low | no | low |
+| Fox hunt (RSSI tone, max hold, GPS of max) | RT3S | README "Fox-hunt mode" | works | both | yes: [spec](specs/fox-hunt.md) | Beep pitch from RSSI, max-hold | RSSI screen with pitch beep; GPS fix of maximum if GPS | 1.5 KB / 32 B / – | no | low |
+| TX statistics (power, voltage, temperature) | PH, TW | PH README "TA2TWC screens" | works | both | yes, without temperature: [spec](specs/tx-status.md) | What to show during TX | TX screen line with V, set power, TX time | 0.5 KB / – / – | no | low |
+| Files in SPI flash: text, voice recorder (rec/play/TX) | user idea; none of the references | – | – | both | yes: [spec](specs/flash-files.md), [recorder](specs/voice-recorder.md) | – | File system on the NVM API; Codec2 / AMBE frames stored as received; [specs/flash-files.md](specs/flash-files.md) | 15 KB / 2 KB / low | no | med (flash layout, library choice) |
+| Event log / Last heard in flash | RT3S, DB2OE | RT3S README "Event log"; DB2OE "Last Heard log" | works / exp | both | yes: [spec](specs/event-log.md) | Fields, flash wear | Ring in SPI flash next to the inbox, after the flash-layout question is settled | 3 KB / 0.3 KB / – | no | med (flash layout) |
+| GPX track log | RT3S | README "GPS track log to GPX" | works | G models | yes, files in `/gpx` | – | Points in SPI flash ring; host link exports GPX | 2 KB / 0.2 KB / – | no | low |
+| APRS RX on stock radios | RT3S | `aprsRx.c:5`, `i2s.c:133-184` | works | both | yes: [spec](specs/stock-rx-tap.md); not tried on a stock radio | FM audio on I2S3 at 8 kHz | `stm32_i2s` input as `SOURCE_RTX` on stock builds; reuse our AFSK demodulator | 1 KB / I2S buffers 1 KB / med | **no** | med |
+| RTTY, POCSAG, CW, DTMF RX on stock radios | RT3S (DTMF/CW) | README "DTMF and CW decoders" | works | both | RTTY and POCSAG: as APRS; no CW or DTMF decoder | as above | as above, per mode | ≈ 0 / – / – | no | med |
+| SSTV RX | RT3S | `sstvRx.h:2-10` (Robot 36/72, Martin, Scottie, PD) | works | both | yes: [spec](specs/sstv-rx.md); not tried on the air | 8 kHz FM audio suffices; VIS detection; re-time on sync | Own decoder in `protocols/SSTV`, Martin M1 and Robot 36 first, scaled to 160 × 128 | 6 KB / 8 KB heap / high | no | med |
+| HR_C6000 symbol TX (4FSK from the chip) | RF, DB2OE | RF `modem-hrc6000.md` 10.3; DB2OE `C6000_symbols.h` | works (RF, DB2OE one radio) | both | code behind flags that are off: [spec](specs/hrc6000-symbol-tx.md) | Slot timing, deviation scaling | `C6000Symbols` audio output driver behind `CONFIG_HRC6000_SYMBOLS` | 2 KB / 0.6 KB / low | no | med |
+| HR_C6000 FM copy RX (baseband without the mod) | RF | `modem-hrc6000.md` 10.6; `hardware-mduv380.md` 3.1 | works (Plus 10 W, P25/NXDN) | 10 W measured | code behind flags that are off: [spec](specs/hrc6000-fm-copy.md) | 8 kHz, 0-2.75 kHz flat, chip stays in FM | `C6000FmCopy` audio input driver behind `CONFIG_HRC6000_FMCOPY` | 2 KB / 1 KB / low | no | med |
+| M17 on stock radios (chip modem TX + FM copy RX + I2S mic) | DB2OE, RF | DB2OE README M17; RF 10.3/10.6 | exp | both | code behind `CONFIG_M17_CHIP`, off: [spec](specs/digital-on-stock.md) | Measured EVM; calibration ≥ 204 issue | M17 OpMode on the two drivers above; mic over I2S as DMR does today | 0.5 KB / – / – | no | high |
+| YSF on stock radios | RF | `ysf-air.md`, modem 10.3 (C4FM target /0.946) | works (RF) | both | code behind `CONFIG_YSF_CHIP`, off: [spec](specs/digital-on-stock.md) | C4FM deviation correction | YSF OpMode on the drivers above | 0.5 KB / – / – | no | high |
+| M17 destinations, link/unlink/ECHO/INFO | DB2OE | README M17 "Destinations" | exp | both | yes: [spec](specs/m17-extras.md) | Reflector commands in the M17 destination | Destination list in settings (append), ui | 3 KB / 0.3 KB / – | mod (or stock above) | low |
+| M17 BERT | DB2OE | README M17 "BERT" | works | both | yes: [spec](specs/m17-extras.md) | Spec BERT pattern | protocols/M17 BERT frames + test page | 2 KB / – / – | as M17 | low |
 | M17 late entry from LICH | DB2OE | README test status "late entry" | works | both | partial (upstream) | Rebuild LSF from LICH | Check upstream code first | 1 KB / – / – | as M17 | low |
-| Repeater shift, band plan | DB2OE | README FM "Repeater shift" | works | both | no | IARU regions | Shift + offset in VFO entry; band plan table | 1.5 KB / – / – | no | low |
+| Repeater shift, band plan | DB2OE | README FM "Repeater shift" | works | both | yes: [spec](specs/repeater-shift.md) | IARU regions | Shift + offset in VFO entry; band plan table | 1.5 KB / – / – | no | low |
 | 1750 Hz burst on a key | DB2OE | README FM | exp | both | yes (`toneEn`, hash key) | – | – | 0 | no | – |
-| 5-tone selcall | TA8, UV390 | TA8 README "5-Tone"; UV390 `fiveTone.c` | works | both | no | Standards ZVEI/CCIR | Tone sequence TX in CW-style OpMode; RX later via I2S | 2 KB / – / – | no | low |
-| D-STAR | TA8 (claim), MMDVM | TA8 README modes table; our `MDUV380_MODE_PLAN.md` 1 | claim (no source) | both | planned | – | As MODE_PLAN 1, on the chip modem (GMSK is not 4FSK: **TX via chip not possible**, analog path, mod only) | 25 KB / 20 KB heap / high | **yes** | high |
+| 5-tone selcall | TA8, UV390 | TA8 README "5-Tone"; UV390 `fiveTone.c` | works | both | yes: [spec](specs/selcall.md); not tried with another radio | Standards ZVEI/CCIR | Tone sequence TX in CW-style OpMode; RX later via I2S | 2 KB / – / – | no | low |
+| D-STAR | TA8 (claim), MMDVM | TA8 README modes table; our `MDUV380_MODE_PLAN.md` 1 | claim (no source) | both | no, spec only: [dstar.md](specs/dstar.md) | – | As MODE_PLAN 1, on the chip modem (GMSK is not 4FSK: **TX via chip not possible**, analog path, mod only) | 25 KB / 20 KB heap / high | **yes** | high |
 | P25 phase 1 | RF | `docs/spec/p25.md`; `hardware-mduv380.md` 3.1 | works (RF) | both | no | FM copy RX, IMBE | Needs an IMBE decoder: mbelib-neo (GPL-2.0+, library) — **ask user** | 30 KB / 15 KB / high | no | high |
 | NXDN | RF | `docs/spec/nxdn.md`; modem 10.5 | works (RF) | both | no | 2400 sym/s TX via chip, RX via FM copy | AMBE+2 already here (`lib/openambe`) | 15 KB / 5 KB / high | no | high |
-| DMRA AES-256 voice | AES | README "What it adds", "Status" | works | 10 W | no | OFB on AMBE parameters, MI via LFSR and Late-Entry | Optional `CONFIG_DMR_AES256`, off by default; key over host link | 6 KB / 0.5 KB / low | no | high (legal) |
+| DMRA AES-256 voice | AES | README "What it adds", "Status" | works | 10 W | no, spec only: [aes256.md](specs/aes256.md) | OFB on AMBE parameters, MI via LFSR and Late-Entry | Optional `CONFIG_DMR_AES256`, off by default; key over host link | 6 KB / 0.5 KB / low | no | high (legal) |
 | DMR SMS | UV390, RT3S | UV390 README (not interoperable); RT3S `dmrSms.c` | exp | both | **yes** (5 formats) | Interop pitfalls | – | – | no | – |
 | Satellites / Doppler | RT3S, OpenGD77 | RT3S `satellite.c` (from OpenGD77) | works | both | no | TLE propagation, Doppler steps | Later; large | 15 KB / 2 KB / med | no | med |
-| Home screens, analog S-meter, themes | TW, PH | TW README; PH `uiAnalogMeter.c` | works | both | no | Layout ideas | Optional large-frequency layout | 4 KB / – / – | no | low |
+| Home screens, analog S-meter, themes | TW, PH | TW README; PH `uiAnalogMeter.c` | works | both | home screens and themes: [spec](specs/home-screen.md); no analog meter | Layout ideas | Optional large-frequency layout | 4 KB / – / – | no | low |
 | Languages | TA8, PH | README | works | both | EN/ES only | – | Not planned | – | – | – |
 | Web flasher, phone link | TA8 | README "Link" | works | both | no | – | Out of scope (host tools) | – | – | – |
 | True dual receive | – | UV390 README:23-24 | impossible | – | – | Single AT1846S | Rejected | – | – | – |
@@ -94,7 +100,8 @@ hardware mod.
 
 ### Resources (measured base, budgets are estimates)
 
-Free today on `openrtx_mduv3x0p_mod` (`scripts/size_report.py`): flash
+What is free now: [memory-use.md](memory-use.md). At the start of the plan,
+on `openrtx_mduv3x0p_mod` (`scripts/size_report.py`): flash
 434 292 B, CCM 31 944 B, heap 89 600 B before thread stacks (peak heap not
 measured yet: `rtxctl.py memory` on the radio). Budgets per milestone are in the plan; a milestone that exceeds its
 budget by more than 25 % stops for review.
@@ -119,9 +126,8 @@ budget by more than 25 % stops for review.
 - **Codeplug:** TYT format read/write (`cps_io_native_MDUV3x0.c`); DCS now
   round-trips; new per-channel fields (scan skip) map to TYT bits where they
   exist, else to an OpenRTX side table.
-- **Keys:** macro menu 1-9 are all used (`MDUV380_MENU_TREE.md`); scan,
-  A/B and scope need new bindings (`*` long, `#` long, SK2 combos):
-  **open question**.
+- **Keys:** settled: `*` starts the scan, MONI + `*` changes the side,
+  MONI + `#` is dual watch, MONI + 0 the repeater shift; F1 can be assigned.
 - **Settings:** each new field appended to `settings_t`; the flash save
   stalls the CPU (review finding) and must not run during RX.
 
@@ -159,9 +165,9 @@ needs the M17 mod (audio through the MCU), **no** with the reason.
 | 5-tone selcall (ZVEI, CCIR, EEA) encode and decode | TA8, UV390 (already listed in section 1) | yes | send built (`selcall`, docs/specs/selcall.md): ZVEI1/CCIR/EEA ID at PTT press or release; decode shows callers; 3 KB |
 | MDC1200 and FleetSync PTT ID: send our ID, show the caller's | MDC | yes (decode: RX tap) | receiving built (docs/specs/msk-id.md): ID on the screen and in Last heard; sending MDC1200 built, FleetSync not |
 | Voice inversion scrambler/descrambler, simple and split band | INV | mod | audio through the MCU in FM; carrier presets; not encryption; 3 KB |
-| VOX delay, squelch tail tones and CTCSS reverse-phase tail | K5 | yes | settings on existing VOX and tone tail; 1 KB |
-| PTT one-push (toggle) | K5 | yes | setting; 0.5 KB |
-| TX time-out and end alerts (sound, screen) | K5 | yes | setting on TX status; 0.5 KB |
+| VOX delay, squelch tail tones and CTCSS reverse-phase tail | K5 | yes | built: VOX hang time and tone tail; no reverse-phase tail |
+| PTT one-push (toggle) | K5 | yes | built: Settings > Radio > TX & shift > PTT toggle |
+| TX time-out and end alerts (sound, screen) | K5 | yes | built: TX Timer, Timer ends TX, Timer alert |
 | 6.25 kHz narrow FM | K5 | check | AT1846S bandwidth registers; verify on radio |
 | Receive-only band edges (TA8: 360-380 MHz RX) | TA8 | check | AT1846S range beyond the bands; RX only, verify on radio |
 
@@ -169,19 +175,19 @@ needs the M17 mod (audio through the MCU), **no** with the reason.
 
 | Feature | Seen in | Fit | Notes, cost (est.) |
 |---|---|---|---|
-| DMR talker alias (send ours, show theirs) | RF | yes | embedded LC; 2 KB |
-| DMR call alert, radio check, emergency alarm and call | RF | yes | CSBK/data on the HR_C6000; 4 KB |
-| DMR colour code scan and "finder" (any CC, both slots, private calls) | TA8 | yes | we have Any CC; add CC detection and a monitor screen; 2 KB |
+| DMR talker alias (send ours, show theirs) | RF | yes | built ([spec](specs/dmr-extras.md)); not tried on the air |
+| DMR call alert, radio check, emergency alarm and call | RF | yes | built ([spec](specs/dmr-extras.md)); not tried on the air |
+| DMR colour code scan and "finder" (any CC, both slots, private calls) | TA8 | yes | built: CC finder ([spec](specs/dmr-extras.md)); no monitor screen |
 | DMR repeater roaming by position | RF | yes (GPS) | pick the nearest repeater of the zone; 2 KB |
 | Automatic "ALL" mode: hear any mode on one frequency, answer in it | TA8 (planned) | yes | mode detection by sync, cycling the OpModes; large, needs care with timing |
-| Mic gain per digital mode | TA8 | yes | settings; 0.5 KB |
-| APRS digipeater and iGate-less KISS TNC over USB | RF, MC (KISS modem) | yes | KISS on a second CDC port or the host link; makes the radio a TNC for Direwolf/APRSdroid; 4 KB |
-| APRS stations list with distance, radar view, messages auto-ack | RT3S | yes | we have APRS RX: add the station table and views; 4 KB |
+| Mic gain per digital mode | TA8 | yes | built for FM and DMR |
+| APRS digipeater and iGate-less KISS TNC over USB | RF, MC (KISS modem) | yes | built ([spec](specs/kiss-tnc.md)), over the host link or the serial port |
+| APRS stations list with distance, radar view, messages auto-ack | RT3S | yes | station list built, also Mic-E ([spec](specs/aprs-mice.md)); no radar view |
 | Global APRS beacon on its own TX frequency | TA8, RT3S | yes | beacon QSY and return; 1 KB |
-| Multi-hop text messaging (mesh) over our data modes | K5-aprs (NUNU), MC | yes | store-and-forward with hop count on top of item 6; 5 KB |
+| Multi-hop text messaging (mesh) over our data modes | K5-aprs (NUNU), MC | yes | built over M17 texts only ([spec](specs/mesh-messaging.md)); not tried on the air |
 | Messenger encryption (ChaCha20) | K5-aprs | yes | needs your approval as a library import or own code; 3 KB |
 | MMDVM hotspot mode over USB (radio as a simplex hotspot) | RF | check | MMDVM serial protocol over CDC; DMR and M17 first; large |
-| Scripting: text files of host-link commands with DELAY/LOOP/IF | PG | yes | runs files from littlefs; a recorded key/command sequence; 4 KB |
+| Scripting: text files of host-link commands with DELAY/LOOP/IF | PG | yes | built, on the radio and on the PC ([spec](specs/automation.md)) |
 | Weather sensors and more fixed-code OOK protocols | PG | yes (UHF 433) | joins item 5; OOK by FM quieting, so only strong nearby signals |
 | OOK record and replay (raw pulse timings to a file) | PG, BR | yes | joins item 5; transmit only where licensed |
 
@@ -189,36 +195,36 @@ needs the M17 mod (audio through the MCU), **no** with the reason.
 
 | Feature | Seen in | Fit | Notes, cost (est.) |
 |---|---|---|---|
-| GPX track log | RT3S (section 1) | yes | file in littlefs now, not a ring |
-| Waypoints: mark, name, navigate with arrow and distance | RT3S | yes (GPS) | file of waypoints; 3 KB |
-| MGRS/UTM position, trip computer (distance, speeds, climb) | RT3S | yes (GPS) | `core/gps.h`; 3 KB |
-| Coverage survey: signal level with GPS position, logged | RT3S | yes (GPS) | CSV in littlefs; 2 KB |
+| GPX track log | RT3S (section 1) | yes | built: files in `/gpx` |
+| Waypoints: mark, name, navigate with arrow and distance | RT3S | yes (GPS) | built: `/gps/waypoints.csv`, up to 64 |
+| MGRS/UTM position, trip computer (distance, speeds, climb) | RT3S | yes (GPS) | built: position formats and trip screen |
+| Coverage survey: signal level with GPS position, logged | RT3S | yes (GPS) | built: Signal log, `/signal/YYYYMMDD.csv` |
 | Radio check screen: each over's length, average and peak level | RT3S | yes | from the RSSI the scope already reads; 2 KB |
 | EMCOM tools: PACE channel plan, schedules, net control list | RT3S | yes | screens over channels and the RTC; 4 KB |
 | Satellites with Doppler | RT3S (section 1) | yes | TLE file in littlefs; large |
-| Scope: peak hold, strongest marker, re-centre the VFO on it, band presets | RT3S, K5 | yes | additions to the band scope; 2 KB |
-| Scope stops and plays the captured signal | PH | yes | scope plus a short listen; 1 KB |
-| Scan lists, temporary channel exclusion, squelch and step on keys | K5 | yes | additions to the scan; 2 KB |
+| Scope: peak hold, strongest marker, re-centre the VFO on it, band presets | RT3S, K5 | yes | built ([spec](specs/band-scope.md)) |
+| Scope stops and plays the captured signal | PH | yes | built: Auto listen ([spec](specs/band-scope.md)) |
+| Scan lists, temporary channel exclusion, squelch and step on keys | K5 | yes | built ([spec](specs/scan.md)) |
 | Frequency offset for an up/down converter | K5-aprs | yes | display offset only; 0.5 KB |
 
 ### Screen and use
 
 | Feature | Seen in | Fit | Notes, cost (est.) |
 |---|---|---|---|
-| High-contrast and monochrome screen styles (colour-blind, low vision) | RT3S | yes | part of themes |
+| High-contrast and monochrome screen styles (colour-blind, low vision) | RT3S | yes | built: themes and single colours in Settings > Display |
 | Large home screen, signal history, Q %, TX screen with time-out bar and mic level | TW, PH | yes | large home screen built ([spec](specs/home-screen.md)) |
-| Volume and squelch bar, volume lock | PH, RT3S | yes | 1 KB |
-| Key lock (keys, or keys and PTT), auto lock after a delay | K5 | yes | 1 KB |
-| Power-on PIN and safe power-on (hold a key) | K5, TA8 | yes | 1 KB |
+| Volume and squelch bar, volume lock | PH, RT3S | yes | volume lock built |
+| Key lock (keys, or keys and PTT), auto lock after a delay | K5 | yes | built ([spec](specs/key-lock.md)) |
+| Power-on PIN and safe power-on (hold a key) | K5, TA8 | yes | PIN built ([spec](specs/pin-lock.md)); a key held at power-on only keeps scripts from starting |
 | Auto power-off after idle | K5 | check | needs a soft power latch on this radio; verify |
-| Blackout: screen and LEDs off, silent | RT3S | yes | 0.5 KB |
-| Canned messages | UV390 | yes | text file of messages; 1 KB |
+| Blackout: screen and LEDs off, silent | RT3S | yes | built ([spec](specs/blackout.md)) |
+| Canned messages | UV390 | yes | built: `/msg/quick.txt` |
 | Boot screen with callsign | TW | yes | built ([spec](specs/home-screen.md)) |
 | QR code of our callsign/contact on the screen | BR | yes | QR encoder; 3 KB |
 | Audio spectrum (FFT) of RX or the mic | BR | yes | the scope's screen code on audio; 3 KB |
-| Battery voltage calibration from the menu | K5 | yes | 0.5 KB |
-| Crash log and watchdog | RF | yes | fault handler writes a file at next boot; 2 KB |
-| Remote control from a phone through a PC (screen, audio, PTT) | TA8 (Link) | yes (host side) | host link already carries keys and screens; needs USB audio (4b) |
+| Battery voltage calibration from the menu | K5 | yes | built: Settings > Display > Battery trim |
+| Crash log and watchdog | RF | yes | built ([spec](specs/diagnostics.md)): read by `rtxctl.py crash` and in Tools > Diagnostics |
+| Remote control from a phone through a PC (screen, audio, PTT) | TA8 (Link) | yes (host side) | the PC part is built ([spec](specs/companion-app.md)); nothing for phones |
 
 ### Not possible on this hardware
 

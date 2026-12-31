@@ -2677,6 +2677,24 @@ static void _ui_runKeyAction(const uint8_t action, bool *sync_rtx)
     }
 }
 
+#ifdef CONFIG_SMS_HISTORY
+/*
+ * F1 opens Messages on a main screen: a short press too, unless voice
+ * prompts are on, which it replays then.
+ */
+static bool _ui_f1OpensMessages(const kbd_msg_t msg)
+{
+    return ((msg.keys & KEY_F1) != 0)
+        && (msg.long_press || (state.settings.vpLevel <= vpBeep));
+}
+
+static void _ui_openMessages(void)
+{
+    ui_state.last_main_state = state.ui_screen;
+    _ui_msgMenuShow(&ui_state, SMS_MENU_NEW);
+}
+#endif
+
 /*
  * Handle F1 on a main screen when an action is assigned to it. While F1
  * long has an action, F1 short waits for the release, so that a long press
@@ -2698,6 +2716,10 @@ static bool _ui_keyAssigned(kbd_msg_t msg, bool *sync_rtx)
         if (shortAction == KEY_ACTION_DEFAULT) {
             if (state.settings.vpLevel > vpBeep)
                 vp_replayLastPrompt();
+#ifdef CONFIG_SMS_HISTORY
+            else
+                _ui_openMessages();
+#endif
         } else {
             _ui_runKeyAction(shortAction, sync_rtx);
         }
@@ -4564,7 +4586,7 @@ void ui_updateFSM(bool *sync_rtx)
 #ifdef CONFIG_SCRIPT
     bool notice;
     if (_ui_scriptsNoticeChanged(&notice)) {
-        if (notice && (state.settings.blackout != BLACKOUT_SCREEN))
+        if (notice && (state.settings.blackout < BLACKOUT_SCREEN))
             _ui_exitStandby(getTick());
         redraw_needed = !standby;
     }
@@ -4579,19 +4601,20 @@ void ui_updateFSM(bool *sync_rtx)
 
 /*
  * Enable TX only on the main screens, and with Lock PTT only while the keys
- * are not locked.
+ * are not locked. In standby nobody uses the screen left open: what may be
+ * sent then is the setting standby_tx.
  */
 static void _ui_updateTxInhibit(bool *sync_rtx)
 {
     const bool mainScreen = (state.ui_screen == MAIN_VFO)
                          || (state.ui_screen == MAIN_MEM);
-    bool inhibit = !mainScreen;
+    bool inhibit = !mainScreen && !state.standby;
 
 #ifdef CONFIG_SSTV
     if (state.channel.mode == OPMODE_SSTV)
         inhibit = false;
 #endif
-    if (macro_menu)
+    if (macro_menu && !state.standby)
         inhibit = true;
 #ifdef CONFIG_PIN_LOCK
     if (ui_state.input_locked && state.settings.lockPtt)
@@ -4902,9 +4925,8 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 else
                 {
 #ifdef CONFIG_SMS_HISTORY
-                    if ((msg.keys & KEY_F1) && msg.long_press) {
-                        ui_state.last_main_state = state.ui_screen;
-                        _ui_msgMenuShow(&ui_state, SMS_MENU_NEW);
+                    if (_ui_f1OpensMessages(msg)) {
+                        _ui_openMessages();
                         f1Handled = true;
                     }
                     else
@@ -5133,9 +5155,8 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 else
                 {
 #ifdef CONFIG_SMS_HISTORY
-                    if ((msg.keys & KEY_F1) && msg.long_press) {
-                        ui_state.last_main_state = state.ui_screen;
-                        _ui_msgMenuShow(&ui_state, SMS_MENU_NEW);
+                    if (_ui_f1OpensMessages(msg)) {
+                        _ui_openMessages();
                         f1Handled = true;
                     }
                     else
@@ -7973,7 +7994,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #endif
 
         // Blackout with the screen: RX and TX leave the backlight alone
-        const bool radioWakes = (state.settings.blackout != BLACKOUT_SCREEN)
+        const bool radioWakes = (state.settings.blackout < BLACKOUT_SCREEN)
                                 && (txOngoing || rtx_rxSquelchOpen());
         if (radioWakes || (state.volume != last_state.volume))
         {

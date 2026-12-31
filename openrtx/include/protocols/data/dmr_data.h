@@ -104,6 +104,7 @@ struct dmrDataPacket {
     uint8_t rate;               ///< enum dmrDataType of the data blocks.
     uint8_t seq;                ///< Send sequence number, confirmed data only.
     uint8_t data[DMR_DATA_MTU]; ///< Packet.
+    bool reply;                 ///< To send: the answer to one received.
 };
 
 /**

@@ -636,6 +636,7 @@ bool xfer_takeTx(struct dmrDataPacket *pkt)
         pkt->group = xs->txOut.group;
         pkt->format = DMR_DATA_UNCONFIRMED;
         pkt->rate = DMR_DATA_RATE12;
+        pkt->reply = !xs->sending;
         memcpy(pkt->data, xs->txOut.data, xs->txOut.len);
         xs->txOut.full = false;
         ret = true;

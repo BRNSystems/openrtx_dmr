@@ -25,7 +25,8 @@ may therefore stay on. Two consequences:
 - What was running goes on: receiving, scan, dual watch, recording, the log,
   scripts, GPS, each as its own settings say.
 - Transmitting is off, whoever asks for it: PTT, host link, beacons, automatic
-  answers, scripts. A setting allows it. Standby only ever adds to
+  answers, scripts. A setting allows everything or answers alone (below).
+  Standby only ever adds to
   `state.txDisable`; it never clears it, nor the receive-only flag.
 - Leaving: the knob turned on brings back the screen, sound and keys as they
   were, at once. A message or call received meanwhile is shown.
@@ -37,7 +38,58 @@ may therefore stay on. Two consequences:
 |---|---|---|---|
 | `standby` | Knob off | Power off, Stay on | Power off |
 | `standby_time` | Stay on for | 1, 4, 12, 24 h | 4 h |
-| `standby_tx` | Stay on, TX | Off, On | Off |
+| `standby_tx` | Stay on, TX | Off, On, Answers | Off |
+
+"Answers" sends only what replies to something received: acknowledgements of
+texts and confirmed data, answers to pings, radio checks and call alerts, and
+the receiving side of a file transfer, each if its own setting allows it. PTT,
+beacons, scripts, mesh relays, the PC and own messages stay blocked. The bit
+`txRepliesOnly` of the rtx status counts as a TX inhibit everywhere, except in
+`rtx_replyDisabled()`, which answers ask instead; `txDisable` blocks these too.
+
+## Dark with the knob on
+Settings > Security > Blackout: "Everything", for a radio that works unseen, as
+a server or a recorder. 30 s after the last key or transmission it enters the
+same standby: dark, silent, keys ignored; what may be transmitted and the low
+power watch "When dark" apply. There is no time limit, as the battery is
+measured with the knob on. After power-on it goes dark again by itself.
+- Holding the menu key 2 s lights it up. So does turning the knob off and on,
+  if "Knob off" is "Stay on".
+- With `settings.ini` or the host link: `ui.blackout=3`.
+- Keys sent by the PC or a script still work.
+- It does not matter which screen was left open: menus block transmitting only
+  while the radio is lit. Locked keys with "Lock PTT" and the PIN still do.
+
+## Low power watch
+Setting "Battery save": Off (default), When dark (standby), Always. The receiver chip is
+switched off between short looks at the channel.
+- After 5 s of quiet it sleeps 0.2, 0.5, 1 or 2 s ("Off time"), then receives
+  for 90 ms. The first 30 ms do not count: the receiver settles.
+- A signal above the squelch keeps it awake until 5 s after the last one. So
+  do the PTT, a transmission, a waiting message, and a change of the frequency
+  or mode; scan and dual watch therefore never let it sleep.
+- FM, M17, DMR, System Fusion, POCSAG, APRS and RTTY. The other modes hear
+  signals under the squelch, or draw them, and stay awake. So does the radio
+  with VOX or with automatic transmission of the PC's sound.
+- Lost: the start of a call, up to the off time and a look; a message shorter
+  than that; signals under the squelch.
+- Heard on a MD-UV390 Plus (433.5 MHz, one call per case, seconds logged):
+
+  | Call | Off | 0.2 s | 2 s |
+  |---|---|---|---|
+  | FM | 4.8 | 4.7 | 3.7 |
+  | M17 | 2.4 | 2.4 | 1.9 |
+  | DMR | 1.7 | 1.0 | lost |
+  | System Fusion | 1.7 | 1.6 | 0.8, no destination |
+- The processor and the display are not touched: only the receiver sleeps.
+
+| Key | Menu | Values | Default |
+|---|---|---|---|
+| `rx_save` | Battery save | Off, When dark, Always | Off |
+| `rx_save_sleep` | Off time | 0.2, 0.5, 1, 2 s | 0.2 s |
+
+`core/rx_watch.h` decides, without hardware, unit tested; `rtx_task()` switches
+the receiver. `CONFIG_RX_SAVE`: MD-UV3x0 and the emulator.
 
 ## Interfaces
 - `core/standby.h`: the knob watch and the time limit, no hardware, unit
@@ -50,8 +102,7 @@ may therefore stay on. Two consequences:
 - `CONFIG_STANDBY`: MD-UV3x0 and the emulator.
 
 ## Later
-- Low power: the receiver sleeps between short looks at the channel. The start
-  of a call may be lost. What it saves is to be measured first.
+- What the low power watch saves: to be measured with an ammeter.
 - What to do on entering: as left, scan, dual watch, run a script; events for
   scripts (knob off, knob on, standby about to end).
 - The PIN asked again on leaving.

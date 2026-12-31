@@ -187,6 +187,14 @@ private:
     static void meshOpDeliver(void *context, const struct mesh_frame *frame);
 
     /**
+     * Whether a TX inhibit blocks the packet being sent, or about to be.
+     *
+     * @param status: current RTX status.
+     * @return true if it is not to be sent, or to end now.
+     */
+    bool packetBlocked(const rtxStatus_t *const status) const;
+
+    /**
      * Prepare the transmission of the messenger's text message.
      *
      * @param status: current RTX status.

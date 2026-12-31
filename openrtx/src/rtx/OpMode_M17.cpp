@@ -695,7 +695,8 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
     #ifdef CONFIG_M17_DEST
     smsRequest |= commandPending;
     #endif
-    if(gameLink_textPending() && (status->txDisable == 0) && (lock == false))
+    if(gameLink_textPending() && !rtx_txDisabledForFileSend(status, true)
+       && (lock == false))
         smsRequest = true;
     #ifdef CONFIG_M17_IP
     arqUnpack();
@@ -734,7 +735,7 @@ void OpMode_M17::rxState(rtxStatus_t *const status)
 
 void OpMode_M17::txState(rtxStatus_t *const status)
 {
-    if(txFromFile && (status->txDisable != 0))
+    if(txFromFile && rtx_txDisabledForFileSend(status, true))
     {
         txFromFile = false;
         startRx = true;
@@ -835,7 +836,7 @@ void OpMode_M17::txState(rtxStatus_t *const status)
         // Wait until there are 16 bytes of compressed speech, then send them
         codec_popFrame(dataFrame.data(),     true);
         codec_popFrame(dataFrame.data() + 8, true);
-        lastFrame = !livePtt() || (status->txDisable != 0);
+        lastFrame = !livePtt() || rtx_txDisabledForFileSend(status, true);
         recordFrames(dataFrame.data(), state.settings.callsign, REC_FLAG_TX);
     }
 
@@ -921,7 +922,7 @@ bool OpMode_M17::startGame(rtxStatus_t *const status)
     char text[GAME_LINK_TEXT_SIZE];
 
     // The screen of the game blocks the PTT, not the game
-    if((status->txDisable != 0) || !packet
+    if(rtx_txDisabledForFileSend(status, true) || !packet
        || !gameLink_takeText(destination, text)
        || !SmsPacket::encode(text, *packet))
         return false;
@@ -931,12 +932,22 @@ bool OpMode_M17::startGame(rtxStatus_t *const status)
     return true;
 }
 
+bool OpMode_M17::packetBlocked(const rtxStatus_t *const status) const
+{
+    #ifdef CONFIG_M17_IP
+    if((arqTx == ArqTx::ANSWER)
+       || (net && (netSource != NetSource::NONE) && net->reply))
+        return rtx_replyDisabled(status, ownScreenTx);
+    #endif
+    return rtx_txDisabledForFileSend(status, ownScreenTx);
+}
+
 void OpMode_M17::packetTxState(rtxStatus_t *const status)
 {
     frame_t m17Frame;
 
     // TX disabled during the message, e.g. by a menu: stop now
-    if(rtx_txDisabledForFileSend(status, ownScreenTx))
+    if(packetBlocked(status))
     {
         modulator.stop();
         radio_disableRtx();
@@ -1158,6 +1169,7 @@ bool OpMode_M17::takeNet(const rtxStatus_t *const status)
     if(!net || !packet || (arq && (arq->sender.busy() || arqAgain)))
         return false;
 
+    net->reply = false;
     if(hostlink_takeDmrTx(net.get(), &raw))
         netSource = NetSource::HOST;
     else if(netbridge_takeTx(net.get()))
@@ -1177,8 +1189,7 @@ bool OpMode_M17::takeNet(const rtxStatus_t *const status)
     ownScreenTx = (netSource == NetSource::FILE)
                || (netSource == NetSource::TOOLS);
     int ret = 0;
-    if(rtx_txDisabledForFileSend(status, ownScreenTx)
-       || (ownId == 0))
+    if(packetBlocked(status) || (ownId == 0))
         ret = -EPERM;
     else if(raw || (net->sap != DMR_SAP_IP)
             || !buildNet())
@@ -1412,7 +1423,7 @@ bool OpMode_M17::arqPoll(const rtxStatus_t *const status, const bool lock)
 
     if((now >= arq->answerAt)
        && arq->receiver.takeAnswer(netOwnId(), arq->answer)
-       && state.settings.dmrDataAck && !rtx_txDisabled(status))
+       && state.settings.dmrDataAck && !rtx_replyDisabled(status, false))
     {
         arqTx = ArqTx::ANSWER;
         return true;
@@ -1423,7 +1434,7 @@ bool OpMode_M17::arqPoll(const rtxStatus_t *const status, const bool lock)
 
     ownScreenTx = (netSource == NetSource::FILE)
                || (netSource == NetSource::TOOLS);
-    if(rtx_txDisabledForFileSend(status, ownScreenTx))
+    if(packetBlocked(status))
     {
         ownScreenTx = false;
         arqAgain = false;

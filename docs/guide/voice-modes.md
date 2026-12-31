@@ -1,0 +1,162 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+# Voice modes
+
+[Back to the guide](README.md)
+
+Choose the mode with **MONI + 5**, or store it in a channel.
+
+| Mode | Radios | On the air |
+|---|---|---|
+| [FM](#fm) | all | tested both ways |
+| [DMR](#dmr) | all | voice and texts tested both ways, not on a repeater |
+| [DMR2](#dmr2) | all, this firmware only | tested both ways |
+| [M17](#m17) | modified | tested both ways, transmit with a silent PC microphone only |
+| [System Fusion](#system-fusion) | modified | tested both ways, transmit with a silent PC microphone only |
+
+"Tested" means: against a software radio at the lowest power, on one modified
+MD-UV390 Plus.
+
+## FM
+
+- **Bandwidth**: MONI + 4.
+- **Tones**: MONI + 1 switches them on, MONI + 2 and 3 choose. The list runs
+  through CTCSS, then DCS, then inverted DCS. The macro sets the same tone for
+  sending and receiving. Different tones for each go into a channel.
+- **Tone burst**: hold PTT and press `#` for 1750 Hz.
+- **Repeater shift**: MONI + 0 in the VFO. The offset is the usual one of the
+  band and of **Shift Region**. **Auto Shift** follows the band plan by itself.
+  Check it against the plan of your country.
+
+### Squelch
+
+The squelch is in dBm. MONI + Up and Down change it, and holding MONI + 7 or 8
+sets it just above the present noise.
+
+**Settings > FM > Sql type** chooses the signal strength, the noise, or both.
+The noise squelch was not tried with weak signals.
+
+### Useful entries of Settings > FM
+
+| Entry | What it does |
+|---|---|
+| Tone search | finds the CTCSS tone or DCS code of a signal and sets it |
+| Tone tail | drops the tone shortly before the end, so the other radio closes without noise. It does not reverse the phase |
+| Roger beep | a short tone pattern after you let go of the PTT |
+| Busy ch. | refuses the PTT while the channel is in use: a low tone and "busy" |
+| VOX (TX) | transmits when you speak, 0 is off |
+| Mic gain | -12 to +12 dB |
+| USB sound | the radio as a sound card of the PC: received audio or the microphone |
+| USB TX | sends the audio of the PC, with the PTT or by itself |
+
+### Selective calls
+
+**Settings > Selcall**:
+
+- 5-tone IDs in ZVEI1, CCIR and EEA: send your ID at the press or the release of
+  the PTT, and show the ID of others (**Show callers**).
+- **Data IDs** shows MDC1200 and FleetSync IDs of others.
+- **Send MDC1200** sends your own MDC1200 ID. FleetSync is received only.
+
+None of these was tried with a real radio of another maker.
+
+## DMR
+
+Set your **DMR ID** first. Get one from the registration site of your region.
+
+On the main screen MONI + 1 changes the timeslot, MONI + 2 and 3 the colour
+code. Channels hold both, and also the contact and the RX group list.
+
+### Whom you call
+
+The first of these that applies:
+
+1. **The call you just heard**, if **DMR Extras > Reply time** is set. The
+   screen shows `Re`. Off as delivered.
+2. **A target you typed in** at **Menu > Tools > DMR call**. The screen shows
+   `>`. In that screen `*` switches between talkgroup and private call, Enter
+   sets the number, an empty number goes back to the channel's contact.
+   Pressing Enter on a DMR contact does the same.
+3. **The contact of the channel.**
+
+`TG` on the screen means a talkgroup, `ID` a private call.
+
+### What you hear
+
+**Settings > DMR > TG filter**:
+
+| Choice | You hear |
+|---|---|
+| None | every call on the timeslot |
+| TG+RXG (as delivered) | the channel's talkgroup and its RX group list |
+| TG only | only the channel's talkgroup |
+
+**Any CC** ignores the colour code. **DMR Extras > CC finder** shows the colour
+code heard, for setting up a channel.
+
+### Before and during a call
+
+- **Busy channel**: refuse the PTT during a call, or on any DMR signal.
+- **Call tones**: a tone at the end of a call, when the PTT is refused, and with
+  All also when the transmission starts.
+- Names instead of numbers need the [user list](files.md#user-list).
+
+### Extras
+
+**Alias TX**, **Call alert ack**, **Radio check reply** and **Emergency** are in
+**Settings > DMR Extras**, off as delivered. Call alert, radio check and
+emergency are started by F1 after you assign the key. They were written from
+descriptions of the standard and never tried with another radio. **Do not rely
+on the emergency call.**
+
+There is no encryption. The AES page in the specs is a study only.
+
+### DMR data
+
+- Texts: see [Messages](messages.md).
+- Position: **Messages > Settings > Send Position** sends one report.
+- IP packets, files and pings: see [Networking](networking.md).
+
+### DMR2
+
+Our own mix: DMR frames with the free Codec2 voice in place of AMBE+2. Only
+radios with this firmware understand it. Do not use it on repeaters or networks
+for normal DMR.
+
+## M17
+
+Only on modified radios.
+
+- **Settings > M17 > Callsign**: your callsign. Needed.
+- **Destination**: `#` on the main screen. Empty means everybody. While typing,
+  `#` clears it.
+- **CAN** is the channel access number. **CAN RX Check** ignores other numbers.
+- **Meta Txt** is a text sent with your voice.
+- **Destinations** keeps up to 32 reflectors and 32 stations and sends the
+  commands link, unlink, info and echo to a hotspot. Enter chooses an entry,
+  `#` held deletes it. **Cmd Send** chooses if a command goes with the next PTT
+  or at once.
+- **BERT** measures the bit errors of a link between two radios.
+- **Busy Wait** holds a text until the channel is free.
+- **IP Speed** and **Preamble** are experiments for data. The fast speeds are
+  our own and only this firmware reads them.
+
+An unmodified radio cannot do M17 in the normal build. The code has a way
+through the radio's own modem, but it is switched off and unproven.
+
+## System Fusion
+
+Only on modified radios. The mode is called YSF on the radio.
+
+- Voice in DN mode (V/D mode 2) is sent and received. Calls go to `ALL`.
+- The callsign is the one of M17.
+- There are no Wires-X functions and no texts.
+- The recorder does not record this mode.
+
+## Not there
+
+D-STAR, P25, NXDN and dPMR do not exist in this firmware.
