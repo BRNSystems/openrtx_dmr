@@ -14,6 +14,13 @@ Taken from [OpenDMR](https://github.com/MW0MWZ/OpenDMR), commit
   (Pavel Yazev), GPL-3.0-or-later, with the Golay coder of Jonathan Naylor
   G4KLX, GPL-2.0-or-later.
 
+The decoders of D-STAR and of P25 Phase 1, which OpenDMR leaves out, come from
+the origin of its decoder, [mbelib-neo](https://github.com/arancormonk/mbelib-neo),
+commit `f7b04d6fde7e17ab5029c65bc94a0804f005ac24`, GPL-2.0-or-later:
+
+- `src/ambe/ambe3600x2400.c`, `src/internal/ambe3600x2400_const.h` (D-STAR)
+- `src/imbe/imbe7200x4400.c`, `src/internal/imbe7200x4400_const.h` (P25)
+
 OpenDMR's own wrapper (`opendmr.cpp`) is not used: it expects frames in
 canonical order and packs the encoder's parameters by field length, not in
 the AMBE+2 bit order of `encode_49bit()`.
