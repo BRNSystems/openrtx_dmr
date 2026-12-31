@@ -56,7 +56,7 @@ which answer the first line refused; the others are the file itself.
 
 A line is a script of one command, written as `/scripts/console.rtx` and
 started. The output of scripts is shown under it. It is the command line of
-the radio's scripts (`docs/specs/scripting.md`), so all its commands work.
+the radio's scripts (`docs/specs/automation.md`), so all its commands work.
 
 ### Backup
 
