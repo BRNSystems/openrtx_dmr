@@ -55,8 +55,8 @@ More in [Voice modes](voice-modes.md#fm).
 | Noise squelch | opens by noise, or by both | Settings > FM > Sql type | **Tests only** |
 | CTCSS, DCS | tones for sending and receiving | MONI + 1, 2, 3 | **On the air**: SDR, both ways |
 | Tone search | finds the tone of a signal | Settings > FM > Tone search | **Tests only** |
-| Tone tail | no noise at the end of an over | Settings > FM > Tone tail | **Tests only** |
-| Roger beep | five patterns at the end of an over | Settings > FM > Roger beep | **On the air**: SDR, High-low only |
+| Tone tail | no noise at the end of an over | Settings > FM > Tone tail | **On the air**: SDR, CTCSS and DCS |
+| Roger beep | five patterns at the end of an over | Settings > FM > Roger beep | **On the air**: SDR, all five |
 | 1750 Hz tone burst | opens older repeaters | PTT + `#` | **Tests only** |
 | DTMF text | sends digits as tones | Messages > New Message, `rtxctl dtmf` | **On the air**: SDR read all 16 |
 | 5-tone call | sends the ID of another station | Messages > New Message, `rtxctl selcall` | **On the air**: read by the SDR |
@@ -303,8 +303,8 @@ More in [Files on the radio](files.md) and [Recorder](recorder.md).
 | Settings as text | `/config/settings.ini` | `rtxctl config` | **On the radio** |
 | Codeplug as tables | CSV for channels, contacts, zones | `rtxctl config import` | **On the radio** |
 | Codeplug editor | on the radio itself | F1 in the lists | **On the radio** |
-| Save what is tuned | the VFO as a new channel, also into the zone | MONI + Enter, `2` in the channel list, `rtxctl save-channel` | **Tests only** |
-| Channel by number | digits go to a channel | main screen on a channel | **Tests only** |
+| Save what is tuned | the VFO as a new channel, also into the zone | MONI + Enter, `2` in the channel list, `rtxctl save-channel` | **On the radio**: from the PC |
+| Channel by number | digits go to a channel | main screen on a channel | **On the radio**: from the PC |
 | Find by name | channels, contacts, zones | `0` in the lists | **Tests only** |
 | Recorder | records calls or the microphone | Menu > Recorder, `rtxctl rec` | **On the radio** |
 | Auto record | a file for every over | Settings > Recorder > Auto record | **Tests only** |
@@ -326,7 +326,7 @@ More in [rtxctl.py](rtxctl.md).
 | PTT of the PC | holds the PTT, ends by itself | `rtxctl ptt` | **On the air**: SDR |
 | Backup and restore | all memory of the radio | `rtxctl backup`, `restore` | **On the radio**: the backup |
 | Screen and keys in a window | on the PC | `rtxctl emulate` | **Tests only** |
-| Companion app | messages, codeplug, heard, scope, pictures, recordings, scripts, satellites, files, settings, backup in the browser | `rtxctl serve` | **Tests only** |
+| Companion app | messages, codeplug, heard, scope, pictures, recordings, scripts, satellites, files, settings, backup in the browser | `rtxctl serve` | **On the radio**: every page opens and reads; writing and sending not tried |
 | rigctld | control by Hamlib programs | `scripts/rtxctl_rigctld.py` | **On the radio** |
 | Fault reports | last crash, memory, stacks | `rtxctl crash`, Tools > Diagnostics | **On the radio** |
 | Bootloader | update without opening the radio | Settings > Bootloader, `rtxctl dfu` | **On the radio** |

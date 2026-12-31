@@ -286,8 +286,8 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
           5-tone, MDC1200, DMR voice, M17, APRS, POCSAG, RTTY, CW audio, YSF
           (own radio both ends), SSTV, SAME, Hell sent, DMR text (received
           54 of 64 on VHF, 47 of 48 on UHF: weaker on VHF, reason open)
-    - [x] V the PC app (scripts/companion) with all functions of the radio (not
-          tried with the radio)
+    - [x] V the PC app (scripts/companion) with all functions of the radio; all
+          pages open and read with the radio, writing and sending not tried
     - [ ] X P25 voice: the order of its 144 bits is in no free document we
           found (TIA-102.BAAA); dPMR, YSF texts
     - [ ] Y **DMR and Fusion voice sent by the radio was scrambled wrongly** in

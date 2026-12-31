@@ -246,6 +246,14 @@ Signals of scripts/dv_test.py and scripts/gen_signals.py, 1 mW from the radio.
   beacon and self-test; DFM; RS41.
 - [x] SAME, "All" shows the weekly test, "Warnings" leaves it out as meant.
 - [x] VHF, 169.4375 MHz: SAME, SSTV both ways, Hell sent, DMR text received.
+- [x] Roger beeps 1, 3, 4, 5; tone tail 300 ms with 88.5 Hz (no tone, then the
+  carrier ends) and with DCS (134.4 Hz at the end).
+- [x] save-channel (2.8 s), channel by number; the channel list restored.
+- [x] PC app: all 15 pages open and read without an error. Codeplug and settings
+  take 10 to 13 s. Run `python3 scripts/test_companion.py` on the PC as well: the
+  build container has no node and leaves the tests of the pages out.
+- [ ] By hand: PTT + `#` (1750 Hz) and PTT + digits (DTMF). Not possible with the
+  PTT of the PC, which sends the audio of the PC.
 - [ ] Fusion voice after the fix; DMR, NXDN, D-STAR with a radio of another maker,
   and by ear.
 
