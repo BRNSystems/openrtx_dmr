@@ -1,0 +1,126 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+# Data modes
+
+[Back to the guide](README.md)
+
+Choose the mode with **MONI + 5**. In RTTY, POCSAG and CW the PTT opens the
+message editor. **Messages > Settings > Text PTT: Send last** makes it repeat
+the last message instead.
+
+| Mode | Send | Receive | Tried on the air |
+|---|---|---|---|
+| APRS | messages, position, relay | stations, messages | both ways |
+| RTTY | texts | texts | both ways |
+| POCSAG | pages | pages | both ways |
+| CW | text | - | sent |
+| Hell | text | - | not tried |
+| DTMF | digits | - | sent |
+| SSTV | pictures | pictures | not tried |
+| OOK | remote control codes | - | not tried |
+
+Receiving was tried on one modified radio. Unmodified radios use another path
+inside the radio that has not been tried.
+
+## APRS
+
+Frequencies differ by region, for example 144.800 MHz in Europe.
+
+- The radio uses 1200 baud and your callsign from the settings.
+- **PTT** sends one position report. It needs a GPS fix. Nothing is sent
+  without one, and nothing is sent at regular times.
+- **Menu > APRS** lists the stations heard, with distance and direction when the
+  radio knows its own place. It also reads Mic-E positions and telemetry.
+- Texts: **Messages > New Message**, addressed to a callsign such as `N0CALL-7`.
+- **Settings > APRS > Digipeater**: Off, Fill-in or WIDE. A digipeater
+  transmits by itself for others. Ask the operators in your area first.
+- APRS programs on a PC can use the radio as a modem. See
+  [KISS](networking.md#kiss-for-aprs-programs).
+
+## RTTY
+
+45.45 baud with tones of 2125 and 2295 Hz, sent as audio over FM. Plain texts
+are received and shown.
+
+A text you send always goes in an envelope with sender, recipient and a check,
+up to 20 characters. The envelope is our own: another RTTY program prints it
+with the extra characters around the text. **Settings > RTTY > SMS Mode** makes
+the radio read such envelopes and put the texts for you into the inbox.
+
+## POCSAG
+
+Pager messages at 512, 1200 or 2400 baud.
+
+| Setting | Meaning |
+|---|---|
+| Destination RIC | pager number for texts you send |
+| Baud Rate | speed for sending |
+| Own RIC | your pager number |
+| RIC filter | show all pages, or only those of listed numbers |
+| Save pages | keep received pages in `/pocsag/pages.csv` |
+| TX shift | correction of the transmit frequency. Leave it as delivered |
+
+The list is the file `/pocsag/rics.csv` with the columns `ric,name`, up to 32
+lines. The names are then shown instead of the numbers. **Received** shows the
+last pages. Reading pages that are not for you is restricted in many countries.
+
+## CW, Hell and DTMF
+
+**Messages > New Message** and the mode. Texts have up to 52 characters.
+
+- **CW**: 5 to 60 words a minute. **Keying Mode** switches the carrier, or sends
+  a tone over FM.
+- **Hell** (Hellschreiber) paints letters in a waterfall display or in a program
+  such as fldigi. The receiver must listen in FM.
+- **DTMF** sends telephone tones.
+
+There is no CW decoder and no key input for hand keying.
+
+## SSTV
+
+In SSTV mode the radio decodes pictures by itself and shows them.
+
+- **Received modes**: Martin M1 and M2, Scottie S1 and S2, Robot 36 and 72,
+  Wraase SC2-180, PD50, PD90, PD120, PD160, PD180, PD240 and PD290.
+- **Sent modes**: Martin M1 (114 s), Robot 36 (36 s), Robot 72 (72 s).
+- **Messages > SSTV** has all options. **SSTV Source** is the present screen or a
+  test card. **Send Picture** takes a picture stored on the radio.
+- **PTT** sends the chosen source.
+- **SSTV Save** stores received pictures in `/sstv` as BMP files of 160 x 128
+  points. **SSTV Keep** is how many stay. Off as delivered.
+
+A picture of the PC goes over the air like this:
+
+```
+scripts/rtxctl.py sstv-send --file picture.png
+```
+
+A transmission takes up to two minutes. Use low power and let the radio cool.
+
+## OOK remotes
+
+Sends the codes of simple 433 MHz remote controls. It cannot receive or learn
+codes. Use it only for your own devices and with the power your country allows
+on that band.
+
+1. **Settings > OOK Remotes > New preset**.
+2. Fill in the fields:
+
+   | Field | Meaning |
+   |---|---|
+   | Name | your name for it |
+   | Protocol | PT2262, EV1527, rc-switch, Intertechno or Manchester |
+   | Code, Argument, Extra | depend on the protocol |
+   | Pulse us | length of the shortest pulse |
+   | Repeats | how often the code is sent |
+   | TX freq | frequency of this preset, empty for the VFO |
+
+3. **Save Profile**. This also makes it the preset that the PTT sends.
+4. Choose the mode OOK and press the PTT.
+
+To send another preset, open it in the list and choose Save Profile again. All
+presets, up to 64, are in the file `/ook/presets.csv`.
