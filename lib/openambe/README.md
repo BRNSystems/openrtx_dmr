@@ -58,6 +58,16 @@ Each one is marked `OpenRTX:` in the source.
   both. `decoder/ecc_const.c`: the table of the decoder has 16-bit entries.
 - `decoder/ambe3600x2450_const.h`: the tables are in the image once, not once
   for the decoder and once for the encoder.
+- `decoder/ambe3600x2400.c`, `ambe3600x2400_const.h` (D-STAR): the cosines come
+  from the cache of the 3600x2450 decoder, `struct mbe_dct_cache` in
+  `decoder/ambe_common.h`; the tables are in the image once, for decoder and
+  encoder; a tone frame is no longer overwritten with silence.
+- `encoder/mbeenc.cpp`, `mbeenc.h`: `MBEEncoder::encode_dstar_frame()`, from
+  the `dstar` branches of `ambe_encoder.cc` and from `encode_dstar()` of
+  `p25p2_vf.cc` of [OP25](https://github.com/boatbod/op25), commit
+  `3fbe8120ed38f4261cfd7c9b62d25d6e5a03d787`, GPL-3.0-or-later. The gain takes
+  the previous frame into account and b[8] has four bits, as the decoder has
+  it.
 
 ## Patents
 

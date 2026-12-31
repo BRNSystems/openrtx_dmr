@@ -144,3 +144,26 @@ TEST_CASE("The decoder finds no wrong bit in frames of the encoder", "[ambe]")
     }
     mbe_freeResources();
 }
+
+TEST_CASE("Voice through the AMBE vocoder of D-STAR", "[ambe][dstar]")
+{
+    checkVoice(ambeDstar_ops);
+}
+
+TEST_CASE("The silence frame of D-STAR is silent", "[ambe][dstar]")
+{
+    // STD7.0 of JARL, chapter 6
+    static constexpr std::array<uint8_t, DMR_VOICE_FRAME_BYTES> SILENCE = {
+        0x9E, 0x8D, 0x32, 0x88, 0x26, 0x1A, 0x3F, 0x61, 0xE8,
+    };
+    speech_t pcm(FRAMES * VOCODER_FRAME_SAMPLES);
+
+    REQUIRE(ambeDstar_ops.init() == 0);
+    ambeDstar_ops.reset();
+    for (size_t i = 0; i < FRAMES; i++)
+        ambeDstar_ops.decode(SILENCE.data(), &pcm[i * VOCODER_FRAME_SAMPLES]);
+    ambeDstar_ops.terminate();
+
+    CAPTURE(levelOf(pcm));
+    CHECK(levelOf(pcm) < 100.0f);
+}

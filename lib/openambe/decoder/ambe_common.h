@@ -15,6 +15,26 @@
 #ifndef MBELIB_NEO_INTERNAL_AMBE_COMMON_H
 #define MBELIB_NEO_INTERNAL_AMBE_COMMON_H
 
+/*
+ * OpenRTX: the cosines of the inverse DCTs of all decoders, allocated by
+ * mbe_allocAmbe2450Cache(): cosf(M_PI * (m-1) * (i-0.5) / 8) in ri_cos and
+ * cosf(M_PI * (k-1) * (j-0.5) / ji) in idct_cos.
+ */
+#define MBE_IDCT_SIZE 1785 /* sum of ji * ji, ji = 1..17 */
+
+struct mbe_dct_cache {
+    float ri_cos[9][9];             /* [m][i] for m=1..8, i=1..8 (index 0 unused) */
+    float idct_cos[MBE_IDCT_SIZE];  /* see mbe_idct_index() */
+    unsigned short idct_base[18];   /* first entry of each ji */
+};
+
+extern struct mbe_dct_cache* mbe_dct;
+
+static inline int
+mbe_idct_index(const struct mbe_dct_cache* cache, int ji, int j, int k) {
+    return cache->idct_base[ji] + ((j - 1) * ji) + (k - 1);
+}
+
 /**
  * @brief Correct C0 for AMBE 3600x{2400,2450} with Golay(23,12).
  *

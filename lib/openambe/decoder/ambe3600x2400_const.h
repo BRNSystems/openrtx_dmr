@@ -23,7 +23,30 @@
 #ifndef MBEINT_AMBE3600X2400_CONST_H
 #define MBEINT_AMBE3600X2400_CONST_H
 
-static const float AmbePlusLtable[126] = {
+/*
+ * OpenRTX: one copy of the tables, in ambe3600x2400.c, which defines
+ * AMBE3600X2400_TABLES, for the decoder and the encoder
+ */
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern const float AmbePlusLtable[126];
+extern const int AmbePlusVuv[16][8];
+extern const int AmbePlusLmprbl[57][4];
+extern const float AmbePlusDg[64];
+extern const float AmbePlusPRBA24[512][3];
+extern const float AmbePlusPRBA58[128][4];
+extern const float AmbePlusHOCb5[16][4];
+extern const float AmbePlusHOCb6[16][4];
+extern const float AmbePlusHOCb7[16][4];
+extern const float AmbePlusHOCb8[16][4];
+#ifdef __cplusplus
+}
+#endif
+
+#ifdef AMBE3600X2400_TABLES
+
+const float AmbePlusLtable[126] = {
     9,  9,  9,  9,  9,  9,  10, 10, 10, 10, 10, 10, 11, 11, 11, 11, 11, 11, 12, 12, 12, 12, 12, 13, 13, 13,
     13, 13, 14, 14, 14, 14, 15, 15, 15, 15, 16, 16, 16, 16, 17, 17, 17, 17, 18, 18, 18, 18, 19, 19, 19, 20,
     20, 20, 21, 21, 21, 22, 22, 22, 23, 23, 23, 24, 24, 24, 25, 25, 26, 26, 26, 27, 27, 28, 28, 29, 29, 30,
@@ -34,7 +57,7 @@ static const float AmbePlusLtable[126] = {
 /*
  * V/UV Quantization Vectors
  */
-static const int AmbePlusVuv[16][8] = {
+const int AmbePlusVuv[16][8] = {
     {0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 1, 1}, {0, 0, 0, 0, 1, 1, 0, 0}, {0, 0, 0, 0, 1, 1, 1, 1},
     {0, 0, 1, 1, 0, 0, 0, 0}, {0, 0, 1, 1, 0, 0, 1, 1}, {0, 0, 1, 1, 1, 1, 0, 0}, {0, 0, 1, 1, 1, 1, 1, 1},
     {1, 1, 0, 0, 0, 0, 0, 0}, {1, 1, 0, 0, 0, 0, 1, 1}, {1, 1, 0, 0, 1, 1, 0, 0}, {1, 1, 0, 0, 1, 1, 1, 1},
@@ -43,7 +66,7 @@ static const int AmbePlusVuv[16][8] = {
 /*
  * Log Magnitude Prediction Residual Block Lengths
  */
-static const int AmbePlusLmprbl[57][4] = {{
+const int AmbePlusLmprbl[57][4] = {{
                                               0,
                                               0,
                                               0,
@@ -384,7 +407,7 @@ static const int AmbePlusLmprbl[57][4] = {{
 /*
  * Gain Quantizer Levels
  */
-static const float AmbePlusDg[64] = {
+const float AmbePlusDg[64] = {
     0.000000, 0.118200, 0.215088, 0.421167, 0.590088, 0.749075, 0.879395, 0.996388, 1.092285, 1.171577, 1.236572,
     1.313450, 1.376465, 1.453342, 1.516357, 1.600346, 1.669189, 1.742847, 1.803223, 1.880234, 1.943359, 2.025067,
     2.092041, 2.178042, 2.248535, 2.331718, 2.399902, 2.492343, 2.568115, 2.658677, 2.732910, 2.816496, 2.885010,
@@ -395,7 +418,7 @@ static const float AmbePlusDg[64] = {
 /*
  * PRBA24 Vector Quantizer Levels
  */
-static const float AmbePlusPRBA24[512][3] = {
+const float AmbePlusPRBA24[512][3] = {
     {-1.250000, -0.312500, -0.625000}, {-0.750000, -0.437500, -0.437500}, {-0.437500, -0.375000, -0.312500},
     {-0.437500, -0.625000, -0.500000}, {-1.000000, -0.187500, -0.187500}, {-0.625000, -0.625000, -0.125000},
     {-0.500000, -0.187500, -0.187500}, {-0.375000, -0.437500, -0.187500}, {-1.062500, -0.750000, -0.125000},
@@ -571,7 +594,7 @@ static const float AmbePlusPRBA24[512][3] = {
 /*
  * PRBA58 Vector Quantizer Levels
  */
-static const float AmbePlusPRBA58[128][4] = {
+const float AmbePlusPRBA58[128][4] = {
     {-0.460938, -0.265625, -0.281250, -0.062500}, {-0.367188, -0.117188, -0.078125, -0.054688},
     {-0.250000, -0.312500, -0.164063, -0.101563}, {-0.156250, -0.078125, -0.085938, -0.203125},
     {-0.468750, -0.085938, -0.171875, 0.164063},  {-0.210938, -0.039063, -0.117188, 0.085938},
@@ -640,7 +663,7 @@ static const float AmbePlusPRBA58[128][4] = {
 /*
  * Higher Order Coefficients
  */
-static const float AmbePlusHOCb5[16][4] = {
+const float AmbePlusHOCb5[16][4] = {
     {-0.617188, -0.015625, 0.015625, -0.023438},  {-0.507813, -0.382813, -0.312500, -0.117188},
     {-0.328125, 0.046875, 0.007813, -0.015625},   {-0.320313, -0.281250, -0.023438, -0.023438},
     {-0.171875, 0.140625, -0.179688, -0.007813},  {-0.148438, 0.226563, 0.039063, -0.039063},
@@ -653,7 +676,7 @@ static const float AmbePlusHOCb5[16][4] = {
 /*
  * Higher Order Coefficients
  */
-static const float AmbePlusHOCb6[16][4] = {
+const float AmbePlusHOCb6[16][4] = {
     {-0.429688, -0.046875, 0.039063, 0.000000},   {-0.296875, 0.187500, 0.125000, 0.015625},
     {-0.203125, -0.218750, -0.039063, -0.007813}, {-0.179688, 0.007813, -0.007813, 0.000000},
     {-0.171875, 0.265625, -0.085938, -0.039063},  {-0.046875, -0.070313, 0.203125, -0.023438},
@@ -666,7 +689,7 @@ static const float AmbePlusHOCb6[16][4] = {
 /*
  * Higher Order Coefficients
  */
-static const float AmbePlusHOCb7[16][4] = {
+const float AmbePlusHOCb7[16][4] = {
     {-0.382813, -0.101563, 0.007813, 0.015625},  {-0.335938, 0.226563, 0.015625, -0.007813},
     {-0.156250, 0.031250, -0.039063, -0.054688}, {-0.156250, -0.015625, 0.187500, -0.015625},
     {-0.085938, -0.257813, 0.023438, -0.007813}, {-0.070313, -0.148438, -0.203125, -0.023438},
@@ -679,7 +702,7 @@ static const float AmbePlusHOCb7[16][4] = {
 /*
  * Higher Order Coefficients
  */
-static const float AmbePlusHOCb8[16][4] = {
+const float AmbePlusHOCb8[16][4] = {
     {-0.453125, 0.179688, 0.078125, -0.015625},  {-0.414063, -0.179688, -0.031250, 0.015625},
     {-0.281250, 0.187500, -0.203125, 0.046875},  {-0.210938, -0.007813, -0.031250, -0.031250},
     {-0.148438, -0.031250, 0.218750, -0.054688}, {-0.140625, -0.085938, 0.039063, 0.187500},
@@ -688,5 +711,7 @@ static const float AmbePlusHOCb8[16][4] = {
     {0.023438, 0.000000, 0.023438, -0.046875},   {0.125000, 0.234375, -0.187500, -0.015625},
     {0.164063, -0.054688, -0.093750, 0.070313},  {0.187500, 0.179688, 0.093750, 0.015625},
     {0.203125, -0.171875, 0.140625, -0.015625},  {0.421875, -0.039063, -0.046875, -0.007813}};
+
+#endif /* AMBE3600X2400_TABLES */
 
 #endif

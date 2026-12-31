@@ -17,61 +17,16 @@
 #include <math.h>
 #include <stdio.h>
 
+#define AMBE3600X2400_TABLES
 #include "ambe3600x2400_const.h"
 #include "ambe_common.h"
 #include "mbe_compiler.h"
-#include "mbelib-neo/mbelib.h"
+#include "mbelib.h"
 
-/**
- * @brief Thread-local cache for AMBE DCT cosine coefficients.
- *
- * Pre-computes the cosine terms used in the Ri inverse DCT and per-block
- * inverse DCT loops to eliminate repeated cosf() calls per frame.
- *
- * Ri DCT: cosf(M_PI * (m-1) * (i-0.5) / 8) for m=1..8, i=1..8
- * Per-block IDCT: cosf(M_PI * (k-1) * (j-0.5) / ji) for ji=1..17, j=1..ji, k=1..ji
+/*
+ * OpenRTX: the cosines come from the cache of the 3600x2450 decoder, which
+ * needs the same ones: struct mbe_dct_cache, ambe_common.h
  */
-struct ambe_dct_cache {
-    int inited;
-    float ri_cos[9][9];         /* [m][i] for m=1..8, i=1..8 (index 0 unused) */
-    float idct_cos[18][18][18]; /* [ji][j][k] for ji=1..17, j=1..ji, k=1..ji */
-};
-
-static MBE_THREAD_LOCAL struct ambe_dct_cache ambe_cache = {0};
-
-/**
- * @brief Initialize or return the thread-local AMBE DCT cache.
- *
- * Fills the cosine tables on first use. Because the cache is thread-local,
- * no locking is required.
- *
- * @return Pointer to the initialized cache.
- */
-static struct ambe_dct_cache*
-ambe_get_dct_cache(void) {
-    if (ambe_cache.inited) {
-        return &ambe_cache;
-    }
-
-    /* Fill Ri DCT cosine table: cosf(M_PI * (m-1) * (i-0.5) / 8) */
-    for (int m = 1; m <= 8; m++) {
-        for (int i = 1; i <= 8; i++) {
-            ambe_cache.ri_cos[m][i] = cosf((M_PI * (float)(m - 1) * ((float)i - 0.5f)) / 8.0f);
-        }
-    }
-
-    /* Fill per-block IDCT cosine table: cosf(M_PI * (k-1) * (j-0.5) / ji) */
-    for (int ji = 1; ji <= 17; ji++) {
-        for (int j = 1; j <= ji; j++) {
-            for (int k = 1; k <= ji; k++) {
-                ambe_cache.idct_cos[ji][j][k] = cosf((M_PI * (float)(k - 1) * ((float)j - 0.5f)) / (float)ji);
-            }
-        }
-    }
-
-    ambe_cache.inited = 1;
-    return &ambe_cache;
-}
 
 /**
  * @brief Print AMBE 2400 parameter bits to stderr (debug aid).
@@ -373,7 +328,7 @@ mbe_decodeAmbe2400Parms(char* ambe_d, mbe_parms* cur_mp, mbe_parms* prev_mp) {
 #endif
 
     // compute Ri (using cached cosine coefficients)
-    struct ambe_dct_cache* cache = ambe_get_dct_cache();
+    const struct mbe_dct_cache* cache = mbe_dct;
     for (i = 1; i <= 8; i++) {
         sum = 0;
         for (m = 1; m <= 8; m++) {
@@ -506,7 +461,7 @@ mbe_decodeAmbe2400Parms(char* ambe_d, mbe_parms* cur_mp, mbe_parms* prev_mp) {
 #ifdef AMBE_DEBUG
                 fprintf(stderr, "j: %i Cik[%i][%i]: %f ", j, i, k, Cik[i][k]);
 #endif
-                sum = sum + ((float)ak * Cik[i][k] * cache->idct_cos[ji][j][k]);
+                sum = sum + ((float)ak * Cik[i][k] * cache->idct_cos[mbe_idct_index(cache, ji, j, k)]);
             }
             Tl[l] = sum;
 #ifdef AMBE_DEBUG
@@ -643,12 +598,8 @@ mbe_processAmbe2400Dataf(float* aout_buf, int* errs, int* errs2, char* err_str, 
         cur_mp->repeat = 0;
         cur_mp->repeatCount = 0;
     }
-    // If we have a plausible single-frequency tone and errors are within margin
-    else if ((bad >= 7) && (bad <= 122) && (*errs < 2) && (*errs2 < 3)) {
-        // Synthesize single-frequency tone; 'bad' carries the tone ID value
-        mbe_synthesizeTonefdstar(aout_buf, ambe_d, cur_mp, bad);
-        mbe_moveMbeParms(cur_mp, prev_mp);
-    } else if (*errs2 > 3) {
+    // OpenRTX: the tone is made below: here, silence overwrote it
+    else if (*errs2 > 3) {
         mbe_useLastMbeParms(cur_mp, prev_mp);
         cur_mp->repeat++;
         cur_mp->repeatCount++;
@@ -671,6 +622,12 @@ mbe_processAmbe2400Dataf(float* aout_buf, int* errs, int* errs2, char* err_str, 
             mbe_synthesizeSilencef(aout_buf);
             mbe_initMbeParms(cur_mp, prev_mp, prev_mp_enhanced);
         }
+    }
+    // If we have a plausible single-frequency tone and errors are within margin
+    else if ((bad >= 7) && (bad <= 122) && (*errs < 2) && (*errs2 < 3)) {
+        // Synthesize single-frequency tone; 'bad' carries the tone ID value
+        mbe_synthesizeTonefdstar(aout_buf, ambe_d, cur_mp, bad);
+        mbe_moveMbeParms(cur_mp, prev_mp);
     } else {
         mbe_synthesizeSilencef(aout_buf);
         mbe_initMbeParms(cur_mp, prev_mp, prev_mp_enhanced);
