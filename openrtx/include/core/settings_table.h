@@ -364,6 +364,8 @@ enum settingId {
     SETTING_NET_AIR_SHARE,
     SETTING_NET_ADDRESS,
     SETTING_NET_IP,
+    SETTING_APRS_FEC,
+    SETTING_SAME_RX,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

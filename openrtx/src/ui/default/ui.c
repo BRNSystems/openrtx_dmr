@@ -246,6 +246,9 @@ static const uint8_t cycleModes[] = {
 #ifdef CONFIG_YSF
     OPMODE_YSF,
 #endif
+#ifdef CONFIG_SONDE
+    OPMODE_SONDE,
+#endif
 };
 
 /*

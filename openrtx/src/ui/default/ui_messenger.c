@@ -162,6 +162,8 @@ const char *_ui_msgTransportName(const uint8_t transport)
             return currentLanguage->m17;
         case SMS_TRANSPORT_MESH:
             return currentLanguage->msgModeMesh;
+        case SMS_TRANSPORT_WEATHER:
+            return "Warning"; // Not in the table: no voice prompt has it
         case SMS_TRANSPORT_DMR:
             return currentLanguage->dmr;
         case SMS_TRANSPORT_DMR_STANDARD:
@@ -676,6 +678,10 @@ void _ui_msgReadActions(ui_state_t *ui_state)
     uint8_t actions[2];
     uint8_t count = 0;
     char peer[MSG_ADDRESS_SIZE];
+
+    // Nobody to answer
+    if (e->transport == SMS_TRANSPORT_WEATHER)
+        return;
 
     // Without the view, Enter replies at once, as before
     if (v == NULL) {

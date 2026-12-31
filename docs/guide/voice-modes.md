@@ -64,6 +64,22 @@ The noise squelch was not tried with weak signals.
 
 None of these was tried with a real radio of another maker.
 
+### Weather warnings (USA)
+
+NOAA weather stations, 162.400 to 162.550 MHz, send the kind of a warning, the
+places and the time as data before they read it out. **Settings > Selcall >
+Warnings** shows it as a message, for example
+`Tornado Warning: OH173 OH051, 0:30 from 18:29 UTC`: the event, the counties,
+valid for 30 minutes from 18:29 UTC.
+
+- Off as delivered. *Warnings* leaves out the weekly tests, *All* shows them.
+- A county is the state and its three-digit FIPS number. `+5` means five more.
+- A `?` in front: the data came only once and may have an error.
+- The message is also in the inbox and in the event log.
+- The radio must be on the channel of the station in FM. It is a help, not a
+  replacement for a weather radio that is always on.
+- Canada has ended its service, which used the same signal.
+
 ## DMR
 
 Set your **DMR ID** first. Get one from the registration site of your region.

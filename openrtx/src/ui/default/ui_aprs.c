@@ -28,6 +28,7 @@ static struct aprs_station shown;         ///< Station of the details screen.
 
 const uint16_t ui_aprsSettings[] = {
     SETTING_APRS_DIGI,
+    SETTING_APRS_FEC,
     SETTING_KISS_TX,
     SETTING_KISS_SERIAL,
 };

@@ -690,6 +690,9 @@ void radio_setOpmode(const enum opmode mode)
             C6000.setInputGain(+6);
             break;
 
+#ifdef CONFIG_SONDE
+        case OPMODE_SONDE:
+#endif
         case OPMODE_POCSAG:
             at1846s.setOpMode(AT1846S_OpMode::DMR);
             at1846s.setBandwidth(AT1846S_BW::_25);

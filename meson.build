@@ -48,6 +48,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/gps.c',
                'openrtx/src/core/gps_grid.c',
                'openrtx/src/core/aprs_stations.c',
+               'openrtx/src/core/sonde_rx.c',
                'openrtx/src/core/aprs_digi.c',
                'openrtx/src/core/dsp.cpp',
                'openrtx/src/core/cps.c',
@@ -105,6 +106,13 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/data/ax25.c',
                'openrtx/src/protocols/data/ax25_modulator.c',
                'openrtx/src/protocols/data/ax25_demodulator.c',
+               'openrtx/src/protocols/data/fx25.c',
+               'openrtx/src/protocols/data/il2p.c',
+               'openrtx/src/protocols/data/rs41.c',
+               'openrtx/src/protocols/data/same.c',
+               'openrtx/src/protocols/data/SameDecoder.cpp',
+               'openrtx/src/protocols/data/Rs41Demodulator.cpp',
+               'openrtx/src/core/reed_solomon.c',
                'openrtx/src/protocols/data/aprs.c',
                'openrtx/src/protocols/data/cw.c',
                'openrtx/src/protocols/data/hell.c',
@@ -121,6 +129,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/rtx/rtx.cpp',
                'openrtx/src/rtx/OpMode_FM.cpp',
                'openrtx/src/rtx/OpMode_APRS.cpp',
+               'openrtx/src/rtx/OpMode_Sonde.cpp',
                'openrtx/src/rtx/OpMode_CW.cpp',
                'openrtx/src/rtx/OpMode_SSTV.cpp',
                'openrtx/src/rtx/sstv_rx.c',
@@ -492,6 +501,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/hostlink_log.c',
              'openrtx/src/core/hostlink_shift.c',
              'openrtx/src/core/hostlink_kiss.c',
+             'openrtx/src/core/hostlink_sonde.c',
              'openrtx/src/core/hostlink_xfer.c',
              'openrtx/src/core/hostlink_script.c',
              'openrtx/src/core/script_compile.c',
@@ -730,6 +740,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/hostlink_log.c',
                'openrtx/src/core/hostlink_shift.c',
                'openrtx/src/core/hostlink_kiss.c',
+               'openrtx/src/core/hostlink_sonde.c',
                'openrtx/src/core/hostlink_xfer.c',
                'openrtx/src/core/hostlink_script.c',
                'openrtx/src/core/script_compile.c',
@@ -1831,6 +1842,26 @@ ax25_test = executable('ax25_test',
                        sources : unit_test_src + ['tests/unit/ax25.cpp'],
                        kwargs  : unit_test_opts)
 
+reed_solomon_test = executable('reed_solomon_test',
+                               sources : unit_test_src + ['tests/unit/reed_solomon.cpp'],
+                               kwargs  : unit_test_opts)
+
+aprs_fec_test = executable('aprs_fec_test',
+                           sources : unit_test_src + ['tests/unit/aprs_fec.cpp'],
+                           kwargs  : unit_test_opts)
+
+rs41_test = executable('rs41_test',
+                       sources : unit_test_src + ['tests/unit/rs41.cpp'],
+                       kwargs  : unit_test_opts)
+
+same_test = executable('same_test',
+                       sources : unit_test_src + ['tests/unit/same.cpp'],
+                       kwargs  : unit_test_opts)
+
+sonde_rx_test = executable('sonde_rx_test',
+                           sources : unit_test_src + ['tests/unit/sonde_rx.cpp'],
+                           kwargs  : unit_test_opts)
+
 aprs_test = executable('aprs_test',
                        sources : unit_test_src + ['tests/unit/aprs.cpp'],
                        kwargs  : unit_test_opts)
@@ -1873,7 +1904,7 @@ memprof_test = executable('memprof_test',
 
 # Data modes are off on Linux: this test builds the tree with APRS RX on
 opmode_heap_def = ['-DCONFIG_APRS', '-DCONFIG_DATA_RX', '-DCONFIG_RTTY',
-                   '-DCONFIG_POCSAG']
+                   '-DCONFIG_POCSAG', '-DCONFIG_SONDE']
 opmode_heap_test = executable('opmode_heap_test',
                               sources             : unit_test_src + ['tests/unit/opmode_heap.cpp'],
                               c_args              : linux_c_args + opmode_heap_def,
@@ -2131,6 +2162,8 @@ fm_rxid_test = executable('fm_rxid_test',
                                      'openrtx/src/protocols/data/MskIdDecoder.cpp',
                                      'openrtx/src/protocols/data/mdc1200.c',
                                      'openrtx/src/protocols/data/fleetsync.c',
+                                     'openrtx/src/protocols/data/same.c',
+                                     'openrtx/src/protocols/data/SameDecoder.cpp',
                                      'tests/unit/fm_rxid.cpp'],
                           kwargs  : unit_test_opts)
 
@@ -2534,6 +2567,11 @@ test('AX.25 frame Test', ax25_test)
 test('APRS position Test', aprs_test)
 test('APRS station list Test', aprs_stations_test)
 test('APRS digipeater Test', aprs_digi_test)
+test('Reed-Solomon Test', reed_solomon_test)
+test('FX.25 and IL2P Test', aprs_fec_test)
+test('Radiosonde RS41 Test', rs41_test)
+test('Radiosonde list Test', sonde_rx_test)
+test('Weather alerts Test', same_test)
 test('AX.25 AFSK modulator Test', ax25_modulator_test)
 test('CW keyer Test', cw_test)
 test('Hellschreiber and DTMF Test', hell_dtmf_test)

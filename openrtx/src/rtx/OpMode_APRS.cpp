@@ -20,6 +20,8 @@
 #include "interfaces/platform.h"
 #include "interfaces/radio.h"
 #include "protocols/data/aprs.h"
+#include "protocols/data/fx25.h"
+#include "protocols/data/il2p.h"
 
 OpMode_APRS::OpMode_APRS()
     : frameBits(0U)
@@ -124,11 +126,79 @@ bool OpMode_APRS::startTx(const bool message)
     return transmitFrame();
 }
 
+/**
+ * Replace the frame by the same one in an FX.25 block. One too long for it is
+ * sent as it is.
+ */
+void OpMode_APRS::wrapFx25()
+{
+    auto wrapped = std::make_unique<uint8_t[]>(AX25_FRAME_CAPACITY);
+    memset(wrapped.get(), 0x7e, TX_PREAMBLE_FLAGS);
+
+    const int length = fx25_encode(frame.get() + TX_PREAMBLE_FLAGS,
+                                   frameBits - (TX_PREAMBLE_FLAGS * 8U),
+                                   wrapped.get() + TX_PREAMBLE_FLAGS,
+                                   AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS);
+    if (length < 0)
+        return;
+
+    frame = std::move(wrapped);
+    frameBits = (TX_PREAMBLE_FLAGS + (size_t)length) * 8U;
+}
+
+/**
+ * Replace the frame by the same one in an IL2P packet.
+ */
+void OpMode_APRS::wrapIl2p()
+{
+    static_assert(TX_PREAMBLE_FLAGS + IL2P_PACKET_MAX + 1U
+                      <= AX25_FRAME_CAPACITY,
+                  "The longest IL2P packet and a byte after it");
+    constexpr size_t BODY_CAPACITY = AX25_MAX_BODY + AX25_FCS_BYTES;
+
+    auto body = std::make_unique<uint8_t[]>(BODY_CAPACITY);
+    const size_t bodyLength = ax25_unpack(
+        frame.get() + TX_PREAMBLE_FLAGS,
+        AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS,
+        frameBits - (TX_PREAMBLE_FLAGS * 8U), body.get(), BODY_CAPACITY);
+    if (bodyLength == 0U)
+        return;
+
+    // Alternating bits before the packet and for a byte after it
+    auto wrapped = std::make_unique<uint8_t[]>(AX25_FRAME_CAPACITY);
+    memset(wrapped.get(), 0xaa, AX25_FRAME_CAPACITY);
+    const int length = il2p_encode(body.get(), bodyLength,
+                                   wrapped.get() + TX_PREAMBLE_FLAGS,
+                                   IL2P_PACKET_MAX);
+    if (length < 0)
+        return;
+
+    const size_t total = TX_PREAMBLE_FLAGS + (size_t)length + 1U;
+    il2p_toNrzi(wrapped.get(), total);
+    frame = std::move(wrapped);
+    frameBits = total * 8U;
+}
+
+void OpMode_APRS::addErrorCorrection()
+{
+    switch (state.settings.aprsFec) {
+        case APRS_FEC_FX25:
+            wrapFx25();
+            break;
+        case APRS_FEC_IL2P:
+            wrapIl2p();
+            break;
+        default:
+            break;
+    }
+}
+
 bool OpMode_APRS::transmitFrame()
 {
 #ifdef CONFIG_DATA_RX
     stopRx();
 #endif
+    addErrorCorrection();
 
     if (!ax25_modulator_init(&modulator, frame.get(), AX25_FRAME_CAPACITY,
                              frameBits, TX_SAMPLE_RATE, 10000U)) {

@@ -25,10 +25,12 @@
 #define PTT_MAX_S 3600U
 
 static const char *const modeNames[] = {
-    [OPMODE_FM] = "fm",     [OPMODE_DMR] = "dmr",       [OPMODE_M17] = "m17",
-    [OPMODE_RTTY] = "rtty", [OPMODE_POCSAG] = "pocsag", [OPMODE_OOK] = "ook",
-    [OPMODE_APRS] = "aprs", [OPMODE_CW] = "cw",         [OPMODE_SSTV] = "sstv",
-    [OPMODE_DMR2] = "dmr2", [OPMODE_YSF] = "ysf",
+    [OPMODE_FM] = "fm",         [OPMODE_DMR] = "dmr",
+    [OPMODE_M17] = "m17",       [OPMODE_RTTY] = "rtty",
+    [OPMODE_POCSAG] = "pocsag", [OPMODE_OOK] = "ook",
+    [OPMODE_APRS] = "aprs",     [OPMODE_CW] = "cw",
+    [OPMODE_SSTV] = "sstv",     [OPMODE_DMR2] = "dmr2",
+    [OPMODE_YSF] = "ysf",       [OPMODE_SONDE] = "sonde",
 };
 
 /*
@@ -155,7 +157,7 @@ static int encodeMode(const char *args, const size_t argc,
     (void)argc;
 
     for (uint8_t i = OPMODE_FM; i < ARRAY_SIZE(modeNames); i++) {
-        if (same(args, modeNames[i])) {
+        if ((modeNames[i] != NULL) && same(args, modeNames[i])) {
             add(r, i);
             return 0;
         }

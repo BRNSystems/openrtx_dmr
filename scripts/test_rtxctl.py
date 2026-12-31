@@ -2282,6 +2282,45 @@ class ScriptsOnTheRadio(unittest.TestCase):
             self.run_cli(radio, "channel", "0")
 
 
+class TestSonde(unittest.TestCase):
+    PAYLOAD = struct.pack(rtxctl.SONDE_FORMAT, 1500, b"P2740387", 7683, 0x0D,
+                          13, 26, 50950408, -9445825, 9009, -664, 2681, 289,
+                          12345, 270)
+
+    def run_cli(self, payloads):
+        class Radio:
+            def command(self, cmd, payload=b"", timeout=0.5, once=False):
+                assert cmd == rtxctl.CMD_SONDE
+                if payloads is None:
+                    raise rtxctl.LinkError("mode", -rtxctl.EPERM)
+                if payload[0] >= len(payloads):
+                    raise rtxctl.LinkError("none", -rtxctl.ENOENT)
+                return payloads[payload[0]]
+
+        args = rtxctl.build_parser().parse_args(["sonde"])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            args.func(Radio(), args)
+        return out.getvalue()
+
+    def test_list(self):
+        self.assertEqual(len(self.PAYLOAD), 41)
+        encrypted = struct.pack(rtxctl.SONDE_FORMAT, 0, b"N5140102", 6359, 6,
+                                0, 26, 0, 0, 0, 0, 0, 0, 0xFFFFFFFF, 0xFFFF)
+        text = self.run_cli([self.PAYLOAD, encrypted]).splitlines()
+        self.assertEqual(text[0], "P2740387, frame 7683, 50.95041 -9.44582, "
+                         "9009 m, -6.6 m/s, 97 km/h to 289 deg, 13 satellites,"
+                         " 12.3 km away at 270 deg, falling, battery 2.6 V, "
+                         "2 s ago")
+        self.assertEqual(text[1], "N5140102, frame 6359, encrypted, "
+                         "battery 2.6 V, 0 s ago")
+        self.assertEqual(self.run_cli([]), "no sonde heard\n")
+
+    def test_wrong_mode(self):
+        with self.assertRaisesRegex(rtxctl.LinkError, "mode sonde"):
+            self.run_cli(None)
+
+
 if __name__ == "__main__":
     if "--tun-ping-child" in sys.argv:
         tun_ping_child()

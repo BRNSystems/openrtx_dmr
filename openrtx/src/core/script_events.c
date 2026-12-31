@@ -45,6 +45,7 @@ static const char *const transportNames[] = {
     [SMS_TRANSPORT_DMR_HYTERA] = "dmr",
     [SMS_TRANSPORT_DMR_DEFINED] = "dmr",
     [SMS_TRANSPORT_MESH] = "mesh",
+    [SMS_TRANSPORT_WEATHER] = "weather",
 };
 
 /*
@@ -160,7 +161,8 @@ static void pollMessage(struct scriptWatch *w, struct scriptEvents *events,
 
     // Kept from an older message where the transport has none
     if ((st->smsRxTransport == SMS_TRANSPORT_APRS)
-        || (st->smsRxTransport == SMS_TRANSPORT_M17)) {
+        || (st->smsRxTransport == SMS_TRANSPORT_M17)
+        || (st->smsRxTransport == SMS_TRANSPORT_WEATHER)) {
         copyText(event.fromCall, sizeof(event.fromCall), st->smsRxSourceCall,
                  sizeof(st->smsRxSourceCall));
         copyText(event.toCall, sizeof(event.toCall), st->smsRxDestinationCall,

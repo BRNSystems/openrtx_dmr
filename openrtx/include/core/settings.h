@@ -321,7 +321,9 @@ typedef struct
             rogerBeep      : 3;          // enum rogerBeep, core/roger_beep.h
     uint8_t aprsDigi       : 2,          // enum aprsDigi, APRS digipeater
             batteryWarn    : 1,          // Beep when the battery runs low
-            _reservedAp1   : 5;
+            aprsFec        : 2,          // enum aprsFec, APRS TX
+            sameRx         : 2,          // enum sameRx, weather alerts
+            _reservedAp1   : 1;
     uint8_t sqlMode        : 2,          // enum sqlMode, what opens the squelch
             noiseSql       : 5,          // Noise squelch level, 1 to 21
             _reservedNs1   : 1;
@@ -711,6 +713,17 @@ enum aprsDigi
     APRS_DIGI_FILL_IN, ///< Repeat WIDE1-1 and the own call only.
     APRS_DIGI_WIDE,    ///< Also repeat WIDEn-N, n up to APRS_DIGI_MAX_N.
     APRS_DIGI_MODES,   ///< Number of choices, not a choice.
+};
+
+/**
+ * Error correction of the APRS frames sent, settings_t.aprsFec. All are
+ * received at any time (docs/specs/aprs-fec.md).
+ */
+enum aprsFec {
+    APRS_FEC_OFF = 0, ///< Plain AX.25.
+    APRS_FEC_FX25,    ///< FX.25, which plain receivers read too.
+    APRS_FEC_IL2P,    ///< IL2P, which only IL2P receivers read.
+    APRS_FEC_NUM,     ///< Number of choices, not a choice.
 };
 
 /**

@@ -314,6 +314,8 @@ static const char *const NAMES[] = {
     "net_air_share",
     "net_address",
     "net_ip",
+    "aprs_fec",
+    "same_rx",
 };
 
 static bool isNumber(const struct settingInfo *info)

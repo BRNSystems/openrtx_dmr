@@ -3706,6 +3706,8 @@ static const char *_ui_macroModeName(const uint8_t mode)
             return "CW";
         case OPMODE_SSTV:
             return "SSTV";
+        case OPMODE_SONDE:
+            return "SONDE";
         default:
             return "";
     }

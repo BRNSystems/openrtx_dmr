@@ -41,6 +41,9 @@
 #ifdef CONFIG_YSF
 #include "rtx/OpMode_YSF.hpp"
 #endif
+#ifdef CONFIG_SONDE
+#include "rtx/OpMode_Sonde.hpp"
+#endif
 #ifdef CONFIG_BAND_SCOPE
 #include "rtx/OpMode_Scope.hpp"
 #endif
@@ -115,6 +118,9 @@ static OpMode_DMR2 dmr2Mode;            // DMR with Codec2 mode handler
 #endif
 #ifdef CONFIG_YSF
 static OpMode_YSF ysfMode;              // System Fusion mode handler
+#endif
+#ifdef CONFIG_SONDE
+static OpMode_Sonde sondeMode;          // Weather balloons, receive only
 #endif
 #ifdef CONFIG_BAND_SCOPE
 static OpMode_Scope scopeMode;          // Band scope sweep, receive only
@@ -575,6 +581,9 @@ void rtx_task()
                 #endif
                 #ifdef CONFIG_YSF
                 case OPMODE_YSF:  currMode = &ysfMode; break;
+                #endif
+                #ifdef CONFIG_SONDE
+                case OPMODE_SONDE: currMode = &sondeMode; break;
                 #endif
                 #ifdef CONFIG_BAND_SCOPE
                 case OPMODE_SCOPE: currMode = &scopeMode; break;

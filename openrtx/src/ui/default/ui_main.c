@@ -472,6 +472,19 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                   theme_color(THEME_TEXT), "APRS 1200 AFSK");
             break;
     #endif
+#ifdef CONFIG_SONDE
+        case OPMODE_SONDE: {
+            const rtxStatus_t sondeStatus = rtx_getCurrentStatus();
+            const struct aprs_station *sonde = &sondeStatus.aprsHeard;
+            const bool heard = sonde->callsign[0] != '\0';
+            _ui_printFitted(layout.line2_pos, layout.line2_font,
+                            TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
+                            _ui_lineWidth(), "%s %s",
+                            heard ? sonde->callsign : "SONDE",
+                            heard ? sonde->comment : "RS41");
+            break;
+        }
+#endif
 #ifdef CONFIG_YSF
         case OPMODE_YSF: {
             rtxStatus_t rtxStatus = rtx_getCurrentStatus();

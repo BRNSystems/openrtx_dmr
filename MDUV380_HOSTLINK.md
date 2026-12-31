@@ -742,7 +742,9 @@ first, on `mduv3x0p-features`.
 | 0x6B | TRACE (kept trace) | crash diagnostics | index u8 |
 | 0x6C | KISS: AX.25 frames for a KISS TNC on the PC (docs/specs/kiss-tnc.md) | kiss-tnc | op u8 |
 | 0x6D | XFER: file transfer and zone share | file transfer | op u8 |
-| 0x6E-0x7F | free | | |
+| 0x6E, 0x6F | SCRIPT, CHANNEL | scripts | op u8; index u16 |
+| 0x70 | SONDE: weather balloons heard (docs/specs/radiosonde.md) | decoders | index u8 |
+| 0x71-0x7F | free | | |
 
 Event codes for features: 0x46 SCAN, 0x47 SCOPE, 0x48 FOX_HUNT, 0x49
 SSTV, 0x4A LOG, 0x4B DUAL_WATCH, 0x4C C6000, 0x4D RECORDER, 0x4E KISS (a received AX.25 frame, sent whatever the mask); 0x4F
@@ -790,6 +792,7 @@ widens the mask to u32, keeping a one-byte payload valid.
 | 0x66 | LOG | op u8, then: 0x00 INFO —; 0x01 READ first u32 (0 the newest), count u8 (1–15); 0x02 HEARD —; 0x03 CLEAR —; 0x04 ENABLE on u8; 0x05 EVENTS on u8 | INFO: records u32, appended since boot u32, dropped u32, on u8; READ, HEARD: count u8, then the 32-byte records (docs/specs/event-log.md), newest first; others — (ENOTSUP without `CONFIG_EVENT_LOG`) |
 | 0x67 | SHIFT | op u8, then: 0x00 GET —; 0x01 SET direction u8 (0 simplex, 1 plus, 2 minus), offset u32 Hz (0 the band's usual); 0x02 SETTINGS region u8 (0–2), auto u8; 0x03 TX_STATUS — | GET: region u8, auto u8, direction u8, RX u32, TX u32, offset u32, band plan shift i32, usual offset u32; SET: — (ERANGE outside the bands); TX_STATUS: in TX u8, ms u32, power mW u32, battery mV u16, mic level u8, timer s u16 (0 off), status line on u8. ENOTSUP for an op the build lacks |
 | 0x68 | M17 | op u8, then: 0x00 STATUS —; 0x01 BERT mode u8 (0 off, 1 receive, 2 the PTT sends BERT); 0x02 BERT_CLEAR —; 0x03 COMMAND command u8 (0 link, 1 unlink, 2 info, 3 echo), when u8 (0 next PTT, 1 now, 2 as the Cmd Send setting), for a link module u8 then the reflector name (1–8); 0x04 DEST text (0–9 B, empty clears); 0x05 SETTINGS cmd send u8 (0 PTT, 1 now), cmd length u8 (0 240 ms, 1 480 ms, 2 1 s), busy wait u8 (0 off, 1 2 s, 2 5 s, 3 10 s) | STATUS (41 B): BERT mode u8, locked u8, frames u32, bits u32, errors u32, corrected u32, last heard 10 B, destination 10 B, cmd send u8, cmd length u8, busy wait u8; COMMAND: — (EPERM outside M17 or with TX disabled; echo always on the PTT); others —. The destination book is the file `/m17/dest.txt` (FS commands). ENOTSUP for an op the build lacks |
+| 0x70 | SONDE | index u8, 0 the last heard | see 3.5 (EPERM outside the mode SONDE, ENOENT past the last) |
 | 0x50 | FS_INFO | — | block size u32, block count u32, blocks used u32 |
 | 0x51 | FS_LIST | first entry u16, path | entries from that one, as many as fit in 512 B: type u8 (1 file, 2 directory), size u32, name length u8, name; none past the end |
 | 0x52 | FS_STAT | path | type u8, size u32 |
@@ -1029,6 +1032,13 @@ firmware before the variants sends the first 30):
 | period index, period | u8, u16 | ms between beeps |
 | event period | u16 | ms between FOX_HUNT events |
 
+**SONDE** (41 bytes, `<I8sHBBBiiihHHIH`): age u32 ms, serial number 8 B,
+frame number u16, flags u8 (bit 0 has a position, 1 encrypted, 2 in flight,
+3 falling), satellites u8, battery u8 (0.1 V), latitude i32, longitude i32
+(microdegrees), height i32 m, climb i16 cm/s, ground speed u16 cm/s, its
+direction u16, distance from the radio u32 m (0xFFFFFFFF without both
+positions), direction to it u16 degrees (0xFFFF likewise).
+
 **DUAL_WATCH STATUS** (22 bytes, `<BBBBBBHHBHIIB`): side shown u8 (0 A,
 1 B), dual watch on u8, mode u8 (0 switch, 1 stay), receiver on the other
 side u8, last change u8 (as the event), changes counted u8, quiet time u16
@@ -1061,11 +1071,12 @@ control, or the data header.
 ### 3.6 Values
 
 **Modes** (`enum opmode`): 1 FM, 2 DMR, 3 M17, 4 RTTY, 5 POCSAG, 6 OOK,
-7 APRS, 8 CW, 9 SSTV, 10 DMR2; 12 SCOPE is reported by STATUS only, the
+7 APRS, 8 CW, 9 SSTV, 10 DMR2, 13 SONDE; 12 SCOPE is reported by STATUS only, the
 SCOPE command opens it. Modes not built for the radio answer EINVAL.
 
 **Transports** (`enum sms_transport`): 1 RTTY, 2 POCSAG, 3 APRS, 4 DMR, 5 CW,
-6 Hell, 7 DTMF.
+6 Hell, 7 DTMF, 8 M17, 9-12 DMR Standard, ETSI, Hytera, Defined, 13 mesh, 14
+weather alert (received only).
 
 **Keys** (`enum key`, bit masks): 0–9 bits 0–9, `*` 10, `#` 11, ENTER 12,
 ESC 13, UP 14, DOWN 15, LEFT 16, RIGHT 17, MONI 18, F1–F6 19–24, VOLUP 25,

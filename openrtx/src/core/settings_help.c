@@ -285,6 +285,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
                             "Silence before the ID at PTT press, for the "
                             "receivers and repeaters to open.",
                             "100 ms|200 ms|400 ms|800 ms"),
+    [SETTING_SAME_RX] = H(SE "Warnings",
+                          "FM: show the warnings that a station sends as "
+                          "data before it reads them (US), as a message. "
+                          "All: with the ones that are only a test. Takes "
+                          "memory while in FM.",
+                          "Off|Warnings|All"),
     [SETTING_SELCALL_RX] = H(SE "Show callers",
                              "Show the 5-tone ID a station sends in FM on "
                              "the main screen and in the log. Takes about "
@@ -625,6 +631,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
                             "asks for it. Fill-in repeats WIDE1-1, WIDE "
                             "also WIDE2-N. Transmits without PTT.",
                             "Off|Fill-in|WIDE"),
+    [SETTING_APRS_FEC] = H("Settings > APRS > Error correction",
+                           "Send APRS with error correction. For all: "
+                           "every receiver can read it. Short: only "
+                           "receivers that know this correction can. Both "
+                           "are always received.",
+                           "Off|For all|Short"),
 
     [SETTING_KISS_TX] = H("Settings > APRS > KISS TX",
                           "Transmit the AX.25 frames a PC program (Direwolf, "
