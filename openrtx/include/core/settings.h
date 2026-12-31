@@ -388,6 +388,8 @@ typedef struct
             gpsFixed       : 1;          // Fixed position without a GPS fix
     int32_t gpsFixedLat;                 // Millionths of a degree, + north
     int32_t gpsFixedLon;                 // + east
+    uint8_t recMissed      : 2,          // enum missedMode
+            _reservedMc1   : 6;
 }
 __attribute__((packed)) settings_t;
 
@@ -880,6 +882,16 @@ enum satDoppler {
     SAT_DOPPLER_RX,      ///< The receiver's.
     SAT_DOPPLER_BOTH,    ///< The transmitter's too.
     SAT_DOPPLER_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * Calls to this radio that nobody answers, core/missed_calls.h.
+ */
+enum missedMode {
+    MISSED_OFF = 0, ///< Not looked for.
+    MISSED_LIST,    ///< Listed, with the recording if there is one.
+    MISSED_RECORD,  ///< Every call to this radio is also recorded.
+    MISSED_NUM,     ///< Number of choices, not a choice.
 };
 
 /// Default range scripts may transmit in, Hz: the 433 MHz ISM band.

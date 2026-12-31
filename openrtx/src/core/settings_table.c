@@ -419,6 +419,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_GPS_FIXED] = FLAG("gps_fixed"),
     [SETTING_GPS_FIXED_LAT] = NUM("gps_fixed_lat", -90000000, 90000000),
     [SETTING_GPS_FIXED_LON] = NUM("gps_fixed_lon", -180000000, 180000000),
+    [SETTING_REC_MISSED] = NUM("rec_missed", 0, MISSED_NUM - 1),
 };
 // clang-format on
 
@@ -888,6 +889,8 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->gpsFixedLat;
         case SETTING_GPS_FIXED_LON:
             return s->gpsFixedLon;
+        case SETTING_REC_MISSED:
+            return s->recMissed;
         case SETTING_M17_SPEED:
             return s->m17Speed;
         case SETTING_M17_PREAMBLE:
@@ -1499,6 +1502,9 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_GPS_FIXED_LON:
             s->gpsFixedLon = v;
+            break;
+        case SETTING_REC_MISSED:
+            s->recMissed = v;
             break;
         case SETTING_M17_SPEED:
             s->m17Speed = v;

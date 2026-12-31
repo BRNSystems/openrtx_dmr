@@ -293,6 +293,7 @@ static const char *const NAMES[] = {
     "gps_fixed",
     "gps_fixed_lat",
     "gps_fixed_lon",
+    "rec_missed",
 };
 
 static bool isNumber(const struct settingInfo *info)

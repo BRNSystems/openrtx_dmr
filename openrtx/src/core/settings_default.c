@@ -266,4 +266,5 @@ const settings_t default_settings =
     .gpsFixed = false,                     // The fixed position is not used
     .gpsFixedLat = 0,                      // Not set
     .gpsFixedLon = 0,                      // Not set
+    .recMissed = MISSED_LIST,              // Missed calls are listed
 };

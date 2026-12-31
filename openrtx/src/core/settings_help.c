@@ -1127,6 +1127,12 @@ static const struct settingHelp help[SETTING_COUNT] = {
     [SETTING_GPS_FIXED_LON] = H(NULL,
                                 "The stored position. Set it in More tools.",
                                 NULL),
+    [SETTING_REC_MISSED] = H(MT "No answer",
+                             "Calls to the own ID or callsign that get no "
+                             "answer: a list of them, and their number on the "
+                             "screen. With Record each call to this radio "
+                             "is also recorded. It needs the event log.",
+                             "Off|List|Record"),
 };
 
 static const char *const sectionHelp[SECTION_COUNT] = {
