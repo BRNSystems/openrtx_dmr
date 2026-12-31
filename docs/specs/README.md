@@ -56,3 +56,4 @@ alone.
 | [m17-fast.md](m17-fast.md) | after 6b, experimental |
 | [net-tools.md](net-tools.md) | ping and packets heard, plan |
 | [games.md](games.md) | plan 10 |
+| [automation.md](automation.md) | scripts on the radio |
