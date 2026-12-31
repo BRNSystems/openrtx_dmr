@@ -122,7 +122,7 @@ struct dmrConfig {
     uint8_t tgFilter  : 2,               ///< Call filter, enum dmrTgFilter.
         ccAny         : 1,               ///< Receive on any colour code.
         micGain       : 4,               ///< Mic gain, 3 dB steps, 0: -12 dB.
-        _unused       : 1;
+        anySlot       : 1;               ///< Receive in either timeslot.
 };
 
 /**

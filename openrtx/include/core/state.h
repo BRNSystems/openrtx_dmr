@@ -114,6 +114,9 @@ typedef struct {
 #ifdef CONFIG_SCAN
     struct scanReport scanReport; // The scan, for the host link
 #endif
+#ifdef CONFIG_DMR
+    bool dmrMonitor; // Receive every DMR call of the frequency
+#endif
 #ifdef CONFIG_DUAL_WATCH
     struct dualSide dualOther; // Side not shown, core/dualwatch.h
     uint8_t dualSideB   : 1,   // The side shown is B

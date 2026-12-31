@@ -2658,6 +2658,21 @@ static void _ui_dmrSignalRequest(const uint8_t action, bool *sync_rtx)
 }
 #endif
 
+#ifdef CONFIG_DMR
+/*
+ * Receive every DMR call of the frequency: any talkgroup, colour code and
+ * timeslot.
+ */
+static void _ui_dmrMonitor(const bool on, bool *sync_rtx)
+{
+    if (state.dmrMonitor == on)
+        return;
+
+    state.dmrMonitor = on;
+    *sync_rtx = true;
+}
+#endif
+
 #ifdef CONFIG_RSSI_CAL
 /*
  * Take the next tuning step, shown and announced as the squelch is.
@@ -2770,6 +2785,11 @@ static void _ui_runKeyAction(const uint8_t action, bool *sync_rtx)
         case KEY_ACTION_DMR_EMERGENCY:
             _ui_dmrSignalRequest(action, sync_rtx);
             break;
+        case KEY_ACTION_DMR_MONITOR:
+            _ui_dmrMonitor(!state.dmrMonitor
+                               && rtx_isDmrMode(state.channel.mode),
+                           sync_rtx);
+            break;
 #endif
         default:
             break;
@@ -2833,11 +2853,21 @@ static bool _ui_dtmfKey(const kbd_msg_t msg)
 static bool _ui_keyAssigned(kbd_msg_t msg, bool *sync_rtx)
 {
     static bool shortPending;
+#ifdef CONFIG_DMR
+    static bool monitorHeld;
+#endif
     const uint8_t shortAction = settings_keyAction(&state.settings, false);
     const uint8_t longAction = settings_keyAction(&state.settings, true);
     const bool pending = shortPending;
 
     shortPending = false;
+#ifdef CONFIG_DMR
+    // Switched on by a long press, for as long as the key is held
+    if (monitorHeld && ((msg.keys & KEY_F1) == 0)) {
+        monitorHeld = false;
+        _ui_dmrMonitor(false, sync_rtx);
+    }
+#endif
     if (msg.keys == 0) {
         if (pending == false)
             return false;
@@ -2862,6 +2892,10 @@ static bool _ui_keyAssigned(kbd_msg_t msg, bool *sync_rtx)
             return false;
         if ((ui_state.input_locked == false) || (longAction == KEY_ACTION_LOCK))
             _ui_runKeyAction(longAction, sync_rtx);
+#ifdef CONFIG_DMR
+        monitorHeld = (longAction == KEY_ACTION_DMR_MONITOR)
+                   && state.dmrMonitor;
+#endif
         return true;
     }
 

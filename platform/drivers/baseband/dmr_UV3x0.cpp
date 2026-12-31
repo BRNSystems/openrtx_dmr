@@ -393,6 +393,7 @@ static uint8_t chipColorCode; ///< Colour code the chip is set to.
 static uint8_t lastRxColorCode;
 static bool ccHold;           ///< Any colour code: keep the current one.
 static uint32_t ccIdleSince;
+static int heardSlot = -1;    ///< Timeslot of the call, with anySlot.
 static uint8_t previousLc[LC_LENGTH];
 static uint32_t receivedDst;  ///< From the link control of the call.
 static uint32_t receivedSrc;
@@ -639,10 +640,14 @@ static int txTimeslot()
 }
 
 /*
- * Timeslot filter: only the channel's timeslot, receiving or transmitting.
+ * Timeslot filter of the receiver: only the channel's timeslot, or with
+ * anySlot that of the call heard first, until it ends.
  */
 static bool timeslotOk()
 {
+    if (cfg.anySlot)
+        return (heardSlot < 0) || (timeCode == heardSlot);
+
     return timeCode == txTimeslot();
 }
 
@@ -823,6 +828,7 @@ static void endRx()
     initDigitalRx();
     clearReceivedIds();
     setCallActive(false);
+    heardSlot = -1;
     slotState = IDLE;
     tickCount = 0;
 }
@@ -847,7 +853,11 @@ static bool linkChanged(const struct dmrConfig *a, const struct dmrConfig *b)
 static void applyConfig(const bool force)
 {
     pthread_mutex_lock(&ringMutex);
-    bool link = force || linkChanged(&cfg, &newCfg);
+    // What the wider reception left behind ends with it
+    const bool narrower = (cfg.anySlot && !newCfg.anySlot)
+                       || (cfg.ccAny && !newCfg.ccAny
+                           && (chipColorCode != newCfg.colorCode));
+    bool link = force || narrower || linkChanged(&cfg, &newCfg);
     cfg = newCfg;
     cfgPending = false;
     seenTick = 0; // Maybe of another channel
@@ -1040,6 +1050,7 @@ static void handleVoiceBurst(const int sequence, const uint8_t syncClass)
     pushRxBurst(burst);
 
     ccHold = true; // Any colour code: keep it while a call plays
+    heardSlot = timeCode;
     STAT_INC(voicePushed);
     setCallActive(true);
 }
@@ -1253,7 +1264,7 @@ static void slotRx1()
         // Transmit once the repeater is stable and the other slot is active
         bool canTx = txEnabled && (wakeState == WAKE_NONE) && (tsDisagree == 0)
                   && (tsLockCount > TS_LOCKED);
-        if (canTx && (timeslotOk() == false))
+        if (canTx && (timeCode != txTimeslot()))
             transitionToTx();
         return;
     }

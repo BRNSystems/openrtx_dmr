@@ -246,8 +246,9 @@ static void dmrConfigure(rtxStatus_t *cfg, const channel_t *ch)
                                DMR_RX_GROUP_SIZE);
     cfg->dmrRxGroup     = dmrRxGroup;
     cfg->dmrRxGroupSize = (size > 0) ? size : 0;
-    cfg->dmrTgFilter    = state.settings.dmr_tgFilter;
-    cfg->dmrCcAny       = state.settings.dmr_ccAny;
+    cfg->dmrTgFilter    = state.dmrMonitor ? 0 : state.settings.dmr_tgFilter;
+    cfg->dmrCcAny       = state.dmrMonitor || state.settings.dmr_ccAny;
+    cfg->dmrAnySlot     = state.dmrMonitor;
     cfg->dmrMicGain     = state.settings.dmrMicGain;
     cfg->dmrAliasTx     = state.settings.dmrAliasTx;
     cfg->dmrCheckReply  = state.settings.dmrRadioCheckReply;

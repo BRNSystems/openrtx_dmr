@@ -46,3 +46,17 @@ not touched. A signal of another kind on the channel is not noticed.
 starts.
 
 All three are off by default. Settings > DMR Extras has them.
+
+## Monitor
+
+Key action "DMR listen all" (`KEY_ACTION_DMR_MONITOR`, F1 short or long, not
+assigned as delivered), DMR and DMR2: every call of the frequency is played, as
+with TG filter None and Any CC, and in either timeslot. Long: while the key is
+held. Short: on and off. The second line shows "listen all" without a call.
+
+- With calls in both timeslots the one heard first is played until it ends.
+- PTT still calls the target of the channel in its timeslot and colour code.
+- Not stored; off after power-on. The filters of the settings are not changed.
+
+`state.dmrMonitor` to `rtxStatus_t.dmrAnySlot` to `struct dmrConfig.anySlot`;
+the timeslot is held in `dmr_UV3x0.cpp`. **Not tried on the radio.**

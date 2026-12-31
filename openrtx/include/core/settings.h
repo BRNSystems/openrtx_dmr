@@ -612,6 +612,7 @@ enum keyAction
     KEY_ACTION_SQL_DOWN,    ///< Squelch one step down, as MONI+Down.
     KEY_ACTION_STEP,        ///< Next tuning step.
     KEY_ACTION_APRS_SOS,    ///< APRS: start or end the SOS beacon.
+    KEY_ACTION_DMR_MONITOR, ///< DMR: every call, long press while held.
     KEY_ACTIONS,            ///< Number of actions, at most 32.
 };
 

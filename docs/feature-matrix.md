@@ -352,11 +352,10 @@ than what is online. What was missing here, most useful first:
 | 15 | Browsing YSF rooms | not possible from the published document; DG-ID sent and filtered: [spec](specs/ysf-dgid.md) |
 | 16 | Locator, sunrise and sunset, day and night theme | locator and sun: [spec](specs/position.md); theme open |
 
-Built here but doing less than elsewhere: DMR monitor on one key, Doppler and ISS presets for SSTV, span
-of the band scope.
-
-Since then: delivery status of texts, DMR and APRS
-([spec](specs/message-delivery.md)).
+What did less than elsewhere is done: delivery status of texts, DMR and APRS
+([spec](specs/message-delivery.md)), DMR monitor on F1
+([spec](specs/dmr-calls.md)), ISS presets for SSTV with Doppler
+([spec](specs/satellites.md)), span presets of the band scope.
 
 Not wanted: remote monitor (opens another radio's microphone unnoticed).
 

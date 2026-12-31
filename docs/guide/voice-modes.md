@@ -117,6 +117,9 @@ The first of these that applies:
 **Any CC** ignores the colour code. **DMR Extras > CC finder** shows the colour
 code heard, for setting up a channel.
 
+To hear everything for a moment, give F1 the action
+[DMR listen all](screens-and-keys.md#f1).
+
 **DMR Extras > Voice level** makes loud and soft talkers alike (Auto), or adds
 or takes a fixed amount. As delivered voices sound as they were sent.
 

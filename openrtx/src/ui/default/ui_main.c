@@ -362,6 +362,12 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
                           TEXT_ALIGN_CENTER, theme_color(THEME_TEXT), "%s: set ID",
                           modeName);
             }
+            else if(rtxStatus.dmrAnySlot)
+            {
+                gfx_print(layout.line2_pos, layout.line2_font,
+                          TEXT_ALIGN_CENTER, theme_color(THEME_TEXT),
+                          "%s listen all", modeName);
+            }
             else if(rtxStatus.dmrCcFinder && rtxStatus.dmrSeenCcValid)
             {
                 // Colour code finder: the colour code of the signal heard

@@ -169,7 +169,8 @@ typedef struct
              dmrCcAny     : 1,         /**< DMR receive any CC         */
              dmrRxCc      : 4,         /**< DMR received colour code   */
              dmrRxPrivate : 1;          /**< Received call is private   */
-    uint8_t  dmrMicGain;               /**< DMR mic gain, 3 dB steps   */
+    uint8_t  dmrMicGain   : 7,         /**< DMR mic gain, 3 dB steps   */
+             dmrAnySlot   : 1;         /**< DMR receive either timeslot */
     uint8_t  dmrColorCode : 4,         /**< DMR colour code            */
              dmrTimeslot  : 2,         /**< DMR timeslot, 1 or 2       */
              dmrPrivate   : 1,         /**< DMR TX is a private call   */
