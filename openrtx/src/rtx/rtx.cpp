@@ -11,6 +11,7 @@
 #include "rtx/rtx.h"
 #include "core/rssi.h"
 #include "core/noise_squelch.h"
+#include "core/rx_watch.h"
 #include "rtx/OpMode_FM.hpp"
 #include "rtx/OpMode_M17.hpp"
 #ifdef CONFIG_RTTY
@@ -331,6 +332,84 @@ void rtx_stopTx()
 }
 #endif
 
+#ifdef CONFIG_RX_SAVE
+#define RX_SLEEP_STEP_MS 10             // Of the rtx thread, meanwhile
+static struct rxWatch rxWatch;          // Low power watch
+
+/*
+ * Modes whose signals are above the squelch and which need no receiver
+ * between them.
+ */
+static bool canSleep()
+{
+    // Speech keys the transmitter: it is listened for in RX
+    if((state.settings.voxLevel != 0)
+       || (state.settings.usbSoundTx == USB_TX_AUTO))
+        return false;
+
+    #ifdef CONFIG_TONE_SEARCH
+    uint16_t index;
+    if((rtxStatus.opMode == OPMODE_FM)
+       && (fmMode.toneSearchState(&index) != TONE_SEARCH_IDLE))
+        return false;
+    #endif
+
+    switch(rtxStatus.opMode)
+    {
+        case OPMODE_FM:
+        case OPMODE_M17:
+        case OPMODE_DMR:
+        case OPMODE_DMR2:
+        case OPMODE_YSF:
+        case OPMODE_POCSAG:
+        case OPMODE_APRS:
+        case OPMODE_RTTY:
+            return true;
+        default:
+            return false;
+    }
+}
+
+/*
+ * Let the receiver sleep on a quiet channel, or wake it up.
+ *
+ * @return true while the OpMode is not to run: the receiver is off, or its
+ * RSSI is not valid yet.
+ */
+static bool receiverSleeps(const bool reconfigure)
+{
+    const uint32_t now = (uint32_t) getTick();
+    const bool asleep = (rxWatch.state == RX_WATCH_ASLEEP);
+    const bool ptt = platform_getPttStatus() || hostlink_ptt();
+    const bool saving = (rtxStatus.rxSave != 0) && canSleep()
+                     && (rtxStatus.opStatus == RX) && !reconfigure;
+    // The RSSI is that of the last run: none since the receiver slept
+    const bool heard = (rxWatch.state != RX_WATCH_ASLEEP)
+                    && !rxWatch_settling(&rxWatch, now) && !rtx_channelQuiet();
+    const bool busy = !saving || ptt || heard
+                   || (rtxStatus.smsTxRequest != SMS_TX_REQUEST_NONE);
+
+    const uint8_t next =
+        rxWatch_update(&rxWatch, busy, rtxStatus.rxSaveMs, now);
+    const bool sleeps = (next == RX_WATCH_ASLEEP);
+
+    if(sleeps && !asleep)
+        radio_disableRtx();
+    if(!sleeps && asleep && (rtxStatus.opStatus == RX))
+        radio_enableRx();
+
+    if(!sleeps && !rxWatch_settling(&rxWatch, now))
+        return false;
+
+    reinitFilter = true;
+    #ifdef CONFIG_SCRIPT
+    blinkUpdate(now);
+    #endif
+    sleepFor(0, RX_SLEEP_STEP_MS);
+    return true;
+}
+#endif
+
 void rtx_task()
 {
     // Check if there is a pending new configuration and, in case, read it.
@@ -515,6 +594,11 @@ void rtx_task()
                                      rtxStatus.rssiOffsetUhf);
 #endif
     }
+
+#ifdef CONFIG_RX_SAVE
+    if(receiverSleeps(reconfigure))
+        return;
+#endif
 
     /*
      * RSSI update block, run only when radio is in RX mode.

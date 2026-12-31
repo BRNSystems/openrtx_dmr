@@ -409,6 +409,8 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_SCRIPT_TX_SHARE] = NUM("script_tx_share", 0, SCRIPT_TX_SHARES - 1),
     [SETTING_SCRIPT_TX_LOW] = UNUM("script_tx_low_hz", UINT32_MAX),
     [SETTING_SCRIPT_TX_HIGH] = UNUM("script_tx_high_hz", UINT32_MAX),
+    [SETTING_RX_SAVE] = NUM("rx_save", 0, RX_SAVE_NUM - 1),
+    [SETTING_RX_SAVE_SLEEP] = NUM("rx_save_sleep", 0, RX_SAVE_SLEEP_NUM - 1),
 };
 // clang-format on
 
@@ -862,6 +864,10 @@ static int64_t getField(const settings_t *s, const uint16_t id)
             return s->scriptTxLow;
         case SETTING_SCRIPT_TX_HIGH:
             return s->scriptTxHigh;
+        case SETTING_RX_SAVE:
+            return s->rxSave;
+        case SETTING_RX_SAVE_SLEEP:
+            return s->rxSaveSleep;
         case SETTING_M17_SPEED:
             return s->m17Speed;
         case SETTING_M17_PREAMBLE:
@@ -1449,6 +1455,12 @@ static void setField(settings_t *s, const uint16_t id, const int64_t v)
             break;
         case SETTING_SCRIPT_TX_HIGH:
             s->scriptTxHigh = v;
+            break;
+        case SETTING_RX_SAVE:
+            s->rxSave = v;
+            break;
+        case SETTING_RX_SAVE_SLEEP:
+            s->rxSaveSleep = v;
             break;
         case SETTING_M17_SPEED:
             s->m17Speed = v;

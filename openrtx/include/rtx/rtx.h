@@ -54,7 +54,8 @@ typedef struct
     uint8_t sqlHyst    : 2, /**< Squelch hysteresis, dB - 1    */
             fmTxMcu    : 1, /**< FM TX audio through the MCU   */
             ledsOff    : 1, /**< Blackout: keep the LEDs dark  */
-            _padding2  : 4; /**< Padding to 8 bits             */
+            rxSave     : 1, /**< Sleep while it is quiet       */
+            _padding2  : 3; /**< Padding to 8 bits             */
 #ifdef CONFIG_NOISE_SQUELCH
     uint8_t sqlMode    : 2, /**< enum sqlMode                  */
             noiseSql   : 5, /**< Noise squelch level           */
@@ -65,6 +66,7 @@ typedef struct
     freq_t txFrequency;     /**< TX frequency, in Hz           */
 
     uint32_t txPower;       /**< TX power, in mW               */
+    uint16_t rxSaveMs;      /**< Sleep between two looks, ms   */
     uint8_t txPowerLevel;   /**< Master RF power level         */
     uint16_t txPowerCustom; /**< Custom 12-bit APC DAC setting  */
     int8_t   txLowTrim;     /**< APC added below 50 mW         */

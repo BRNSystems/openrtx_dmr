@@ -348,6 +348,8 @@ enum settingId {
     SETTING_SCRIPT_TX_SHARE,
     SETTING_SCRIPT_TX_LOW,
     SETTING_SCRIPT_TX_HIGH,
+    SETTING_RX_SAVE,
+    SETTING_RX_SAVE_SLEEP,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

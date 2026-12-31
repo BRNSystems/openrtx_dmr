@@ -88,6 +88,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/audio_codec.c',
                'openrtx/src/core/codec2_state.c',
                'openrtx/src/core/standby.c',
+               'openrtx/src/core/rx_watch.c',
                'openrtx/src/core/codec_pipe.c',
                'openrtx/src/core/audio_stream.c',
                'openrtx/src/core/audio_path.cpp',
@@ -2261,6 +2262,10 @@ dmr_signal_test = executable('dmr_signal_test',
                                                         'tests/unit/dmr_signal.cpp'],
                              kwargs  : unit_test_opts)
 
+rx_watch_test = executable('rx_watch_test',
+                           sources : unit_test_src + ['tests/unit/rx_watch.cpp'],
+                           kwargs  : unit_test_opts)
+
 standby_test = executable('standby_test',
                           sources : unit_test_src + ['tests/unit/standby.cpp'],
                           kwargs  : unit_test_opts)
@@ -2474,6 +2479,7 @@ test('Audio Codec Test',     audio_codec_test)
 test('DMR2 Codec2 Vocoder Test', codec2_dmr_test)
 test('Low shelf filter',     low_shelf_test)
 test('Standby',              standby_test)
+test('Low power watch',      rx_watch_test)
 test('DMR SMS Test',         dmr_sms_test)
 test('DMR confirmed data',   dmr_confirmed_test)
 test('DMR mode data',        dmr_opmode_test)

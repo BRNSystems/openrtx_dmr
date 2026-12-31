@@ -29,6 +29,10 @@ const uint16_t ui_securitySettings[] = {
     SETTING_STANDBY_TIME,
     SETTING_STANDBY_TX,
 #endif
+#ifdef CONFIG_RX_SAVE
+    SETTING_RX_SAVE,
+    SETTING_RX_SAVE_SLEEP,
+#endif
 };
 
 const uint8_t ui_securitySettingsNum = ARRAY_SIZE(ui_securitySettings);
