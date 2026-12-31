@@ -12,6 +12,15 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Saved 2026-12-31 (standby with the knob off):** `mduv3x0p` at cf96c94e
+  (merged: standby), 14 targets, 149 tests OK, flashed (same source). Settings
+  > Security > Knob off: Stay on. Dark, silent, no keys, no TX, off after the
+  time limit. Off by default. **Not tried with the knob: needs a hand**, see
+  MDUV380_TESTS.md; that decides whether the low power watch makes sense. M17
+  and YSF now end the over when TX gets disabled. Running: branch
+  `automation` (background agent). Next: FM with the PC's PTT sends the
+  microphone; DMR carrier offset and preamble.
+
 - **Saved 2026-12-31 (all voice modes on the air):** `mduv3x0p` at 96bfcd37
   (merged: host-ptt, dmr-admit,
   m17-pc-audio), 14 targets, 148 tests OK, flashed (same

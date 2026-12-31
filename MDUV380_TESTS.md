@@ -233,3 +233,13 @@ antenna on TX/RX of channel A, receive on "TX/RX"; carrier offset
 - [ ] By hand: M17 and YSF with the PTT key and the microphone (the tests used
   the PC's PTT, which sends silence).
 - [ ] Repeater DMR, private call and answer, tones, SSTV, Hell text, files.
+
+### Standby with the knob off, `mduv3x0p` cf96c94e
+
+- [x] The settings are taken over the host link; the radio runs as before.
+- [ ] By hand, without the USB cable: Settings > Security > Knob off: Stay on.
+  Knob off: dark and silent, no click of the power. Wait a minute, send it a
+  DMR or M17 text from another radio, knob on: screen and sound back at once,
+  the text is there. `rtxctl crash` shows `knob: step 1` and `step 2`.
+- [ ] The same with the PTT pressed while the knob is off: nothing is sent.
+- [ ] Knob off set back to Power off: the radio powers down as before.
