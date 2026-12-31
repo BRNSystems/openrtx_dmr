@@ -174,6 +174,10 @@ TEST_CASE("The browser follows links and goes back", "[browser]")
         if (path == "GET /basic")
             return page("", "401 No",
                         "WWW-Authenticate: Basic realm=\"x\"\r\n");
+        if (path == "GET /stale")
+            return page("", "401 No",
+                        "WWW-Authenticate: Digest realm=\"x\", nonce=\"1\", "
+                        "qop=\"auth\", algorithm=SHA-256, stale=true\r\n");
         if (path == "GET /picture")
             return std::string("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n"
                                "\r\nxyz");
@@ -243,6 +247,14 @@ TEST_CASE("The browser follows links and goes back", "[browser]")
         REQUIRE(b.note() == "Refused");
         browser_go("https://x");
         REQUIRE(b.note() == "Only http://");
+    }
+    SECTION("A server for which every password is too old")
+    {
+        const size_t before = asked.size();
+        REQUIRE(go("/stale") == BROWSER_LOGIN);
+        browser_login("radio", "password");
+        REQUIRE(b.load() == BROWSER_FAILED);
+        REQUIRE(asked.size() == before + 5);
     }
     SECTION("The user stops it")
     {
