@@ -31,6 +31,7 @@
 #include "core/usb_sound.h"
 #include "core/audio_path.h"
 #include "core/rx_watch.h"
+#include "core/sat_track.h"
 #include "core/standby.h"
 #include "core/pocsag_rx.h"
 #include "core/m17_address.h"
@@ -523,6 +524,12 @@ void *ui_threadFunc(void *arg)
             #ifdef CONFIG_M17_FAST
             rtx_cfg.m17Speed    = state.settings.m17Speed;
             rtx_cfg.m17Preamble = state.settings.m17Preamble;
+            #endif
+
+            #ifdef CONFIG_SATELLITES
+            // The Doppler shift of the satellite followed, on this side
+            if (ch == &state.channel)
+                satTrack_correct(&rtx_cfg.rxFrequency, &rtx_cfg.txFrequency);
             #endif
 
             #ifdef CONFIG_BAND_SCOPE

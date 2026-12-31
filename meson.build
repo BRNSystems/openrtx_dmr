@@ -556,6 +556,11 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/csv.c',
              'openrtx/src/core/ook_presets.c',
              'openrtx/src/core/waypoints.c',
+             'openrtx/src/core/position.c',
+             'openrtx/src/core/sgp4.c',
+             'openrtx/src/core/sat_pass.c',
+             'openrtx/src/core/sat_list.c',
+             'openrtx/src/core/sat_track.c',
              'openrtx/src/core/repeaters.c',
              'openrtx/src/core/pocsag_rx.c',
              'openrtx/src/core/msg_contacts.c',
@@ -755,6 +760,11 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/csv.c',
                'openrtx/src/core/ook_presets.c',
                'openrtx/src/core/waypoints.c',
+               'openrtx/src/core/position.c',
+               'openrtx/src/core/sgp4.c',
+               'openrtx/src/core/sat_pass.c',
+               'openrtx/src/core/sat_list.c',
+               'openrtx/src/core/sat_track.c',
                'openrtx/src/core/repeaters.c',
                'openrtx/src/core/pocsag_rx.c',
                'openrtx/src/core/msg_contacts.c',
@@ -1867,6 +1877,10 @@ w25qx_security_test = executable('w25qx_security_test',
                                                             'platform/drivers/NVM/W25Qx.c'],
                                  kwargs  : unit_test_opts)
 
+satellites_test = executable('satellites_test',
+                             sources : unit_test_src + ['tests/unit/satellites.cpp'],
+                             kwargs  : unit_test_opts)
+
 waypoints_test = executable('waypoints_test',
                             sources : unit_test_src + ['tests/unit/waypoints.cpp'],
                             kwargs  : unit_test_opts)
@@ -2526,6 +2540,7 @@ test('File Transfer Session Test', xfer_test)
 test('Zone Share Test', zone_share_test)
 test('OOK Presets Test', ook_presets_test)
 test('Waypoints Test', waypoints_test)
+test('Satellites Test', satellites_test)
 test('Repeaters Test', repeaters_test)
 test('Messenger Contacts Test', msg_contacts_test)
 test('SSTV Image Test', sstv_image_test)
