@@ -12,8 +12,14 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Newest (evening of 2026-12-31): `mduv3x0p` after `usb-name` and
-  `backup-name`**, flashed (firmware part). Nothing pushed.
+- **Newest (evening of 2026-12-31): `mduv3x0p` at b077141f**, all checks OK,
+  flashed. Nothing pushed.
+  - `bug-hunt-6` merged: only the gateway sends on its channel (M17, DMR, APRS),
+    a failed flash write no longer leads to a reset, contacts only does not hold
+    the screen. On the radio: the gateway test again OK. Not tried there: a ping
+    or beacon waiting while the gateway is away, a list of many contacts.
+  - Suspected, open: rtx thread stack (1790 of 2048 bytes in APRS), long file
+    work in the UI thread (repeaters.csv, codeplug CSV).
   - Merged since 811646dd: leftovers, bug-hunt-5, usb-name (the radio is called
     MD-UV390 Plus on USB and in the host link; udev rule for programs that use
     the USB ID list; a message's mode is gone back from once), backup-name
@@ -27,8 +33,7 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
     to USB again. Fixed and merged (`config-usb`): rtxctl finds the radio by its
     name on USB, the emulator still comes first.
   - Running: `tx-everywhere` (from bug-hunt-6: PTT in menus, TX without PTT on
-    any screen, both off), `bug-hunt-6` (only the gateway sends on its channel),
-    pager `digimodes` (c6ecf91 or later: SSTV send, APRS; not flashed).
+    any screen, both off), pager `digimodes` (c6ecf91 or later: SSTV send, APRS; not flashed).
 - **Before (18:32, stopped by the usage limit): `mduv3x0p` at 811646dd**, all
   checks OK, **not flashed**: the radio runs 5b5c646f and hangs (parrot), it
   needs switching off and on, then flashing. Nothing pushed.
