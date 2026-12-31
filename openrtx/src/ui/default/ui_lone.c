@@ -35,7 +35,7 @@
 #define COUNT_TICKS 12
 #define SIREN_LOW_HZ 900
 #define SIREN_HIGH_HZ 1500
-#define SIREN_TICKS 36 ///< 900 ms: nearly without a gap.
+#define SIREN_TICKS 20  ///< 500 ms, the longest tone.
 #define TEXT_SIZE 64U
 #define TIME_SIZE 16U
 
