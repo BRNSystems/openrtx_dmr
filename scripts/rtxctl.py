@@ -772,11 +772,13 @@ def parse_ping(data: bytes) -> tuple[int, int, bytes]:
     return version, maxlen, data[3:]
 
 
-def default_port() -> str:
-    for path in DEFAULT_PORTS:
-        if os.path.exists(path):
-            return path
-    return DEFAULT_PORTS[-1]
+def default_port(by_id: str = "/dev/serial/by-id") -> str:
+    """The emulator when it runs, else the radio by its name on USB, as the
+    number of its port changes, else the first serial port."""
+    if os.path.exists(DEFAULT_PORTS[0]):
+        return DEFAULT_PORTS[0]
+    named = sorted(Path(by_id).glob("usb-OpenRTX_*"))
+    return str(named[0]) if named else DEFAULT_PORTS[-1]
 
 
 # -- Link -----------------------------------------------------------------------
@@ -3928,6 +3930,9 @@ def config_reload(link) -> tuple[int, int, int]:
         CMD_CONFIG, bytes([CONFIG_RELOAD]), timeout=FS_TIMEOUT_S))
 
 
+USB_RETURN_S = 10.0  # Until the radio is back on USB
+
+
 def config_save(link) -> None:
     """Have the radio write what was changed to settings.ini, so that the
     file read next is up to date."""
@@ -3945,6 +3950,28 @@ def config_save(link) -> None:
         time.sleep(0.1)
     raise LinkError("the radio did not save its settings (it does not while "
                     "sending or scanning): try again")
+
+
+def config_save_reconnected(port: Optional[str]) -> None:
+    """Save after a setting, such as usb_sound, that has the radio connect to
+    USB again."""
+    deadline = time.monotonic() + USB_RETURN_S
+    while True:
+        time.sleep(0.5)
+        try:
+            link = Link(port or default_port(), None)
+        except LinkError:
+            if time.monotonic() > deadline:
+                raise
+            continue
+        try:
+            config_save(link)
+            return
+        except OSError:
+            if time.monotonic() > deadline:
+                raise
+        finally:
+            link.close()
 
 
 def print_reload(report: tuple[int, int, int], what: str = "reloaded",
@@ -4093,7 +4120,11 @@ def cmd_config(link: Link, args) -> None:
         args.pairs = [p for p in config_pairs(args.pairs)
                       if not config_set_direct(link, *p)]
         if not args.pairs:
-            config_save(link)
+            try:
+                config_save(link)
+            except OSError:
+                link.port.close()  # Else the radio returns as another port
+                config_save_reconnected(args.port)
             return
     if args.op in ("pull", "get", "set"):
         config_save(link)

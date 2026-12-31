@@ -8,7 +8,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 One radio asks another, over DMR data or M17 packets, how it is: mode, uptime,
 battery, position. One UDP request, one answer, on the way of the services
-[by radio](net-services.md#by-radio). Untested on the radio.
+[by radio](net-services.md#by-radio). On an MD-UV390 Plus, M17 at 433.5 MHz: the
+radio answered `Status` 3 times of 3 and nothing with the setting off. `All` and
+the asking screen are untested there.
 
 ## Behaviour
 

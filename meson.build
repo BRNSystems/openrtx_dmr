@@ -2634,7 +2634,9 @@ dmr_call_test = executable('dmr_call_test',
 
 net_air_test = executable('net_air_test',
                           sources : unit_test_src + ['tests/unit/net_air.cpp'],
-                          kwargs  : unit_test_opts + {'link_args' : linux_l_args + air_link_args})
+                          kwargs  : unit_test_opts + {'link_args' : linux_l_args + air_link_args
+                                                      + ['-Wl,--wrap=cps_readContact',
+                                                         '-Wl,--wrap=pthread_mutex_lock']})
 
 net_address_share_test = executable('net_address_share_test',
                                     sources : unit_test_src + ['tests/unit/net_address_share.cpp'],

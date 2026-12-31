@@ -15,7 +15,7 @@
 #include "rtx/OpMode_APRS.hpp"
 #include "rtx/rtx.h"
 
-static constexpr long long STEP_MS = 50;
+static constexpr long long STEP_MS = 500;
 
 static long long now = 100000;
 static rtxStatus_t status;
