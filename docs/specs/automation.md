@@ -217,5 +217,8 @@ engine, guard, runner with the host link, rtx, settings, ui, scripts, docs.
 ## Open
 
 - No events for received files, SSTV pictures and raw DMR data.
+- Not tried in the emulator: a key held at power-on, and the marker removed
+  at a normal switch-off (the headless emulator does not get to the end of
+  its shutdown, with or without scripts).
 - The real radio has not run it yet: heap in each mode, stack use, beeps
   and the end of a transmission over the limit in every mode.
