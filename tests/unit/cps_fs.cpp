@@ -163,6 +163,48 @@ TEST_CASE("Codeplug file: records, unused slots, zones", "[cps][fs]")
     REQUIRE(cpsFs_readBankData(1, 0) == 2);
 }
 
+TEST_CASE("Codeplug file: records found in small parts", "[cps][fs]")
+{
+    freshVolume();
+    writeFile(CPS_FS_CODEPLUG, codeplug());
+    struct cpsMatch match = {};
+    uint16_t pos = 0;
+
+    // Part of the name in any case; the search goes on after a match
+    match.text = "EA";
+    REQUIRE(cpsFs_find(CPS_TABLE_CHANNELS, &match, &pos, 1) == -EAGAIN);
+    REQUIRE(pos == 1);
+    REQUIRE(cpsFs_find(CPS_TABLE_CHANNELS, &match, &pos, 10) == 2);
+    REQUIRE(pos == 3);
+    REQUIRE(cpsFs_find(CPS_TABLE_CHANNELS, &match, &pos, 10) == -ENOENT);
+
+    match.text = "zone";
+    pos = 0;
+    REQUIRE(cpsFs_find(CPS_TABLE_BANKS, &match, &pos, 10) == 0);
+    REQUIRE(cpsFs_find(CPS_TABLE_BANKS, &match, &pos, 10) == 1);
+    REQUIRE(cpsFs_find(CPS_TABLE_BANKS, &match, &pos, 10) == -ENOENT);
+
+    // No text: an unused slot
+    match.text = "";
+    pos = 0;
+    REQUIRE(cpsFs_find(CPS_TABLE_CHANNELS, &match, &pos, 10) == 1);
+    pos = 0;
+    REQUIRE(cpsFs_find(CPS_TABLE_CONTACTS, &match, &pos, 10) == 1);
+    pos = 0;
+    REQUIRE(cpsFs_find(CPS_TABLE_BANKS, &match, &pos, 10) == -ENOENT);
+
+    // The same station, whatever its name
+    contact_t station = {};
+    station.mode = OPMODE_DMR;
+    station.info.dmr.id = 9;
+    match.station = &station;
+    pos = 0;
+    REQUIRE(cpsFs_find(CPS_TABLE_CONTACTS, &match, &pos, 10) == 0);
+    station.info.dmr.contactType = PRIVATE;
+    pos = 0;
+    REQUIRE(cpsFs_find(CPS_TABLE_CONTACTS, &match, &pos, 10) == -ENOENT);
+}
+
 TEST_CASE("Codeplug file: a channel written in place", "[cps][fs]")
 {
     freshVolume();

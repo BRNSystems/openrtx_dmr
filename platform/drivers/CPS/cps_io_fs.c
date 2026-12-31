@@ -367,6 +367,100 @@ int cpsFs_findChannel(const char *name)
     return (ret < 0) ? ret : found;
 }
 
+/**
+ * A record of any table.
+ */
+union record {
+    contact_t contact;
+    channel_t channel;
+    bankHdr_t bank;
+};
+
+/*
+ * Read the record at pos, which is in the table. The records of a table but
+ * the banks follow one another: only the first has to be looked up.
+ */
+static int nextRecord(struct codeplug *cp, const enum cpsTable table,
+                      const uint16_t pos, const bool first, union record *rec)
+{
+    size_t size = sizeof(rec->bank);
+    uint32_t offset = 0;
+    int ret = 0;
+
+    switch (table) {
+        case CPS_TABLE_CONTACTS:
+            size = sizeof(rec->contact);
+            offset = sizeof(cps_header_t) + (pos * size);
+            break;
+        case CPS_TABLE_CHANNELS:
+            size = sizeof(rec->channel);
+            offset = channelsStart(&cp->header) + (pos * size);
+            break;
+        default:
+            ret = bankOffset(cp, pos, &offset);
+            break;
+    }
+
+    if ((ret == 0) && (first || (table == CPS_TABLE_BANKS)))
+        ret = fs_seek(cp->file, offset);
+    if (ret >= 0)
+        ret = fs_read(cp->file, rec, size);
+    if (ret < 0)
+        return ret;
+
+    return ((size_t)ret == size) ? 0 : -EINVAL;
+}
+
+static bool recordMatches(const struct cpsMatch *match,
+                          const enum cpsTable table, const union record *rec)
+{
+    switch (table) {
+        case CPS_TABLE_CONTACTS:
+            return cps_matches(match, rec->contact.name, &rec->contact);
+        case CPS_TABLE_CHANNELS:
+            return cps_matches(match, rec->channel.name, NULL);
+        default:
+            return cps_matches(match, rec->bank.name, NULL);
+    }
+}
+
+int cpsFs_find(const enum cpsTable table, const struct cpsMatch *match,
+               uint16_t *pos, const uint16_t count)
+{
+    struct codeplug cp;
+    union record rec;
+    uint16_t end;
+    int found = -EAGAIN;
+
+    int ret = openCodeplug(&cp, FS_O_READ);
+    if (ret < 0)
+        return ret;
+
+    if (table == CPS_TABLE_CONTACTS)
+        end = cp.header.ct_count;
+    else if (table == CPS_TABLE_CHANNELS)
+        end = cp.header.ch_count;
+    else
+        end = cp.header.b_count;
+
+    for (uint16_t i = 0; (i < count) && (*pos < end) && (found < 0); i++) {
+        ret = nextRecord(&cp, table, *pos, i == 0, &rec);
+        if (ret < 0)
+            break;
+        if (recordMatches(match, table, &rec))
+            found = *pos;
+        *pos += 1;
+    }
+
+    fs_close(cp.file);
+    if (ret < 0)
+        return ret;
+    if ((found < 0) && (*pos >= end))
+        return -ENOENT;
+
+    return found;
+}
+
 /*
  * Move the bytes from offset to the end of the file len bytes further, the
  * last ones first, leaving a gap of len bytes at offset.

@@ -693,6 +693,22 @@ int cps_findChannel(const char *name)
     return -ENOENT;
 }
 
+int cps_find(const enum cpsTable table, const struct cpsMatch *match,
+             uint16_t *pos, const uint16_t count)
+{
+#ifdef CONFIG_FLASH_FS
+    if (source == CPS_SOURCE_FILE)
+        return cpsFs_find(table, match, pos, count);
+#endif
+    struct cpsSlots slots;
+
+    const int ret = cps_slots(&slots);
+    if (ret < 0)
+        return ret;
+
+    return cps_findSlots(table, match, pos, count, &slots);
+}
+
 /*
  * The zone readers of the stock layout keep their frames of about 300 bytes
  * out of the path to the codeplug file, which goes deep into littlefs.

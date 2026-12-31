@@ -524,6 +524,18 @@ int cps_findChannel(const char *name)
     return -ENOENT;
 }
 
+int cps_find(const enum cpsTable table, const struct cpsMatch *match,
+             uint16_t *pos, const uint16_t count)
+{
+    struct cpsSlots slots;
+
+    const int ret = cps_slots(&slots);
+    if (ret < 0)
+        return ret;
+
+    return cps_findSlots(table, match, pos, count, &slots);
+}
+
 int cps_beginBatch(enum cpsTable table)
 {
     (void) table;

@@ -363,14 +363,17 @@ uint16_t cpsEdit_end(const uint8_t kind, const uint16_t limit)
 
 int cpsEdit_freeSlot(const uint8_t kind)
 {
-    const uint16_t count = slotCount(kind);
+    static const uint8_t tables[] = {
+        [CPS_KIND_CHANNEL] = CPS_TABLE_CHANNELS,
+        [CPS_KIND_CONTACT] = CPS_TABLE_CONTACTS,
+        [CPS_KIND_ZONE] = CPS_TABLE_BANKS,
+    };
+    const struct cpsMatch unused = { .station = NULL, .text = "" };
+    uint16_t pos = 0;
 
-    for (uint16_t pos = 0; pos < count; pos++) {
-        if (!cpsEdit_used(kind, pos))
-            return pos;
-    }
-
-    return count;
+    const int ret = cps_find((enum cpsTable)tables[kind], &unused, &pos,
+                             UINT16_MAX);
+    return (ret == -ENOENT) ? slotCount(kind) : ret;
 }
 
 int cpsEdit_readZone(const uint16_t pos, bankHdr_t *header, uint32_t *list,

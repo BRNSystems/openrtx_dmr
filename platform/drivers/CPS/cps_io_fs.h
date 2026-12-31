@@ -185,6 +185,12 @@ int cpsFs_beginBatch(const enum cpsTable table);
  */
 int cpsFs_endBatch(void);
 
+/**
+ * Look for a record, as cps_find().
+ */
+int cpsFs_find(const enum cpsTable table, const struct cpsMatch *match,
+               uint16_t *pos, const uint16_t count);
+
 #ifdef __cplusplus
 }
 #endif
