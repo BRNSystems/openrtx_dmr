@@ -84,6 +84,7 @@ statement, a command or another argument.
 | `gps_fix`, `gps_lost` | |
 | `key` | text: 0-9 star hash enter esc up down left right moni f1..., value 1 for a long press |
 | `power_off`, `power_on` | the power switch of the volume knob |
+| `standby` | value: 0 lit, 1 dark, 2 the time limit ends in 5 minutes |
 
 `any` takes every event. Keys still do what they always do, and are not
 reported while the PIN is asked. Without a mode that keeps the radio on,

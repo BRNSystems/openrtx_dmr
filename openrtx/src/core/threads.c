@@ -606,6 +606,15 @@ static void watchKnob(struct standbyWatch *knob, struct darkWatch *dark,
     if (step != STANDBY_NONE)
         trace_event("knob: step %u, vbat %u mV", step, platform_getVbat());
 
+#ifdef CONFIG_STANDBY
+    if (step == STANDBY_NOTICE)
+        log_write(LOG_LEVEL_WARN, "standby", "off in %u minutes",
+                  STANDBY_NOTICE_MS / 60000U);
+    if ((step == STANDBY_POWER_OFF) && knob->active)
+        log_write(LOG_LEVEL_WARN, "standby", "over, the radio goes off");
+    state.standbyEnds = knob->active && knob->noticed;
+#endif
+
     // Powering down from standby stays silent
     if (step == STANDBY_POWER_OFF) {
         pthread_mutex_lock(&state_mutex);

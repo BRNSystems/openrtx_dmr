@@ -460,9 +460,11 @@ TEST_CASE("Script ON", "[script]")
         r.event(SCRIPT_EVT_KEY, "f1", 1);
         r.event(SCRIPT_EVT_KEY, "f2", 0);
         r.event(SCRIPT_EVT_POWER_OFF);
+        r.event(SCRIPT_EVT_STANDBY, "", 1);
         REQUIRE(r.run(200) == 1);
         REQUIRE(r.radio.done
-                == Lines{ "main", "long f1", "key", "key", "power_off" });
+                == Lines{ "main", "long f1", "key", "key", "power_off",
+                          "standby" });
     }
 
     SECTION("the main program goes on between blocks")

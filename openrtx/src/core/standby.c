@@ -16,6 +16,11 @@ enum standbyStep standby_update(struct standbyWatch *watch, const bool knobOn,
         watch->readings = 0;
         if (watch->active && (!allowed || ((now - watch->since) >= limitMs)))
             return STANDBY_POWER_OFF;
+        if (watch->active && !watch->noticed && (limitMs > STANDBY_NOTICE_MS)
+            && ((now - watch->since) >= (limitMs - STANDBY_NOTICE_MS))) {
+            watch->noticed = true;
+            return STANDBY_NOTICE;
+        }
         return STANDBY_NONE;
     }
 
@@ -33,6 +38,7 @@ enum standbyStep standby_update(struct standbyWatch *watch, const bool knobOn,
         return STANDBY_POWER_OFF;
 
     watch->active = true;
+    watch->noticed = false;
     watch->since = now;
     return STANDBY_ENTER;
 }

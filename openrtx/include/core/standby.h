@@ -24,6 +24,8 @@ extern "C" {
  */
 #define STANDBY_READINGS 20
 
+#define STANDBY_NOTICE_MS (5 * 60000) ///< Notice before the time limit.
+
 /**
  * What the main loop has to do.
  */
@@ -32,6 +34,7 @@ enum standbyStep {
     STANDBY_ENTER,     ///< Go dark and silent.
     STANDBY_LEAVE,     ///< The knob is on again.
     STANDBY_POWER_OFF, ///< Power down.
+    STANDBY_NOTICE,    ///< The time limit ends in STANDBY_NOTICE_MS.
 };
 
 /**
@@ -41,6 +44,7 @@ struct standbyWatch {
     long long since;  ///< Tick at which standby started, ms.
     uint8_t readings; ///< Readings in a row against the present state.
     bool active;      ///< In standby.
+    bool noticed;     ///< STANDBY_NOTICE was given.
 };
 
 /**

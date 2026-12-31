@@ -25,6 +25,15 @@
 #define CENTURY 2000
 #define MS_PER_S 1000
 
+/*
+ * Values of the event standby.
+ */
+enum standbyValue {
+    STANDBY_LIT = 0,
+    STANDBY_DARK,
+    STANDBY_ENDS, ///< The radio powers down in a few minutes.
+};
+
 #ifdef CONFIG_SELCALL
 BUILD_ASSERT(sizeof(((struct scriptWatch *)0)->caller)
                  == sizeof(((rtxStatus_t *)0)->fmRxId),
@@ -363,6 +372,24 @@ static void pollSwitch(struct scriptWatch *w, struct scriptEvents *events)
     }
 }
 
+static uint8_t standbyNow(void)
+{
+    if (!state.standby)
+        return STANDBY_LIT;
+
+    return state.standbyEnds ? STANDBY_ENDS : STANDBY_DARK;
+}
+
+static void pollStandby(struct scriptWatch *w, struct scriptEvents *events)
+{
+    const uint8_t standby = standbyNow();
+    if (standby == w->standby)
+        return;
+
+    w->standby = standby;
+    addSimple(events, SCRIPT_EVT_STANDBY, standby);
+}
+
 void scriptEvents_init(struct scriptWatch *w)
 {
     memset(w, 0, sizeof(*w));
@@ -383,6 +410,7 @@ void scriptEvents_init(struct scriptWatch *w)
 #ifdef CONFIG_VOICE_RECORDER
     w->recorder = recorder_changes();
 #endif
+    w->standby = standbyNow();
     w->tx = rtx_isTransmitting();
     w->signal = rtx_rxSquelchOpen() || rtx_rxActivity();
 }
@@ -394,6 +422,7 @@ void scriptEvents_poll(struct scriptWatch *w, struct scriptEvents *events)
     pollState(w, events);
     pollRecorder(w, events);
     pollSwitch(w, events);
+    pollStandby(w, events);
 }
 
 void scriptEvents_key(struct scriptEvents *events, const uint32_t keys,

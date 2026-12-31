@@ -69,6 +69,7 @@ typedef struct {
     bool txDisable;
     bool uiTxDisable;
     bool standby;           // On but dark, core/standby.h
+    bool standbyEnds;       // Its time limit is near
 #ifdef CONFIG_SSTV
     bool sstvScreenshot;
 #endif
