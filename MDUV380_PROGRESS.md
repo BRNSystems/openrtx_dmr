@@ -24,7 +24,8 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
     checked. A USB sound recording cannot show it: USB sound takes the loop and
     the filter gives way (docs/specs/rx-filter.md).
   - `config set usb_sound=...` ended in a crash of rtxctl, as the radio connects
-    to USB again: branch `config-usb`.
+    to USB again. Fixed and merged (`config-usb`): rtxctl finds the radio by its
+    name on USB, the emulator still comes first.
   - Running: `tx-everywhere` (from bug-hunt-6: PTT in menus, TX without PTT on
     any screen, both off), `bug-hunt-6` (only the gateway sends on its channel),
     pager `digimodes` (c6ecf91 or later: SSTV send, APRS; not flashed).
