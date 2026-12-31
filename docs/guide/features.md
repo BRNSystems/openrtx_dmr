@@ -196,6 +196,7 @@ More in [Scan, dual watch, scope, fox hunt](receive-tools.md).
 | Priority channel | looked at again and again | `#` in the channel list | **Tests only** |
 | Sides A and B | two channels, one at a time | MONI + `*`, `rtxctl dual` | **On the radio** |
 | Dual watch | looks at the other side | MONI + `#`, `rtxctl dual on` | **Tests only** |
+| Full watch | dual watch also on the channels of a scan list | Settings > Radio > Dual watch > DW list | **Tests only** |
 | Band scope | signals around a frequency, waterfall | Menu > Scope, `rtxctl scope` | **On the radio** |
 | Auto listen | the scope stops at a signal | Settings > Scope & Fox > Auto listen | **Tests only** |
 | Fox hunt | beep and level while you search | Menu > Fox hunt, `rtxctl fox` | **Tests only** |

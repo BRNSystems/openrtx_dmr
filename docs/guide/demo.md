@@ -291,6 +291,7 @@ Of 198 features 79 can be shown alone, 108 with a second station, 11 have no dem
 | Priority channel | Second | any FM radio on the priority channel while you scan |
 | Sides A and B | Alone | MONI + `*`: two frequencies in turns |
 | Dual watch | Second | any FM radio on the other side |
+| Full watch | Second | `rtxctl scan list 1 1 2 3`, DW list 1, dual watch on; any FM radio on one of the channels |
 | Band scope | Alone | Menu > Scope, or `demo-tour`. Any transmitter shows as a peak |
 | Auto listen | Second | any FM radio within the scope |
 | Fox hunt | Alone | Menu > Fox hunt, or `demo-tour`; better with a hidden transmitter. The same as a game: Fox hunt in the browser |

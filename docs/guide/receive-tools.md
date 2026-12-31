@@ -43,6 +43,14 @@ time.
 - **DW mode**: switch to the other side when it has a signal, or stay and only
   alert.
 - **DW PTT**: transmit on the side shown, or on the side heard.
+- **DW list**: the number of a [scan list](#scan). Dual watch then also looks at
+  its channels, 16 at most. `rtxctl.py scan list 1 3 4 5` makes list 1 of the
+  channels 3, 4 and 5.
+- **DW look at**: one of them at each interval, in turn, or **All** in one go. One
+  has short gaps on the side shown, but with ten channels each is looked at only
+  every 15 s. All takes longer each time: up to 2.4 s with 16 FM channels.
+- The radio never transmits on a channel of the list: the PTT goes back to the side
+  shown first.
 - There is one receiver. The side you listen to has short gaps, and the start of
   a call on the other side can be lost.
 
