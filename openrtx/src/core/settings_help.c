@@ -1340,6 +1340,25 @@ static const struct settingHelp help[SETTING_COUNT] = {
                                "on. Off protects the device before the radio "
                                "from its power.",
                                OFF_ON),
+    [SETTING_RX_BASS] = H(MT "Audio low",
+                          "Low tones of received voice, in steps of 3 dB. FM "
+                          "voice then goes through the radio's filter, but "
+                          "not while the audio is recorded.",
+                          NULL),
+    [SETTING_RX_MID] = H(MT "Audio 1 kHz",
+                         "Tones about 1000 Hz of received voice, in steps of "
+                         "3 dB.",
+                         NULL),
+    [SETTING_RX_TREBLE] = H(MT "Audio high",
+                            "High tones of received voice, in steps of 3 dB.",
+                            NULL),
+    [SETTING_RX_NOTCH] = H(MT "Tone filter",
+                           "Takes a tone that does not stop out of received "
+                           "voice: the one at the set frequency, or the "
+                           "strongest found.",
+                           "Off|Manual|Auto"),
+    [SETTING_RX_NOTCH_HZ] = H(MT "Tone filter Hz",
+                              "Frequency of the manual tone filter.", NULL),
     [SETTING_REC_MISSED] = H(MT "No answer",
                              "Calls to the own ID or callsign that get no "
                              "answer: a list of them, and their number on the "

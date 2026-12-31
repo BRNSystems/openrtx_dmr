@@ -74,6 +74,7 @@ right.
 | [sstv-rx.md](sstv-rx.md) | SSTV reception | M10 |
 | [sstv-save.md](sstv-save.md) | saving SSTV pictures | M10 follow-up |
 | [converter.md](converter.md) | frequencies shown with the offset of a converter | 11b |
+| [rx-filter.md](rx-filter.md) | equalizer and tone notch for received audio | 11b |
 | [rigctld.md](rigctld.md) | control from programs that use rigctld | 11b |
 | [mesh-messaging.md](mesh-messaging.md) | mesh texts over M17 | later |
 | [file-transfer.md](file-transfer.md) | files and zones between radios | plan 6 |

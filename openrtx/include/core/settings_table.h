@@ -387,6 +387,11 @@ enum settingId {
     SETTING_CONVERTER_ON,
     SETTING_CONVERTER_OFFSET,
     SETTING_CONVERTER_TX,
+    SETTING_RX_BASS,
+    SETTING_RX_MID,
+    SETTING_RX_TREBLE,
+    SETTING_RX_NOTCH,
+    SETTING_RX_NOTCH_HZ,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

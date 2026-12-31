@@ -337,6 +337,11 @@ static const char *const NAMES[] = {
     "converter_on",
     "converter_offset",
     "converter_tx",
+    "rx_bass",
+    "rx_mid",
+    "rx_treble",
+    "rx_notch",
+    "rx_notch_hz",
 };
 
 static bool isNumber(const struct settingInfo *info)

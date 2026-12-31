@@ -430,6 +430,12 @@ typedef struct
     uint8_t converterOn    : 1,          // Frequencies shown with the offset
             converterTx    : 1,          // Transmit nevertheless
             _reservedCv1   : 6;
+    uint16_t rxNotchHz;                  // Manual notch, core/rx_filter.h
+    int8_t  rxBass;                      // Received audio, 3 dB steps
+    int8_t  rxMid;
+    int8_t  rxTreble;
+    uint8_t rxNotch        : 2,          // enum rxNotch
+            _reservedRf1   : 6;
 }
 __attribute__((packed)) settings_t;
 
@@ -1042,6 +1048,16 @@ enum missedMode {
     MISSED_LIST,    ///< Listed, with the recording if there is one.
     MISSED_RECORD,  ///< Every call to this radio is also recorded.
     MISSED_NUM,     ///< Number of choices, not a choice.
+};
+
+/**
+ * Tone notch in received voice, core/rx_filter.h.
+ */
+enum rxNotch {
+    RX_NOTCH_OFF = 0, ///< None.
+    RX_NOTCH_MANUAL,  ///< At rx_notch_hz.
+    RX_NOTCH_AUTO,    ///< Follows the strongest steady tone.
+    RX_NOTCH_NUM,     ///< Number of choices, not a choice.
 };
 
 /// Default range scripts may transmit in, Hz: the 433 MHz ISM band.

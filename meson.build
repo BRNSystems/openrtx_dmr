@@ -69,6 +69,9 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/data/mdc1200.c',
                'openrtx/src/protocols/data/fleetsync.c',
                'openrtx/src/core/fm_rxid.cpp',
+               'openrtx/src/core/rx_filter.cpp',
+               'openrtx/src/core/RxFilter.cpp',
+               'openrtx/src/core/ToneFinder.cpp',
                'openrtx/src/core/selcall.c',
                'openrtx/src/core/rssi.c',
                'openrtx/src/core/scope.c',
@@ -1769,6 +1772,10 @@ thread_watch_test = executable('thread_watch_test',
                                           'openrtx/src/core/trace.c'],
                                kwargs : own_test_opts)
 
+rx_filter_test = executable('rx_filter_test',
+                            sources : unit_test_src + ['tests/unit/rx_filter.cpp'],
+                            kwargs  : unit_test_opts)
+
 converter_test = executable('converter_test',
                             sources : unit_test_src + ['tests/unit/converter.cpp'],
                             kwargs  : unit_test_opts)
@@ -2814,6 +2821,7 @@ test('Theme Test', theme_test)
 test('Audio Rate Test', audio_rate_test)
 test('USB Sound Test', usb_sound_test)
 test('Converter Test', converter_test)
+test('RX Filter Test', rx_filter_test)
 test('Noise Squelch Test', noise_squelch_test)
 test('Help Test', help_test)
 test('M17 Baseband Replay Test', m17_replay_test, timeout : 120) # ~40 s in CI with coverage

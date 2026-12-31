@@ -94,6 +94,9 @@ target_sources(app
     openrtx/src/core/threads.c
     openrtx/src/core/battery.c
     openrtx/src/core/converter.c
+    openrtx/src/core/rx_filter.cpp
+    openrtx/src/core/RxFilter.cpp
+    openrtx/src/core/ToneFinder.cpp
     openrtx/src/core/graphics.c
     openrtx/src/core/theme.c
     openrtx/src/core/input.c
