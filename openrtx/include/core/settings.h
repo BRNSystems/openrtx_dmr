@@ -574,6 +574,8 @@ typedef struct
             autoTxMinute   : 3,          // enum autoTxMinute, core/auto_tx.h
             autoTxHour     : 3,          // enum autoTxHour
             aprs4800       : 1;          // Packet at 4800 baud, IL2P
+    uint8_t satPicture     : 2,          // enum satPicture, sat_track.h
+            _reservedSp1   : 6;
 }
 __attribute__((packed)) settings_t;
 

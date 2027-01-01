@@ -606,6 +606,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_AUTO_TX_HOUR] = NUM("auto_tx_hour", 0, AUTO_TX_HOURS - 1),
     [SETTING_POCSAG_COPIES] = NUM("pocsag_copies", 0, POCSAG_COPIES_NUM - 1),
     [SETTING_APRS_4800] = FLAG("aprs_4800"),
+    [SETTING_SAT_PICTURE] = NUM("sat_picture", 0, SAT_PICTURE_NUM - 1),
 };
 // clang-format on
 
@@ -1061,6 +1062,7 @@ static const struct settingField fields[SETTING_COUNT] = {
     [SETTING_AUTO_TX_HOUR] = BITS(autoTxHour),
     [SETTING_POCSAG_COPIES] = BITS(pocsagCopies),
     [SETTING_APRS_4800] = BITS(aprs4800),
+    [SETTING_SAT_PICTURE] = BITS(satPicture),
 };
 // clang-format on
 

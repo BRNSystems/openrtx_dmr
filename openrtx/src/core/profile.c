@@ -87,6 +87,7 @@ static const char *const harmless[] = {
     "rec_",
     "audio_rate",
     "radar_",
+    "sat_picture",
     "schedule_alert",
     "cw_train_",
     "over_report",

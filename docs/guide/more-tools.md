@@ -47,6 +47,9 @@ again to stop; at the end of the pass it stops by itself.
 On a pass of the ISS `#` tunes the VFO to 145.800 MHz for its SSTV pictures and
 `*` for its voice in FM, and follows it. The VFO then only receives, until you
 type another frequency. The ISS sends pictures on a few announced days a year.
+With Track shift on, the frequency is corrected during a picture too, but in
+steps of 2 kHz, as each step leaves a small gap in it: **Settings > Track
+pictures** in More tools changes that.
 
 Get new elements every week or two. The radio reads 24 satellites at most.
 Very high ones, such as QO-100, are left out.

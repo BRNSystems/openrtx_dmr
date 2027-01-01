@@ -1465,6 +1465,12 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
                               "of it: when it receives, or also when it "
                               "transmits.",
                               "Off|RX|RX+TX"),
+    [SETTING_SAT_PICTURE] =
+        H(MT "Track pictures",
+          "Each change of the frequency leaves a gap in an SSTV picture being "
+          "received. While there is one the frequency is changed only when it "
+          "is off by this much.",
+          "500 Hz|1000 Hz|2000 Hz|Never"),
     [SETTING_SAT_MIN_ELEVATION] = H(MT "Lowest track",
                                     "A station in space that rises less high "
                                     "than this is not listed.",

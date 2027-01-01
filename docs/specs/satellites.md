@@ -57,6 +57,13 @@ change during a transmission: at 435 MHz the shift moves by up to about 100 Hz
 a second at the highest point. A shifted transmit frequency outside the bands of
 the radio is not used. Dual watch: only the side in use.
 
+**SSTV.** The tones of a picture sent in FM do not move with the carrier (by
+0.05 Hz at most), only the middle of the receiver's filter does. At 145.8 MHz the
+shift goes from +3.4 to -3.4 kHz, by up to 40 Hz a second, and each step costs
+the picture a short gap, some lines of a PD120. So while a picture comes in the
+steps are larger, `sat_picture`: 500 Hz, 1 kHz, 2 kHz (default) or none before its
+end. 2 kHz off, the signal (about 11 kHz wide) is still inside 25 kHz.
+
 ## ISS presets
 
 On a pass of the ISS (catalogue number 25544) `#` puts 145.800 MHz in SSTV mode

@@ -116,6 +116,7 @@ static const uint16_t options[] = {
 #endif
 #ifdef CONFIG_SATELLITES
     SETTING_SAT_DOPPLER,     SETTING_SAT_MIN_ELEVATION,
+    SETTING_SAT_PICTURE,
 #endif
 #ifdef CONFIG_RADAR
     SETTING_RADAR_COURSE_UP,

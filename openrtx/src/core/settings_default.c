@@ -14,6 +14,7 @@
 #include "core/msg_delivery.h"
 #include "core/dmr_call.h"
 #include "core/pocsag_rx.h"
+#include "core/sat_track.h"
 #include "core/usb_sound.h"
 #include "core/code_squelch.h"
 #include "core/settings.h"
@@ -385,6 +386,7 @@ const settings_t default_settings =
     .dstarText = "",                    // No message
     .marineRx = 0,                      // No calls of the marine band
     .pagerRx = 0,                       // POCSAG and FLEX
+    .satPicture = SAT_PICTURE_2K,       // Few gaps in pictures from space
     .aprs4800 = false,                  // Packet at 1200 baud
     .pocsagCopies = POCSAG_COPIES_2M,   // One entry for repeated pages
     .overReport = OVER_REPORT_5S,       // A line after each over

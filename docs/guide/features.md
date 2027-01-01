@@ -429,6 +429,7 @@ More in [GPS and tools](gps-and-tools.md), [More tools](more-tools.md) and
 | Satellites in view | map of the sky, signal of each GPS satellite | GPS, 5 | **Tests only** |
 | Track log, signal log | files for a map | Settings > GPS | **Tests only** |
 | Calculator, ciphers, RF, units | small helpers | Menu > Tools | **Tests only** |
+| Frequency shift in SSTV | larger steps while a picture comes in | More tools > Settings > Track pictures | **Tests only** |
 | Satellites | passes, direction, frequency shift | More tools > Satellites | **Tests only** |
 | Offline map | roads, water and places from OpenStreetMap, with you, APRS stations and waypoints | More tools > Map, `scripts/make_map.py` | **Tests only** |
 | Radar | APRS stations around you | More tools > Radar | **Tests only** |

@@ -26,6 +26,26 @@ extern "C" {
 #define SAT_DOPPLER_STEP_HZ 500 ///< Smallest change of the frequencies.
 
 /**
+ * Change of the frequencies while an SSTV picture is received, setting
+ * sat_picture: each one leaves a gap in it.
+ */
+enum satPicture {
+    SAT_PICTURE_500 = 0, ///< As otherwise.
+    SAT_PICTURE_1K,
+    SAT_PICTURE_2K,
+    SAT_PICTURE_HOLD, ///< None before its end.
+    SAT_PICTURE_NUM,  ///< Number of choices, not a choice.
+};
+
+/**
+ * Smallest change of the frequencies during a picture.
+ *
+ * @param picture: enum satPicture.
+ * @return Hz.
+ */
+int32_t satTrack_pictureStep(const uint8_t picture);
+
+/**
  * What is followed.
  */
 struct satTrackStatus {
@@ -70,10 +90,13 @@ bool satTrack_getStatus(struct satTrackStatus *status);
  * @param observer: the place, NULL for the last one known.
  * @param frequency: the higher one of the channel, Hz.
  * @param mode: enum satDoppler.
+ * @param step: smallest change, Hz: SAT_DOPPLER_STEP_HZ, or during a picture
+ * that of satTrack_pictureStep().
  * @return true if the radio has to be configured again.
  */
 bool satTrack_update(const uint32_t now, const struct satObserver *observer,
-                     const uint32_t frequency, const uint8_t mode);
+                     const uint32_t frequency, const uint8_t mode,
+                     const int32_t step);
 
 /**
  * Correct the frequencies of the channel in use.

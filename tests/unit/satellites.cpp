@@ -376,13 +376,13 @@ TEST_CASE("Following corrects the frequencies in steps", "[sat][track]")
     const uint32_t start = PASSES[2].start + 1;
 
     // Before it rises the frequency stays
-    satTrack_update(start - 60, &here, tx, SAT_DOPPLER_BOTH);
+    satTrack_update(start - 60, &here, tx, SAT_DOPPLER_BOTH, SAT_DOPPLER_STEP_HZ);
     satTrack_correct(&rx, &tx);
     REQUIRE(rx == 145800000);
-    satTrack_update(start - 59, &here, tx, SAT_DOPPLER_OFF);
+    satTrack_update(start - 59, &here, tx, SAT_DOPPLER_OFF, SAT_DOPPLER_STEP_HZ);
 
     // Off: it is followed, and nothing is changed
-    REQUIRE_FALSE(satTrack_update(start, &here, tx, SAT_DOPPLER_OFF));
+    REQUIRE_FALSE(satTrack_update(start, &here, tx, SAT_DOPPLER_OFF, SAT_DOPPLER_STEP_HZ));
     satTrack_correct(&rx, &tx);
     REQUIRE(rx == 145800000);
     REQUIRE(tx == 437800000);
@@ -390,12 +390,12 @@ TEST_CASE("Following corrects the frequencies in steps", "[sat][track]")
     REQUIRE_THAT(status.look.rate, WithinAbs(-6.9059, 0.001));
 
     // It comes: received higher, to be sent lower
-    REQUIRE(satTrack_update(start + 1, nullptr, tx, SAT_DOPPLER_RX));
+    REQUIRE(satTrack_update(start + 1, nullptr, tx, SAT_DOPPLER_RX, SAT_DOPPLER_STEP_HZ));
     satTrack_correct(&rx, &tx);
     REQUIRE(rx == 145800000 + 3359);
     REQUIRE(tx == 437800000);
 
-    REQUIRE(satTrack_update(start + 2, nullptr, tx, SAT_DOPPLER_BOTH));
+    REQUIRE(satTrack_update(start + 2, nullptr, tx, SAT_DOPPLER_BOTH, SAT_DOPPLER_STEP_HZ));
     rx = 145800000;
     satTrack_correct(&rx, &tx);
     REQUIRE(rx == 145800000 + 3359);
@@ -405,7 +405,7 @@ TEST_CASE("Following corrects the frequencies in steps", "[sat][track]")
     int changes = 0;
     int32_t last = 0;
     for (uint32_t t = start + 3; t < end; t++) {
-        if (!satTrack_update(t, nullptr, 437800000, SAT_DOPPLER_BOTH))
+        if (!satTrack_update(t, nullptr, 437800000, SAT_DOPPLER_BOTH, SAT_DOPPLER_STEP_HZ))
             continue;
         rx = 437800000;
         tx = 437800000;
@@ -420,6 +420,20 @@ TEST_CASE("Following corrects the frequencies in steps", "[sat][track]")
     }
     REQUIRE(changes > 25);
 
+    // During a picture they are larger, or wait for its end
+    for (const uint8_t picture : { SAT_PICTURE_2K, SAT_PICTURE_HOLD }) {
+        int fewer = 0;
+        for (uint32_t t = start + 3; t < end; t++) {
+            if (satTrack_update(t, nullptr, 145800000, SAT_DOPPLER_RX,
+                                satTrack_pictureStep(picture)))
+                fewer++;
+        }
+        // The first one changes from the other mode
+        REQUIRE(fewer == ((picture == SAT_PICTURE_2K) ? 4 : 0));
+    }
+    satTrack_update(end - 1, nullptr, 437800000, SAT_DOPPLER_BOTH,
+                    SAT_DOPPLER_STEP_HZ);
+
     // It never leaves the bands of the radio
     rx = tx = 400000000;
     const hwInfo_t *hw = platform_getHwInfo();
@@ -430,6 +444,6 @@ TEST_CASE("Following corrects the frequencies in steps", "[sat][track]")
     REQUIRE(tx >= edge);
 
     // After it has set there is none
-    REQUIRE(satTrack_update(end + 1, nullptr, 437800000, SAT_DOPPLER_BOTH));
+    REQUIRE(satTrack_update(end + 1, nullptr, 437800000, SAT_DOPPLER_BOTH, SAT_DOPPLER_STEP_HZ));
     REQUIRE_FALSE(satTrack_running());
 }
