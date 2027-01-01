@@ -188,6 +188,15 @@ int fs_size(struct fsFile *file);
 int fs_truncate(struct fsFile *file, const uint32_t size);
 
 /**
+ * Put what was written so far on the flash: a power cut leaves the file as it
+ * is now. Costs a copy of its last block, so not after every write.
+ *
+ * @param file: open file.
+ * @return 0, or a negative errno value.
+ */
+int fs_sync(struct fsFile *file);
+
+/**
  * Remove a file or an empty directory.
  *
  * @param path: absolute path.
