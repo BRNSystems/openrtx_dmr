@@ -127,6 +127,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/codec2_state.c',
                'openrtx/src/core/standby.c',
                'openrtx/src/core/rx_watch.c',
+               'openrtx/src/core/rx_all.c',
                'openrtx/src/core/codec_pipe.c',
                'openrtx/src/core/audio_stream.c',
                'openrtx/src/core/audio_path.cpp',
@@ -192,6 +193,9 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/rtx/OpMode_FM.cpp',
                'openrtx/src/rtx/OpMode_APRS.cpp',
                'openrtx/src/rtx/beacon_channel.cpp',
+               'openrtx/src/rtx/radio_use.cpp',
+               'openrtx/src/rtx/all_modes.cpp',
+               'openrtx/src/rtx/OpMode_Detect.cpp',
                'openrtx/src/rtx/OpMode_Sonde.cpp',
                'openrtx/src/rtx/OpMode_CW.cpp',
                'openrtx/src/rtx/OpMode_SSTV.cpp',
@@ -233,6 +237,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/NXDN/FrameDecoder.cpp',
                'openrtx/src/protocols/NXDN/FrameEncoder.cpp',
                'openrtx/src/protocols/NXDN/Shaper.cpp',
+               'openrtx/src/protocols/ModeDetector.cpp',
                'openrtx/src/protocols/P25/CallDecoder.cpp',
                'openrtx/src/protocols/P25/Demodulator.cpp',
                'openrtx/src/protocols/P25/Nid.cpp',
@@ -321,6 +326,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_nxdn.c',
                   'openrtx/src/ui/default/ui_dstar.c',
                   'openrtx/src/ui/default/ui_p25.c',
+                  'openrtx/src/ui/default/ui_rx_all.c',
                   'openrtx/src/ui/default/ui_ysf.c',
                   'openrtx/src/ui/default/ui_strings.c']
 
@@ -748,6 +754,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/gateway.c',
              'openrtx/src/core/parrot.c',
              'openrtx/src/core/relay_tx.c',
+             'openrtx/src/core/hotspot.c',
              'openrtx/src/core/sha1.c',
              'openrtx/src/core/totp.c',
              'openrtx/src/core/tune_target.c',
@@ -1026,6 +1033,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/gateway.c',
                'openrtx/src/core/parrot.c',
                'openrtx/src/core/relay_tx.c',
+               'openrtx/src/core/hotspot.c',
                'openrtx/src/core/sha1.c',
                'openrtx/src/core/totp.c',
                'openrtx/src/core/tune_target.c',
@@ -2437,6 +2445,12 @@ relay_test_opts = own_test_opts + {
   'c_args'             : linux_c_args + ['-DCONFIG_DMR'],
   'cpp_args'           : linux_cpp_args + ['-DCONFIG_DMR']}
 
+hotspot_test = executable('hotspot_test',
+                          sources : relay_test_src + ['openrtx/src/core/safe_start.c',
+                                                      'openrtx/src/core/hotspot.c',
+                                                      'tests/unit/hotspot.cpp'],
+                          kwargs  : relay_test_opts)
+
 parrot_test = executable('parrot_test',
                          sources : relay_test_src + ['openrtx/src/core/safe_start.c',
                                                      'openrtx/src/core/parrot.c',
@@ -3001,6 +3015,20 @@ p25_test = executable('p25_test',
                       sources : unit_test_src + ['tests/unit/p25.cpp'],
                       kwargs  : unit_test_opts)
 
+rx_all_test = executable('rx_all_test',
+                         sources : unit_test_src + ['tests/unit/rx_all.cpp'],
+                         kwargs  : unit_test_opts)
+
+all_modes_test = executable('all_modes_test',
+                            sources : unit_test_src + ['tests/unit/all_modes.cpp'],
+                            kwargs  : unit_test_opts + {'link_args' : linux_l_args + ['-Wl,--wrap=getTick',
+                                                                                      '-Wl,--wrap=platform_getPttStatus']})
+
+mode_detector_test = executable('mode_detector_test',
+                                sources : unit_test_src + ['tests/platform/M17Signal.cpp',
+                                                           'tests/unit/mode_detector.cpp'],
+                                kwargs  : unit_test_opts + {'include_directories' : m17_signal_inc})
+
 nxdn_test = executable('nxdn_test',
                        sources : unit_test_src + ['tests/unit/nxdn.cpp'],
                        kwargs  : unit_test_opts)
@@ -3381,6 +3409,9 @@ test('YSF Frame Test',       ysf_frame_test)
 test('YSF Modem Test',       ysf_modem_test)
 test('P25 Test',             p25_test)
 test('NXDN Test',            nxdn_test)
+test('Mode Detector Test',   mode_detector_test)
+test('Receive All Test',     rx_all_test)
+test('All Modes Test',       all_modes_test)
 test('D-STAR Test',          dstar_test)
 test('DMR LRRP Test',        dmr_lrrp_test)
 test('DMR Alias Test',       dmr_alias_test)
@@ -3441,6 +3472,7 @@ test('Position Test', position_test)
 test('Missed Calls Test', missed_calls_test)
 test('Morse Trainer Test', morse_trainer_test)
 test('Parrot Test', parrot_test)
+test('Hotspot Test', hotspot_test)
 test('Text Gateway Test', gateway_test)
 test('Recorder Overs Test', recorder_over_test)
 test('One-Time Codes Test', totp_test)

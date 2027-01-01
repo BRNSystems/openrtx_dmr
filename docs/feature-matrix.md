@@ -192,7 +192,7 @@ needs the M17 mod (audio through the MCU), **no** with the reason.
 | Global APRS beacon on its own TX frequency | TA8, RT3S | yes | beacons built on the channel in use ([spec](specs/aprs-auto.md)); own frequency not built |
 | Multi-hop text messaging (mesh) over our data modes | K5-aprs (NUNU), MC | yes | built over M17 texts only ([spec](specs/mesh-messaging.md)); not tried on the air |
 | Messenger encryption (ChaCha20) | K5-aprs | yes | built with AES-256, off by default ([spec](specs/message-encryption.md)) |
-| MMDVM hotspot mode over USB (radio as a simplex hotspot) | RF | check | MMDVM serial protocol over CDC; DMR and M17 first; large |
+| MMDVM hotspot mode over USB (radio as a simplex hotspot) | RF | System Fusion and D-STAR built, not tried: [mmdvm.md](specs/mmdvm.md) | DMR not possible: the chip gives no raw bursts |
 | Scripting: text files of host-link commands with DELAY/LOOP/IF | PG | yes | built, on the radio and on the PC ([spec](specs/automation.md)) |
 | Weather sensors and more fixed-code OOK protocols | PG | mod | built ([spec](specs/ook-rx.md)); an EV1527 code read on the air, sensors not tried |
 | OOK record and replay (raw pulse timings to a file) | PG, BR | mod | recording to the PC built ([spec](specs/ook-rx.md)); known codes are sent from a preset, no raw replay |
@@ -278,7 +278,7 @@ qdmr protocol. The table is that of the survey.
 |---|---|---|---|
 | Frequency trim in Settings > Advanced (`REF_TRIM`) | yes | TCXO offset next to the calibration; DMR and 4FSK modes are sensitive to it; 0.5 KB | 18 |
 | Key assignment (`KEY_ASSIGN`) | yes | answers the open key question (section 3, Keys) for scan, A/B, scope; 2 KB | before 13 |
-| Single frequency (parrot) repeater (`SFR`) | yes | on top of the voice recorder: record an over, send it back; unattended TX: your approval and local rules; 2 KB | after 4 |
+| Single frequency (parrot) repeater (`SFR`) | yes | on top of the voice recorder: record an over, send it back; unattended TX: your approval and local rules; 2 KB. The one that repeats in the other DMR slot is not possible: [dmr-sfr.md](specs/dmr-sfr.md) | after 4 |
 | NXDN and its 15-bit scrambler (`NXDN`, `NXDN_SCRAMBLER`) | yes | section 1 row; AMBE+2 is here; scrambler is small | later |
 | CTCSS notch, DCS remover, equalizer for soft-modem RX (`AIR_RX_ADAPT`) | yes | makes the FM copy path usable for M17, YSF, NXDN on stock radios; 2 KB | with the FM copy driver |
 | Build hash and chips on About and the host link (`SUPPORT_INFO`) | yes | matches a radio to an image; < 0.5 KB | 18 |

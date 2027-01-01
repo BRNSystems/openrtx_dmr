@@ -446,6 +446,10 @@ static const char *const NAMES[] = {
     "net_read_password",
     "msg_notice",
     "msg_sound",
+    "rx_all",
+    "rx_all_hold",
+    "rx_all_fm",
+    "hotspot_tx",
 };
 
 static bool isNumber(const struct settingInfo *info)

@@ -2393,6 +2393,8 @@ class Headers(unittest.TestCase):
         ("hostlink", "C6000Op", "C6000"),
         ("hostlink_config", "ConfigOp", "CONFIG"),
         ("hostlink_kiss", "KissOp", "KISS"),
+        ("hotspot", "HotspotOp", "HOTSPOT"),
+        ("hotspot", "HotspotFlag", "HOTSPOT"),
         ("hostlink_net", "NetOp", "NET"),
         ("hostlink_net", "NetFlag", "NET"),
         ("hostlink_ook", "OokOp", "OOK"),
@@ -2441,6 +2443,7 @@ class Headers(unittest.TestCase):
     def test_modes(self):
         names = {value: name for name, value
                  in header_enum("rtx/rtx.h", "opmode", "OPMODE_").items()}
+        names[17] = "ALL"  # As the setting is called, not OPMODE_DETECT
         self.assertEqual(rtxctl.MODE_NAMES, names)
 
     def test_transports(self):
@@ -2538,6 +2541,108 @@ class Kiss(unittest.TestCase):
         self.assertIsNone(rtxctl.kiss_data(b"\xff"))        # Return
         self.assertIsNone(rtxctl.kiss_data(b"\x00"))        # Empty
         self.assertEqual(rtxctl.kiss_data(b"\x00abc"), b"abc")
+
+
+class FakeHotspotRadio:
+    """CMD_HOTSPOT as the radio answers it."""
+
+    def __init__(self, mode: str = "ysf") -> None:
+        self.mode = mode
+        self.error = 0
+        self.sent: list = []
+
+    def command(self, cmd, payload=b"", timeout=0.5):
+        assert cmd == rtxctl.CMD_HOTSPOT
+        if payload[0] == rtxctl.HOTSPOT_STATUS:
+            return struct.pack("<BBHIII", rtxctl.HOTSPOT_SENDING,
+                               rtxctl.MODES[self.mode], 400, 0, 0, 0)
+        if payload[0] == rtxctl.HOTSPOT_SEND:
+            if self.error:
+                raise rtxctl.LinkError("refused", self.error)
+            self.sent.append(payload[1:])
+        return b""
+
+
+class Mmdvm(unittest.TestCase):
+    """The frames as the MMDVM specification of 2015 has them."""
+
+    def setUp(self):
+        self.radio = FakeHotspotRadio()
+        self.now = 100.0
+        self.modem = rtxctl.MmdvmModem(self.radio, lambda: self.now)
+
+    def ask(self, data: str) -> str:
+        frames = self.modem.decoder.feed(bytes.fromhex(data))
+        return b"".join(self.modem.answer(*f) for f in frames).hex()
+
+    def test_decoder(self):
+        decoder = rtxctl.MmdvmDecoder()
+        self.assertEqual(decoder.feed(b"\x55\xe0"), [])
+        self.assertEqual(decoder.feed(b"\x03\x00\xe0\x04\x03"),
+                         [(0, b"")])
+        self.assertEqual(decoder.feed(b"\x01\xe0\x00\xe0\x03\x01"),
+                         [(3, b"\x01"), (1, b"")])
+
+    def test_version(self):
+        self.assertEqual(self.ask("e00300"),
+                         "e00b0001" + b"OpenRTX".hex())
+
+    def test_status(self):
+        # System Fusion enabled, idle, TX on, room for 3 of its frames
+        self.assertEqual(self.ask("e00301"), "e00a0104000100000003")
+        self.radio.mode = "dstar"
+        self.assertEqual(self.ask("e00301"), "e00a01010001" "1e000000")
+        self.radio.mode = "fm"
+        self.assertEqual(self.ask("e00301"), "e00a0100000100000000")
+
+    def test_config_and_mode(self):
+        self.assertEqual(self.ask("e0090200070a008080"), "e0047002")
+        self.assertEqual(self.ask("e0090200030a008080"), "e0057f0204")
+        self.assertEqual(self.ask("e00802000700 8080"), "e0057f0204")
+        self.assertEqual(self.ask("e0040303"), "e0047003")
+        self.assertEqual(self.ask("e00301")[8:10], "03")
+        self.assertEqual(self.ask("e0040302"), "e0057f0302")
+        self.assertEqual(self.ask("e0040300"), "e0047003")
+
+    def test_to_the_air(self):
+        frame = bytes(range(120))
+        self.assertEqual(self.ask("e07b20" + frame.hex()), "")
+        self.assertEqual(self.radio.sent, [b"\x20" + frame])
+        self.radio.error = -rtxctl.EBUSY
+        self.assertEqual(self.ask("e07b20" + frame.hex()), "e0057f2005")
+        self.radio.error = -rtxctl.EPERM
+        self.assertEqual(self.ask("e00313"), "e0057f1302")
+        self.radio.error = -rtxctl.EINVAL
+        self.assertEqual(self.ask("e00f11" + "00" * 12), "e0057f1104")
+
+    def test_no_dmr(self):
+        self.assertEqual(self.ask("e02518" + "00" * 34), "e0057f1801")
+
+    def test_from_the_air(self):
+        frame = b"\x20" + bytes(120)
+        self.assertEqual(self.modem.received(frame), b"\xe0\x7b" + frame)
+        self.assertEqual(self.modem.received(b"\x13"), b"\xe0\x03\x13")
+        # Enough of this call, until its end or a pause
+        self.assertEqual(self.ask("e00321"), "")
+        self.assertEqual(self.modem.received(frame), b"")
+        self.assertEqual(self.modem.received(b"\x22"), b"")
+        self.assertNotEqual(self.modem.received(frame), b"")
+        self.ask("e00321")
+        self.now += 1
+        self.assertNotEqual(self.modem.received(frame), b"")
+
+    def test_pty(self):
+        link = FakeLink(self.radio)
+        modem = rtxctl.MmdvmModem(link)
+        try:
+            fd = os.open(modem.open_pty(), os.O_RDWR | os.O_NOCTTY)
+            os.write(fd, bytes.fromhex("e00300"))
+            modem.poll(1)
+            self.assertTrue(os.read(fd, 100).endswith(b"OpenRTX"))
+            os.close(fd)
+        finally:
+            modem.close()
+            link.close()
 
 
 class KissBridgeTest(unittest.TestCase):

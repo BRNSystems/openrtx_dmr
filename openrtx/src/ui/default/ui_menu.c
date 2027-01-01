@@ -3988,7 +3988,7 @@ static void drawMacroRow(const ui_state_t *ui_state, const uint16_t y,
                    font);
 }
 
-static const char *_ui_macroModeName(const uint8_t mode)
+const char *_ui_modeName(const uint8_t mode)
 {
     switch (mode) {
         case OPMODE_FM:
@@ -4073,7 +4073,7 @@ static void drawMacroRow2(const ui_state_t *ui_state, const uint16_t y)
     if (last_state.channel.mode == OPMODE_FM)
         values[0] = (last_state.channel.bandwidth == BW_12_5) ? "BW12.5"
                                                               : "BW25";
-    values[1] = _ui_macroModeName(last_state.channel.mode);
+    values[1] = _ui_modeName(last_state.channel.mode);
 
 #ifdef CONFIG_MASTER_TX_POWER
     sniprintf(power, sizeof(power), "%s",
@@ -4194,6 +4194,9 @@ static const struct menuHelp menuHelps[] = {
 #endif
 #ifdef CONFIG_DSTAR
     { "D-STAR", _ui_settingsListEntryName, SETTINGS_DSTAR },
+#endif
+#ifdef CONFIG_RX_ALL
+    { "All modes", _ui_settingsListEntryName, SETTINGS_RX_ALL },
 #endif
 #ifdef CONFIG_SELCALL
     { "Selcall", _ui_settingsListEntryName, SETTINGS_SELCALL },

@@ -125,6 +125,14 @@ CMD_CHANNEL = 0x6F
 CMD_SAVE_CHANNEL = 0x73
 SAVE_ZONE = 0x01
 CMD_SONDE = 0x70
+CMD_HOTSPOT = 0x74
+HOTSPOT_START = 0x00
+HOTSPOT_STOP = 0x01
+HOTSPOT_SEND = 0x02
+HOTSPOT_STATUS = 0x03
+HOTSPOT_STARTED = 0x01
+HOTSPOT_TX_ALLOWED = 0x02
+HOTSPOT_SENDING = 0x04
 CMD_OOK_RX = 0x72
 CMD_NET = 0x5C      # core/hostlink_net.h
 NET_OPEN, NET_STATUS, NET_READ, NET_WRITE, NET_CLOSE, NET_ADDRESSES = range(6)
@@ -272,6 +280,7 @@ EVT_DUAL_WATCH = 0x4B
 EVT_C6000 = 0x4C
 EVT_RECORDER = 0x4D
 EVT_KISS = 0x4E
+EVT_HOTSPOT = 0x4F
 
 EVENTS_MESSAGES = 0x01
 EVENTS_DMR_DATA = 0x02
@@ -381,6 +390,7 @@ MODES = {
 MODE_NAMES = {v: k.upper() for k, v in MODES.items()}
 MODE_NAMES[0] = "NONE"
 MODE_NAMES[12] = "SCOPE"
+MODE_NAMES[17] = "ALL"  # Searching for the mode received, setting rx_all
 
 # Band scope and fox hunt, core/hostlink_scope.h and core/hostlink_foxhunt.h
 SCOPE_OPS = {"get": 0, "start": 1, "stop": 2, "set": 3, "listen": 4,
@@ -5239,6 +5249,22 @@ class KissClient:
             self.sock.close()
 
 
+def open_raw_pty(link_path: Optional[str] = None) -> tuple[int, int, str]:
+    """A pseudo-terminal for a program: our end, its end, and its path."""
+    import pty
+    import tty
+
+    master, slave = pty.openpty()
+    tty.setraw(slave)  # No echo, no line editing
+    os.set_blocking(master, False)
+    name = os.ttyname(slave)
+    if link_path:
+        if os.path.islink(link_path):
+            os.unlink(link_path)
+        os.symlink(name, link_path)
+    return master, slave, link_path or name
+
+
 class KissBridge:
     """Translate between KISS clients and the radio's CMD_KISS."""
 
@@ -5263,20 +5289,10 @@ class KissBridge:
         return self.listener.getsockname()[1]
 
     def open_pty(self, link_path: Optional[str] = None) -> str:
-        import pty
-        import tty
-
-        master, self.pty_slave = pty.openpty()
-        tty.setraw(self.pty_slave)  # No echo, no line editing
-        os.set_blocking(master, False)
+        master, self.pty_slave, name = open_raw_pty(link_path)
         self.pty = KissClient(master)
-        name = os.ttyname(self.pty_slave)
-        if link_path:
-            if os.path.islink(link_path):
-                os.unlink(link_path)
-            os.symlink(name, link_path)
-            self.pty_link = link_path
-        return link_path or name
+        self.pty_link = link_path
+        return name
 
     def close(self) -> None:
         for client in self.clients:
@@ -5407,6 +5423,216 @@ def cmd_kiss(link: Link, args) -> None:
         bridge.close()
         try:
             link.command(CMD_KISS, bytes([KISS_STOP]))
+        except (LinkError, OSError):
+            pass
+
+
+# -- MMDVM modem ----------------------------------------------------------------
+#
+# docs/specs/mmdvm.md, after the "MMDVM Specification" of 2015-09-22. The radio
+# carries type and data of the frames, here they get start and length.
+
+MMDVM_START = 0xE0
+MMDVM_VERSION = 0x00
+MMDVM_STATUS = 0x01
+MMDVM_CONFIG = 0x02
+MMDVM_MODE = 0x03
+MMDVM_DSTAR_TYPES = (0x10, 0x11, 0x12, 0x13)
+MMDVM_YSF_DATA = 0x20
+MMDVM_YSF_END = 0x21
+MMDVM_YSF_LOST = 0x22
+MMDVM_ACK = 0x70
+MMDVM_NAK = 0x7F
+MMDVM_NAK_COMMAND = 1    # Invalid command
+MMDVM_NAK_MODE = 2       # Wrong mode
+MMDVM_NAK_DATA = 4       # Data incorrect
+MMDVM_NAK_BUFFER = 5     # Not enough buffer space
+MMDVM_CONFIG_BYTES = 6
+MMDVM_MODES = {          # Radio mode: its bit, and its number as a state
+    "dstar": (0x01, 1),
+    "ysf": (0x04, 3),
+}
+MMDVM_DSTAR_UNIT = 13    # Bytes of a frame in the queue of the radio
+MMDVM_YSF_UNIT = 121
+MMDVM_NEW_CALL_S = 0.5   # After this without a frame it is another call
+
+
+def mmdvm_frame(kind: int, data: bytes = b"") -> bytes:
+    return bytes([MMDVM_START, len(data) + 3, kind]) + data
+
+
+class MmdvmDecoder:
+    """Bytes of the program to (type, data)."""
+
+    def __init__(self) -> None:
+        self.buf = bytearray()
+
+    def feed(self, data: bytes) -> list[tuple[int, bytes]]:
+        self.buf += data
+        frames = []
+        while self.buf:
+            if self.buf[0] != MMDVM_START:
+                del self.buf[0]
+                continue
+            if len(self.buf) < 2:
+                break
+            length = self.buf[1]
+            if length < 3:
+                del self.buf[0]
+                continue
+            if len(self.buf) < length:
+                break
+            frames.append((self.buf[2], bytes(self.buf[3:length])))
+            del self.buf[:length]
+        return frames
+
+
+class MmdvmModem:
+    """The radio as the modem of a hotspot program on a pseudo-terminal."""
+
+    def __init__(self, link, clock: Callable[[], float] = time.monotonic
+                 ) -> None:
+        self.link = link
+        self.clock = clock
+        self.decoder = MmdvmDecoder()
+        self.fd = self.slave = -1
+        self.pty_link: Optional[str] = None
+        self.state = 0         # Idle
+        self.muted = False     # The program has enough of this call
+        self.ysf_at = 0.0
+
+    def open_pty(self, link_path: Optional[str] = None) -> str:
+        self.fd, self.slave, name = open_raw_pty(link_path)
+        self.pty_link = link_path
+        return name
+
+    def close(self) -> None:
+        for fd in (self.fd, self.slave):
+            if fd >= 0:
+                os.close(fd)
+        self.fd = self.slave = -1
+        if self.pty_link and os.path.islink(self.pty_link):
+            os.unlink(self.pty_link)
+
+    def radio(self) -> tuple[int, Optional[str], int]:
+        """Flags, name of the mode if it has one here, free bytes."""
+        flags, mode, free = struct.unpack_from(
+            "<BBH", self.link.command(CMD_HOTSPOT, bytes([HOTSPOT_STATUS])))
+        name = next((n for n in MMDVM_MODES if MODES[n] == mode), None)
+        return flags, name, free
+
+    def nak(self, kind: int, reason: int) -> bytes:
+        return mmdvm_frame(MMDVM_NAK, bytes([kind, reason]))
+
+    def status(self) -> bytes:
+        flags, mode, free = self.radio()
+        enabled = MMDVM_MODES[mode][0] if mode else 0
+        dstar = free // MMDVM_DSTAR_UNIT if mode == "dstar" else 0
+        ysf = free // MMDVM_YSF_UNIT if mode == "ysf" else 0
+        sending = 1 if flags & HOTSPOT_SENDING else 0
+        return mmdvm_frame(MMDVM_STATUS, bytes([
+            enabled, self.state, sending, dstar, 0, 0, ysf]))
+
+    def set_config(self, data: bytes) -> bytes:
+        if len(data) != MMDVM_CONFIG_BYTES:
+            return self.nak(MMDVM_CONFIG, MMDVM_NAK_DATA)
+        _, mode, _ = self.radio()
+        if mode is None or not data[1] & MMDVM_MODES[mode][0]:
+            return self.nak(MMDVM_CONFIG, MMDVM_NAK_DATA)
+        return self.set_mode(MMDVM_CONFIG, data[3])
+
+    def set_mode(self, kind: int, state: int) -> bytes:
+        _, mode, _ = self.radio()
+        if state != 0 and (mode is None or state != MMDVM_MODES[mode][1]):
+            return self.nak(kind, MMDVM_NAK_MODE)
+        self.state = state
+        return mmdvm_frame(MMDVM_ACK, bytes([kind]))
+
+    def send(self, kind: int, data: bytes) -> bytes:
+        try:
+            self.link.command(CMD_HOTSPOT,
+                              bytes([HOTSPOT_SEND, kind]) + data)
+        except LinkError as err:
+            reasons = {-EPERM: MMDVM_NAK_MODE, -EBUSY: MMDVM_NAK_BUFFER}
+            return self.nak(kind, reasons.get(err.status, MMDVM_NAK_DATA))
+        self.state = MMDVM_MODES["ysf" if kind == MMDVM_YSF_DATA
+                                 else "dstar"][1]
+        return b""
+
+    def answer(self, kind: int, data: bytes) -> bytes:
+        """What the program gets for a frame of its own."""
+        if kind == MMDVM_VERSION:
+            return mmdvm_frame(kind, b"\x01OpenRTX")
+        if kind == MMDVM_STATUS:
+            return self.status()
+        if kind == MMDVM_CONFIG:
+            return self.set_config(data)
+        if kind == MMDVM_MODE:
+            if len(data) != 1:
+                return self.nak(kind, MMDVM_NAK_DATA)
+            return self.set_mode(kind, data[0])
+        if kind in MMDVM_DSTAR_TYPES or kind == MMDVM_YSF_DATA:
+            return self.send(kind, data)
+        if kind == MMDVM_YSF_END:
+            self.muted = True
+            return b""
+        return self.nak(kind, MMDVM_NAK_COMMAND)
+
+    def received(self, payload: bytes) -> bytes:
+        """What the program gets for a frame from the air."""
+        kind = payload[0]
+        if kind == MMDVM_YSF_DATA:
+            now = self.clock()
+            if now - self.ysf_at >= MMDVM_NEW_CALL_S:
+                self.muted = False
+            self.ysf_at = now
+            if self.muted:
+                return b""
+        elif kind == MMDVM_YSF_LOST and self.muted:
+            self.muted = False
+            return b""
+        return mmdvm_frame(kind, payload[1:])
+
+    def write(self, data: bytes) -> None:
+        try:
+            if data:
+                os.write(self.fd, data)
+        except BlockingIOError:
+            pass  # The program does not read
+
+    def poll(self, timeout: float = 0.01) -> None:
+        ready, _, _ = select.select([self.fd], [], [], timeout)
+        if ready:
+            for kind, data in self.decoder.feed(os.read(self.fd, 4096)):
+                self.write(self.answer(kind, data))
+        for event in next_events(self.link, 0):
+            if event.type == EVT_HOTSPOT:
+                self.write(self.received(event.payload))
+
+
+def cmd_mmdvm(link: Link, args) -> None:
+    modem = MmdvmModem(link)
+    try:
+        if args.mode:
+            link.command(CMD_SET_MODE, bytes([MODES[args.mode]]))
+            time.sleep(0.5)  # The UI applies it
+        link.command(CMD_HOTSPOT, bytes([HOTSPOT_START]))
+        flags, mode, _ = modem.radio()
+        if mode is None:
+            print("the radio is neither in System Fusion nor in D-STAR: "
+                  "--mode sets it", file=sys.stderr)
+        elif not flags & HOTSPOT_TX_ALLOWED:
+            print("transmitting is off: needs Tools > More tools > Relay > "
+                  "Hotspot TX on and TX enabled", file=sys.stderr)
+        print(f"MMDVM modem: {modem.open_pty(args.pty_link)}")
+        sys.stdout.flush()
+        print("running, ctrl-C to stop", file=sys.stderr)
+        while True:
+            modem.poll()
+    finally:
+        modem.close()
+        try:
+            link.command(CMD_HOTSPOT, bytes([HOTSPOT_STOP]))
         except (LinkError, OSError):
             pass
 
@@ -5638,6 +5864,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--aprs", action="store_true",
                    help="switch the radio to the APRS mode first")
     p.set_defaults(func=cmd_kiss)
+
+    p = sub.add_parser("mmdvm", help="(TX) modem of a hotspot program, System "
+                       "Fusion or D-STAR: a pty, its path is printed")
+    p.add_argument("--pty-link", metavar="PATH", default=None,
+                   help="also make PATH a symlink to the pty")
+    p.add_argument("--mode", choices=sorted(MMDVM_MODES), default=None,
+                   help="switch the radio to this mode first")
+    p.set_defaults(func=cmd_mmdvm)
 
     p = sub.add_parser("fs-format", help="erase the file system and start "
                        "an empty one")

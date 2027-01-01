@@ -63,6 +63,8 @@ right.
 | [nxdn.md](nxdn.md) | NXDN voice, both ways | 11c |
 | [dstar.md](dstar.md) | D-STAR voice, both ways | M14 |
 | [p25.md](p25.md) | P25 phase 1: who calls, no voice | 11c |
+| [dmr-sfr.md](dmr-sfr.md) | DMR repeater on one frequency, **not built**: why | 11c |
+| [all-modes.md](all-modes.md) | any mode received on a channel | 11c |
 | [aes256.md](aes256.md) | AES-256 voice, **not built** | experimental |
 
 ## Data, messages, network
@@ -85,6 +87,7 @@ right.
 | [aprs-auto.md](aprs-auto.md) | APRS acknowledgements, SOS, beacons in the APRS mode | later |
 | [aprs-beacons.md](aprs-beacons.md) | APRS beacons: speed, turns, text, from other modes | later |
 | [kiss-tnc.md](kiss-tnc.md) | KISS for APRS programs | later |
+| [mmdvm.md](mmdvm.md) | Modem of a hotspot program: System Fusion and D-STAR | later |
 | [aprs-igate.md](aprs-igate.md) | APRS iGate on the PC | later |
 | [sstv-rx.md](sstv-rx.md) | SSTV reception | M10 |
 | [sstv-save.md](sstv-save.md) | saving SSTV pictures | M10 follow-up |

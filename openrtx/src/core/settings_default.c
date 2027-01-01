@@ -15,6 +15,7 @@
 #include "core/usb_sound.h"
 #include "core/code_squelch.h"
 #include "core/settings.h"
+#include "core/rx_all.h"
 #include "core/rx_filter.h"
 #include "hwconfig.h"
 #include "protocols/data/sstv.h"
@@ -413,4 +414,8 @@ const settings_t default_settings =
     .samePlaces = "",                   // Alerts for all places
     .sameSound = SAME_SOUND_BEEPS,      // Three beeps
     .netReadPassword = "",              // Nobody only reads
+    .rxAll = 0,                         // The mode of the channel alone
+    .rxAllHold = RX_ALL_HOLD_3S,
+    .rxAllFm = RX_ALL_FM_1S,
+    .hotspotTx = 0,                     // A hotspot program only receives
 };

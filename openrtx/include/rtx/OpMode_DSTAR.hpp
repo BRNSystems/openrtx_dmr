@@ -128,6 +128,35 @@ private:
     void stopTransmission(const bool finish);
 
     /**
+     * Start to transmit for a hotspot program, which has sent a header.
+     *
+     * @return false if it cannot.
+     */
+    bool startHostTransmission();
+
+    /**
+     * Send the bit sync and the header.
+     */
+    void sendStart();
+
+    /**
+     * Transmitting for a hotspot program: a frame of it per update.
+     */
+    void hostTxState(rtxStatus_t *const status);
+
+    /**
+     * Give the last frame received to a hotspot program.
+     */
+    void frameToHost();
+
+    /**
+     * Tell a hotspot program that the call it gets is over.
+     *
+     * @param ended: false if the signal was lost.
+     */
+    void endToHost(const bool ended);
+
+    /**
      * Send a bit, or the carrier alone.
      *
      * @param level: 1 for a one, -1 for a zero, 0 for the carrier.
@@ -184,6 +213,8 @@ private:
     ModemVoice voicePath;                     ///< Speaker or microphone.
     bool callActive;                          ///< Call being received.
     bool callEnding;                          ///< Its end came, voice plays.
+    bool hostTx;                              ///< TX for a hotspot program.
+    bool hostRx;                              ///< It gets the call.
 };
 
 #endif // OPMODE_DSTAR_H

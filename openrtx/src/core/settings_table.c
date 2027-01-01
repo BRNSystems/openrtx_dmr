@@ -26,6 +26,7 @@
 #include "core/bandplan.h"
 #include "core/rssi.h"
 #include "core/roger_beep.h"
+#include "core/rx_all.h"
 #include "core/rx_filter.h"
 #include "core/dtmf_keys.h"
 #include "core/converter.h"
@@ -602,6 +603,10 @@ static const struct settingInfo table[SETTING_COUNT] = {
                                     .flags = SETTING_SECRET },
     [SETTING_MSG_NOTICE] = NUM("msg_notice", 0, MSG_NOTICE_NUM - 1),
     [SETTING_MSG_SOUND] = FLAG("msg_sound"),
+    [SETTING_RX_ALL] = FLAG("rx_all"),
+    [SETTING_RX_ALL_HOLD] = NUM("rx_all_hold", 0, RX_ALL_HOLDS - 1),
+    [SETTING_RX_ALL_FM] = NUM("rx_all_fm", 0, RX_ALL_FMS - 1),
+    [SETTING_HOTSPOT_TX] = FLAG("hotspot_tx"),
 };
 // clang-format on
 

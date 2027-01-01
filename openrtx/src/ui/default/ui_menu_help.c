@@ -57,6 +57,8 @@ static const struct entryHelp entries[] = {
       "Private calls, emergency, roaming, voice level." },
     { MENU_SETTINGS, "M17", "Your callsign, access number, destinations." },
     { MENU_SETTINGS, "System Fusion", "The settings of the Yaesu voice mode." },
+    { MENU_SETTINGS, "All modes",
+      "Receive whatever mode is on the channel." },
     { MENU_SETTINGS, "RTTY", "The settings of radio teletype." },
     { MENU_SETTINGS, "POCSAG", "The settings of pagers, and pages received." },
     { MENU_SETTINGS, "CW", "Speed and keying of Morse code." },

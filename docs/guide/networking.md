@@ -500,6 +500,30 @@ to APRS.
 - The program can transmit only if **KISS TX** is on.
 - Only APRS frames (UI frames) are carried, no connected packet radio.
 
+## Hotspot
+
+A hotspot program on the PC can use the radio as its modem, in System Fusion and
+D-STAR. The radio needs the audio modification. **Not tried yet**, neither with
+such a program nor on the air.
+
+```
+scripts/rtxctl.py mmdvm --mode ysf
+```
+
+This prints the name of a serial port. Enter it in the program as an MMDVM modem,
+and switch on System Fusion there (`--mode dstar`: D-STAR). `--pty-link PATH`
+gives the port a name that stays.
+
+- One mode at a time, the one the radio is in. No DMR: the radio's DMR chip does
+  not give away the frames such a program needs.
+- The program receives at once. It transmits only if **Tools > More tools > Relay
+  > Hotspot TX** is on. **You are responsible for what it transmits**: use a
+  frequency where that is allowed, and low power.
+- **Longest TX** and **Share of time** in the same menu hold for it, too, and the
+  PTT comes first.
+- The protocol is that of a description from 2015. A newer program may ask for
+  more than it has, and refuse this modem.
+
 ## Quick test without a second radio
 
 1. `ping 10.184.255.1` in USB Network: the cable side works.

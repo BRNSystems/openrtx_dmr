@@ -229,6 +229,9 @@ radio is on; stay on the main screen, without scan and dual watch.
   FM this means that an over exactly as long as the one before is left out.
 - The PTT works as always and ends a repetition.
 
+**Hotspot TX** is for a [hotspot program on a PC](networking.md#hotspot): what it
+sends goes on the air, within the same limits.
+
 **Repeat text** is a gateway for messages. What the radio receives in the mode
 it is on goes out again in another mode, for example from a pager transmitter to
 M17.

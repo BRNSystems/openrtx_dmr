@@ -489,6 +489,10 @@ enum settingId {
     SETTING_NET_READ_PASSWORD,
     SETTING_MSG_NOTICE,
     SETTING_MSG_SOUND,
+    SETTING_RX_ALL,
+    SETTING_RX_ALL_HOLD,
+    SETTING_RX_ALL_FM,
+    SETTING_HOTSPOT_TX,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

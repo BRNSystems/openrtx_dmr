@@ -67,6 +67,7 @@
 #define SF "Settings > Scope & Fox > "
 #define AC "Settings > Accessibility > "
 #define SE "Settings > Selcall > "
+#define AM "Settings > All modes > "
 #define NW "USB Network > "
 #define NWP NW "Web pages > "
 #define NWA NW "By radio > "
@@ -1591,6 +1592,11 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
                               "what it received. It is counted over five "
                               "minutes.",
                               "1 %|5 %|10 %|25 %|50 %"),
+    [SETTING_HOTSPOT_TX] = H(RL "Hotspot TX",
+                             "Transmit what a hotspot program on the PC "
+                             "sends with rtxctl mmdvm. It transmits by "
+                             "itself, within Longest TX and Share of time.",
+                             OFF_ON),
     [SETTING_GATEWAY] = H(RL "Repeat text",
                           "Each message received is sent again in another "
                           "mode, to the contact with the name Relay. The "
@@ -1769,6 +1775,23 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
           "Off|10 s|Until a key"),
     [SETTING_MSG_SOUND] =
         H(SS "Sound", "A tone for each message received.", OFF_ON),
+    [SETTING_RX_ALL] =
+        H(AM "Receive all",
+          "On an FM or digital voice channel, find out which mode is received "
+          "and play it: FM, DMR, M17, System Fusion, NXDN, D-STAR, P25. The "
+          "PTT always sends in the mode of the channel. The first half second "
+          "of an over is lost. Not with VOX, Dual watch or the parrot.",
+          OFF_ON),
+    [SETTING_RX_ALL_HOLD] =
+        H(AM "Keep mode",
+          "After an over, wait this long for another one in the same mode. "
+          "Then it is not cut off at the start.",
+          "1 s|3 s|5 s|10 s"),
+    [SETTING_RX_ALL_FM] =
+        H(AM "FM after",
+          "A signal in which no digital mode is found after this time is "
+          "played as FM. Off: only digital modes are received.",
+          "Off|0.5 s|1 s|2 s"),
     [SETTING_NET_SHELL] =
         H(NW "Command line",
           "Take commands as text from the network, on port 23. It needs the "
