@@ -608,6 +608,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_APRS_4800] = FLAG("aprs_4800"),
     [SETTING_SAT_PICTURE] = NUM("sat_picture", 0, SAT_PICTURE_NUM - 1),
     [SETTING_FOX_EAR] = FLAG("fox_ear"),
+    [SETTING_NET_EDIT] = FLAG("net_edit"),
 };
 // clang-format on
 
@@ -1065,6 +1066,7 @@ static const struct settingField fields[SETTING_COUNT] = {
     [SETTING_APRS_4800] = BITS(aprs4800),
     [SETTING_SAT_PICTURE] = BITS(satPicture),
     [SETTING_FOX_EAR] = BITS(foxEar),
+    [SETTING_NET_EDIT] = BITS(netEdit),
 };
 // clang-format on
 

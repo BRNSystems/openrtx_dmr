@@ -121,6 +121,29 @@ int httpGuests_postNote(const struct httpPage *page, const char *form,
                         const size_t len);
 
 /*
+ * Text editor: core/http_edit.c
+ */
+
+#define HTTP_EDIT_TEXT 8000 ///< Longest file it edits, bytes.
+
+/**
+ * @param page: the page.
+ * @return true if who asks may edit files now.
+ */
+bool httpEdit_allowed(const struct httpPage *page);
+
+bool httpEdit_row(struct httpPage *page, const uint32_t index,
+                  struct httpText *t);
+
+/**
+ * Write a file, if it is still as it was when the page was made.
+ *
+ * @return as httpPages_post(), -EEXIST for a file changed meanwhile.
+ */
+int httpEdit_post(const struct httpPage *page, const char *form,
+                  const size_t len);
+
+/*
  * What was received: core/http_heard.c
  */
 

@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 386 settings in use.
+There are 387 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -636,6 +636,7 @@ says, in the file, or with `rtxctl.py config set`.
 | USB Network > Web pages > Games | `net_page_games` | storage | 0 = Off<br>1 = On | 0 = Off | Two little games on the web page. |
 | USB Network > Web pages > About | `net_page_about` | storage | 0 = Off<br>1 = On | 0 = Off | Show the model, the firmware, the callsign and the number of guests on the web page. |
 | USB Network > Writing | `net_write` | storage | 0 = Nobody<br>1 = Password<br>2 = Everyone | 1 = Password | In the chat room and on the board of the web page. Password: who knows it. Everyone: EVERYONE ON THE NETWORK reads and writes there without the password. Nobody can transmit or change the radio with it. |
+| USB Network > Edit files | `net_edit` | storage | 0 = Off<br>1 = On | 0 = Off | Edit text files up to 8000 bytes on the web page, at the cable only. It needs the password, Page may change, and All files in Web pages. |
 | USB Network > By radio > Writing | `net_air_write` | storage | 0 = Nobody<br>1 = Password<br>2 = Everyone | 0 = Nobody | As Writing of USB Network, for stations that open the web page by radio. Each page they open is transmitted. |
 | USB Network > Read password | `net_read_password` | storage | text, up to 20 characters | empty | A second password for others, 6 to 20 characters: who logs in with it sees what the password shows, and changes nothing. It counts only while Password is set. Empty: there is none. |
 | USB Network > Command line | `net_shell` | storage | 0 = Off<br>1 = Safe<br>2 = Password | 0 = Off | Take commands as text from the network, on port 23. It needs the password. Safe: the password itself is never sent. Password: it may also be sent as text, and EVERYONE WHO LISTENS CAN READ IT. By radio it only reads, and only with Answer on. |

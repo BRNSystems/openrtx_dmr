@@ -72,6 +72,9 @@ static const struct httpReason reasons[] = {
     { 403, "Forbidden", "This is not allowed over the network." },
     { 404, "Not Found", "There is no such page." },
     { 405, "Method Not Allowed", "This page takes no form." },
+    { 409, "Conflict",
+      "The file has changed meanwhile. Go back, copy your text, load it "
+      "again." },
     { 413, "Content Too Large", "The form is too long." },
     { 414, "URI Too Long", "The address is too long." },
     { 421, "Misdirected Request", "Use the address of the radio." },
@@ -113,6 +116,9 @@ void httpServer_init(struct httpServer *h, uint32_t (*random)(void),
 
 void httpServer_drop(struct httpServer *h, const size_t index)
 {
+    free(h->conns[index].form);
+    h->conns[index].form = NULL;
+
     if (h->scriptOf != &h->conns[index])
         return;
 
@@ -133,6 +139,22 @@ static bool changesOn(const struct httpServer *h)
 {
     return (state.settings.netChange != 0)
         && ((h->air == false) || (state.settings.netAirChange != 0));
+}
+
+/*
+ * Whether who asks proved the password.
+ */
+static bool isOwner(const struct httpConn *hc)
+{
+    return hasPassword() && (hc->auth == HTTP_AUTH_OK);
+}
+
+/*
+ * Whether the request may change something.
+ */
+static bool mayChange(const struct httpServer *h, const struct httpConn *hc)
+{
+    return isOwner(hc) && changesOn(h);
 }
 
 /*
@@ -223,10 +245,62 @@ static void readLength(struct httpConn *hc, const char *value)
 
     if ((value[0] < '0') || (value[0] > '9') || (*end != '\0'))
         refuse(hc, 400);
-    else if (len > HTTP_FORM_MAX)
+    else if (len > HTTP_EDIT_MAX)
         refuse(hc, 413);
     else
         hc->bodyLen = len;
+}
+
+/*
+ * A long form is one of the editor, and kept only for who may save: of
+ * others it is read and dropped, as the answer may be to log in first.
+ */
+static void expectForm(const struct httpServer *h, struct httpConn *hc)
+{
+    static const char editor[] = OWN_PATH "edit?";
+
+    hc->state = (hc->bodyLen > 0) ? HTTP_FORM : HTTP_DECIDE;
+    if (hc->bodyLen <= HTTP_FORM_MAX)
+        return;
+    if (h->air || (strncmp(hc->target, editor, sizeof(editor) - 1) != 0)) {
+        refuse(hc, 413);
+        return;
+    }
+    if ((mayChange(h, hc) == false) || (state.settings.netEdit == 0))
+        return;
+
+    // One at a time: the memory is small
+    for (size_t i = 0; i < ARRAY_SIZE(h->conns); i++) {
+        if (h->conns[i].form != NULL) {
+            refuse(hc, 503);
+            return;
+        }
+    }
+    hc->form = malloc(hc->bodyLen);
+    if (hc->form == NULL)
+        refuse(hc, 503);
+}
+
+/*
+ * Take the next part of a long form.
+ */
+static void readForm(struct httpConn *hc, struct tcpConn *c)
+{
+    const size_t left = hc->bodyLen - hc->formLen;
+    const size_t received = tcp_received(c);
+    const size_t len = (received < left) ? received : left;
+
+    if (hc->form != NULL)
+        memcpy(hc->form + hc->formLen, c->buf, len);
+    hc->formLen += len;
+    tcp_consume(c, len);
+    if (hc->formLen < hc->bodyLen)
+        return;
+
+    // One that was dropped has no token
+    if (hc->form == NULL)
+        hc->bodyLen = 0;
+    hc->state = HTTP_DECIDE;
 }
 
 static void readHeader(struct httpServer *h, struct httpConn *hc, char *line,
@@ -235,7 +309,7 @@ static void readHeader(struct httpServer *h, struct httpConn *hc, char *line,
     char *value;
 
     if (line[0] == '\0') {
-        hc->state = (hc->bodyLen > 0) ? HTTP_FORM : HTTP_DECIDE;
+        expectForm(h, hc);
         return;
     }
 
@@ -309,7 +383,9 @@ static void readRequest(struct httpServer *h, struct httpConn *hc,
         tcp_consume(c, lineLen + 1);
     }
 
-    if ((hc->state == HTTP_FORM) && (tcp_received(c) >= hc->bodyLen))
+    if ((hc->state == HTTP_FORM) && (hc->bodyLen > HTTP_FORM_MAX))
+        readForm(hc, c);
+    else if ((hc->state == HTTP_FORM) && (tcp_received(c) >= hc->bodyLen))
         hc->state = HTTP_DECIDE;
 }
 
@@ -324,14 +400,6 @@ static bool isFull(const struct httpConn *hc)
 {
     return (hasPassword() == false) || (hc->auth == HTTP_AUTH_OK)
         || (hc->auth == HTTP_AUTH_READ);
-}
-
-/*
- * Whether who asks proved the password.
- */
-static bool isOwner(const struct httpConn *hc)
-{
-    return hasPassword() && (hc->auth == HTTP_AUTH_OK);
 }
 
 /*
@@ -401,6 +469,8 @@ static uint16_t errorStatus(const int error)
         case -EACCES:
         case -EPERM:
             return 403;
+        case -EEXIST:
+            return 409;
         case -EAGAIN:
             return 429;
         case -EBUSY:
@@ -471,14 +541,6 @@ static uint16_t decideFile(struct httpConn *hc)
     hc->content = CONTENT_FILE;
     hc->size = info.size;
     return 200;
-}
-
-/*
- * Whether the request may change something.
- */
-static bool mayChange(const struct httpServer *h, const struct httpConn *hc)
-{
-    return isOwner(hc) && changesOn(h);
 }
 
 /*
@@ -608,6 +670,8 @@ static uint16_t decideRoute(struct httpServer *h, struct httpConn *hc,
     const struct httpRoute *route = hc->route;
 
     if ((route == NULL) || (httpPages_allowed(route->item) == false))
+        return 404;
+    if (route->edits && (h->air || (state.settings.netEdit == 0)))
         return 404;
     if (route->isPrivate && (hasPassword() == false))
         return 403;
@@ -1129,7 +1193,8 @@ bool httpServer_run(struct httpServer *h, const size_t index,
         return false;
 
     if (hc->state == HTTP_DECIDE) {
-        decide(h, hc, (const char *)c->buf, now);
+        decide(h, hc, (hc->form != NULL) ? hc->form : (const char *)c->buf,
+               now);
         hc->state = HTTP_SEND;
     }
 

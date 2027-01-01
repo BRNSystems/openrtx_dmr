@@ -1717,6 +1717,12 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
           "without the password. Nobody can transmit or change the radio "
           "with it.",
           "Nobody|Password|Everyone"),
+    [SETTING_NET_EDIT] =
+        H(NW "Edit files",
+          "Edit text files up to 8000 bytes on the web page, at the cable "
+          "only. It needs the password, Page may change, and All files in Web "
+          "pages.",
+          OFF_ON),
     [SETTING_NET_AIR_WRITE] =
         H(NWA "Writing",
           "As Writing of USB Network, for stations that open the web "

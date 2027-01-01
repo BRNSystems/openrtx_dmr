@@ -74,6 +74,8 @@ struct httpRoute {
     bool guests;    ///< Open as enum netWrite says, not settings_t.netChange.
     bool ownQuery;  ///< The row function reads the query, also "n".
     bool images;    ///< It shows pictures of the radio.
+    bool edits;     ///< The editor: as settings_t.netEdit says, not by radio,
+                    ///< and its forms are long.
     uint8_t script; ///< enum httpScript, not by radio.
 };
 

@@ -253,6 +253,7 @@ More in [Networking](networking.md).
 | Read-only password | others may look, not change: web page, `rtxctl.py`, command line | USB Network > Read password | **Tests only** |
 | Chat and board for guests | any number of people write in the browser, no password if you allow it | USB Network > Web pages, Writing | **On the radio**: eight people at once |
 | Pages of what was heard | APRS, pager, sensors, balloons, warnings, signal, satellites, pictures, games | USB Network > Web pages | **On the radio** |
+| Edit files in the browser | text files up to 8000 bytes, with the password, at the cable | USB Network > Edit files | **Tests only** |
 | Pages by scripts | own pages in `/www` | USB Network > Web pages | **Tests only** |
 | Test services | echo, time, SNTP and others | USB Network > Services: Page, test | **On the radio** |
 | Command line, chat room | Telnet to the radio | USB Network > Command line, Group messages | **On the radio** |

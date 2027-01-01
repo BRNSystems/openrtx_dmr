@@ -1043,6 +1043,167 @@ TEST_CASE("The password for reading reads and changes nothing", "[http_server]")
     REQUIRE(b.get("/radio/config").status == 403);
 }
 
+static std::string encoded(const std::string &text)
+{
+    std::string out;
+    char digits[4];
+
+    for (const char ch : text) {
+        if (ch == ' ') {
+            out += '+';
+        } else if (isalnum((unsigned char)ch)) {
+            out += ch;
+        } else {
+            snprintf(digits, sizeof(digits), "%%%02X", (uint8_t)ch);
+            out += digits;
+        }
+    }
+    return out;
+}
+
+static std::string readFile(const std::string &path)
+{
+    struct fsFile *file;
+    char data[100];
+    std::string out;
+    int len;
+
+    if (fs_open(&file, path.c_str(), FS_O_READ) < 0)
+        return "(none)";
+    while ((len = fs_read(file, data, sizeof(data))) > 0)
+        out.append(data, len);
+    fs_close(file);
+    return out;
+}
+
+/// What a browser sends for the text in an editor page.
+static std::string editForm(const Answer &page, const std::string &text)
+{
+    const size_t t = page.body.find("name=\"t\" value=\"");
+    const size_t s = page.body.find("name=\"s\" value=\"");
+    REQUIRE(t != std::string::npos);
+    REQUIRE(s != std::string::npos);
+    const size_t from = s + 16;
+    return "t=" + page.body.substr(t + 16, 16) + "&s="
+         + page.body.substr(from, page.body.find('"', from) - from) + "&x="
+         + encoded(text);
+}
+
+TEST_CASE("The editor changes text files", "[http_server]")
+{
+    Radio radio(1U << NET_PAGE_FILES, PASSWORD, true);
+    state.settings.netEdit = 1;
+    Browser b;
+    b.password = PASSWORD;
+    const std::string uri = "/radio/edit?p=/config/note.txt";
+
+    writeFile("/config/note.txt", "a <b>\n\tc & \"d\"\n");
+    writeFile("/config/bin", std::string("text\0x", 6));
+    writeFile("/config/long", std::string(8001, 'x'));
+
+    REQUIRE(b.get("/radio/files/config/")
+                .has("<a href=\"/radio/edit?p=/config/note.txt\">edit</a>"));
+    REQUIRE_FALSE(b.get("/radio/files/config/").has("p=/config/long"));
+    REQUIRE(b.get("/radio/").has("/radio/edit\""));
+    REQUIRE(b.get("/radio/edit").has("name=\"p\""));
+    Answer page = b.get(uri);
+    REQUIRE(page.status == 200);
+    REQUIRE(page.has(">\na &#60;b&#62;\n\tc &#38; &#34;d&#34;\n</textarea>"));
+
+    // The lines of a browser end with CR LF, those of the file do not
+    Answer a = b.request("POST", uri, editForm(page, "one\r\ntwo + 50%\r\n"));
+    REQUIRE(a.status == 303);
+    REQUIRE(a.value("Location") == uri);
+    REQUIRE(readFile("/config/note.txt") == "one\ntwo + 50%\n");
+    REQUIRE(readFile("/config/edit.tmp") == "(none)");
+
+    // Of the page from before it the text would undo what came meanwhile
+    REQUIRE(b.request("POST", uri, editForm(page, "old")).status == 409);
+    REQUIRE(readFile("/config/note.txt") == "one\ntwo + 50%\n");
+
+    // A long one, over many segments, and back
+    std::string text;
+    while (text.size() < 7950)
+        text += "Line " + std::to_string(text.size()) + " <&>\n";
+    REQUIRE(b.request("POST", uri, editForm(b.get(uri), text)).status == 303);
+    REQUIRE(readFile("/config/note.txt") == text);
+    page = b.get(uri);
+    REQUIRE(page.complete);
+    REQUIRE(page.has("Line 7934"));
+    // Too long as a file, then as a form
+    REQUIRE(b.request("POST", uri, editForm(page, std::string(8001, 'x')))
+                .status
+            == 400);
+    REQUIRE(b.request("POST", uri, editForm(page, std::string(16000, 'x')))
+                .status
+            == 413);
+    REQUIRE(readFile("/config/note.txt") == text);
+
+    // Empty, new, and what is no text
+    REQUIRE(b.request("POST", uri, editForm(page, "")).status == 303);
+    REQUIRE(readFile("/config/note.txt") == "");
+    const std::string fresh = "/radio/edit?p=/config/new%20one.txt";
+    REQUIRE(b.request("POST", fresh, editForm(b.get(fresh), "new")).status
+            == 303);
+    REQUIRE(readFile("/config/new one.txt") == "new");
+    page = b.get(uri);
+    REQUIRE(b.request("POST", uri, editForm(page, std::string("a\0b", 3)))
+                .status
+            == 400);
+    REQUIRE(b.request("POST", uri, editForm(page, "a\x07\r")).status == 400);
+    for (const char *path : { "/config/bin", "/config/long", "/config" })
+        REQUIRE(b.get(std::string("/radio/edit?p=") + path).has("No text"));
+
+    // The settings and keys are closed here too
+    for (const char *path :
+         { "/config/settings.ini", "/sys/settings.bin", "/keys/a", "/otp/a",
+           "/config/../sys/a", "//sys/a", "/config/settings.ini/", "a" }) {
+        INFO(path);
+        const std::string closed = std::string("/radio/edit?p=") + path;
+        const Answer form = b.get(closed);
+        REQUIRE(form.has("closed"));
+        REQUIRE_FALSE(form.has("textarea"));
+        REQUIRE(b.request("POST", closed, editForm(page, "x")).status == 403);
+    }
+
+    // Each of the switches closes it, also for a form already open
+    const std::string shortForm = editForm(page, "x");
+    const std::string longForm = editForm(page, std::string(3000, 'x'));
+    for (const std::string &form : { shortForm, longForm }) {
+        state.settings.netEdit = 0;
+        REQUIRE(b.get(uri).status == 404);
+        REQUIRE(b.request("POST", uri, form).status == 404);
+        REQUIRE_FALSE(b.get("/radio/files/config/").has("edit?"));
+        REQUIRE_FALSE(b.get("/radio/").has("edit"));
+        state.settings.netEdit = 1;
+        state.settings.netChange = 0;
+        REQUIRE(b.get(uri).has("Changes are off"));
+        REQUIRE(b.request("POST", uri, form).status == 403);
+        state.settings.netChange = 1;
+
+        Browser stranger;
+        REQUIRE(stranger.request("POST", uri, form).status == 401);
+        stranger.more = "Origin: http://evil.example\r\n";
+        stranger.password = PASSWORD;
+        REQUIRE(stranger.request("POST", uri, form).status == 403);
+    }
+    std::string wrong = longForm;
+    wrong[2] = (wrong[2] == '0') ? '1' : '0';
+    REQUIRE(b.request("POST", uri, wrong).status == 403);
+    REQUIRE(readFile("/config/note.txt") == "");
+
+    // The password for reading reads the file, and no more
+    strcpy(state.settings.netReadPassword, "only look");
+    Browser reader;
+    reader.password = "only look";
+    REQUIRE_FALSE(reader.get(uri).has("textarea"));
+    REQUIRE(reader.request("POST", uri, longForm).status == 401);
+
+    // And it still works
+    REQUIRE(b.request("POST", uri, longForm).status == 303);
+    REQUIRE(readFile("/config/note.txt") == std::string(3000, 'x'));
+}
+
 /// A script of the volume from the examples of the repository.
 static void copyExample(const std::string &name)
 {

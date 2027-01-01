@@ -112,7 +112,7 @@ static const char *const notHarmless[] = { "_tx", "ptt" };
 static const char *const limits[] = {
     "tx_",           "auto_tx_",  "lock_ptt",  "fm_admit", "dmr_admit",
     "m17_busy_wait", "parrot_id", "relay_",   "script_tx",
-    "net_write",     "net_air_",  "callsign", "dmr_id",
+    "net_write",     "net_edit",  "net_air_",  "callsign", "dmr_id",
 };
 
 static const char head[] =

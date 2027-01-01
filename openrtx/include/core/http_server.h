@@ -29,12 +29,14 @@ extern "C" {
 
 #define HTTP_TARGET_MAX 192 ///< Longest target of a request.
 #define HTTP_FORM_MAX 400   ///< Longest form.
+#define HTTP_EDIT_MAX 16000 ///< The same of the editor, kept on the heap.
 
 /**
  * A request and where its answer is.
  */
 struct httpConn {
     const struct httpRoute *route; ///< The page, or NULL.
+    char *form;       ///< A long form, or NULL: then it is in the TCP buffer.
     uint32_t since;   ///< When the request started.
     uint32_t step;    ///< Part of the page to send next.
     uint32_t offset;  ///< Bytes of the file, or of the step, already sent.
@@ -44,6 +46,7 @@ struct httpConn {
     uint32_t first;   ///< First row of the page.
     uint16_t status;  ///< Of the answer, 0 while there is none.
     uint16_t bodyLen; ///< Of the form.
+    uint16_t formLen; ///< Bytes of a long one received.
     uint8_t state;    ///< enum httpState, in the source.
     uint8_t content;  ///< enum httpContent, in the source.
     uint8_t method;   ///< enum httpMethod, in the source.

@@ -3488,6 +3488,7 @@ uint16_t _ui_usbNetSetting(const uint8_t item)
         [USB_NET_ITEM_SHELL] = SETTING_NET_SHELL,
         [USB_NET_ITEM_CHAT] = SETTING_NET_CHAT,
         [USB_NET_ITEM_WRITE] = SETTING_NET_WRITE,
+        [USB_NET_ITEM_EDIT] = SETTING_NET_EDIT,
         [USB_NET_ITEM_LIST] = SETTING_COUNT,
 #endif
     };
@@ -3521,6 +3522,7 @@ static int usbNetName(char *buf, uint8_t max_len, uint8_t index)
         [USB_NET_ITEM_SHELL] = "Command line",
         [USB_NET_ITEM_CHAT] = "Group messages",
         [USB_NET_ITEM_WRITE] = "Writing",
+        [USB_NET_ITEM_EDIT] = "Edit files",
         [USB_NET_ITEM_LIST] = "All addresses",
 #endif
     };
