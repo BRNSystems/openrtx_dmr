@@ -2441,6 +2441,7 @@ class Headers(unittest.TestCase):
     def test_modes(self):
         names = {value: name for name, value
                  in header_enum("rtx/rtx.h", "opmode", "OPMODE_").items()}
+        names[17] = "ALL"  # As the setting is called, not OPMODE_DETECT
         self.assertEqual(rtxctl.MODE_NAMES, names)
 
     def test_transports(self):
