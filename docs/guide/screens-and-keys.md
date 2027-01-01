@@ -286,6 +286,13 @@ All in **Settings > Security**:
 **Settings > Accessibility > Volume lock** fixes the volume so the knob cannot
 change it by accident.
 
+**Volume steps**, **Volume range** and **Volume low half** in the same menu make the
+knob finer. The audio chip has 62 levels of 1.5 dB over 91 dB, much of which
+nobody hears. A range of 45 dB spreads the part you use over the whole turn.
+**0.5 dB** adds a second gain of the chip for three times the levels; if the volume
+then goes up and down by turns, go back to 1.5 dB. **Reversed** is for a radio that is
+loud just after off and quietest at half a turn.
+
 ## Night theme and boot picture
 
 **Settings > Display**:

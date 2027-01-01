@@ -487,6 +487,11 @@ enum settingsAccessibilityItems
 #ifdef CONFIG_BATTERY_WARN
     A_BATTERY_WARN,
 #endif
+#ifdef CONFIG_VOLUME_GAIN
+    A_VOLUME_FINE,
+    A_VOLUME_RANGE,
+    A_VOLUME_LOW,
+#endif
 };
 
 enum settingsRadioItems

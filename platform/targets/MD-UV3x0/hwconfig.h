@@ -272,6 +272,7 @@ extern const struct Adc adc1;
 #endif
 #define CONFIG_BATTERY_LOG /* Time left, history: docs/specs/comfort.md */
 #define CONFIG_THEME_AUTO /* Night theme by itself: docs/specs/comfort.md */
+#define CONFIG_VOLUME_GAIN /* Steps and range: docs/specs/volume.md */
 #define CONFIG_SAFE_START /* Quiet after power-on: docs/specs/comfort.md */
 #define CONFIG_IDLE_OFF /* Off when nobody uses it: docs/specs/comfort.md */
 #define CONFIG_FOX_HISTORY /* Level over time: docs/specs/comfort.md */

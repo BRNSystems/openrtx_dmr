@@ -600,6 +600,9 @@ static const struct settingInfo table[SETTING_COUNT] = {
                                     .max = FIELD_SIZE(netReadPassword),
                                     .type = SETTING_STRING,
                                     .flags = SETTING_SECRET },
+    [SETTING_VOLUME_FINE] = NUM("volume_fine", 0, 1),
+    [SETTING_VOLUME_RANGE] = NUM("volume_range", 0, VOLUME_RANGES - 1),
+    [SETTING_VOLUME_LOW] = NUM("volume_low", 0, 1),
 };
 // clang-format on
 
@@ -1050,6 +1053,9 @@ static const struct settingField fields[SETTING_COUNT] = {
     [SETTING_MIC_COMP] = BITS(micComp),
     [SETTING_NET_READ_PASSWORD] = DATA(netReadPassword),
     [SETTING_SAME_PLACES] = DATA(samePlaces),
+    [SETTING_VOLUME_FINE] = BITS(volumeFine),
+    [SETTING_VOLUME_RANGE] = BITS(volumeRange),
+    [SETTING_VOLUME_LOW] = BITS(volumeLow),
 };
 // clang-format on
 

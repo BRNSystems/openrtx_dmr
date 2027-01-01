@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 379 settings in use.
+There are 382 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -106,6 +106,9 @@ There are 379 settings in use.
 | Channel digits | `channel_digits` | radio | 0 = 2 s<br>1 = 1 s<br>2 = 4 s<br>3 = Enter<br>4 = Off | 0 = 2 s | Digits on the memory screen type the number of a channel: how long after the last one the radio goes there. Enter goes at once. |
 | Volume lock | `volume_lock` | radio | 0 to 255 | 0 | On keeps the volume the knob had then; turning the knob changes nothing until it is Off again. volume_lock is the level, 1-255, 0 for the knob. |
 | F1 long | `key_f1_long` | ui | as `key_f1` | 0 = Default | What a long press of the side button F1 does on the main screens. Default opens Messages; Summary speaks what is set on the channel. |
+| Volume steps | `volume_fine` | radio | 0 = 1.5 dB<br>1 = 0.5 dB | 0 = 1.5 dB | 0.5 dB gives three times the steps, with a second gain of the audio chip. If the volume then goes up and down by turns, take 1.5 dB and tell us. |
+| Volume range | `volume_range` | radio | 0 = 91 dB<br>1 = 60 dB<br>2 = 45 dB<br>3 = 30 dB | 0 = 91 dB | From the loudest to the quietest volume. A smaller range is finer to the hand: the loudest stays, the quietest is louder. Fully down is always off. |
+| Volume low half | `volume_low` | radio | 0 = As before<br>1 = Reversed | 0 = As before | For when the knob is loud near off and quietest in the middle: Reversed turns the low half of the gains round. |
 
 ## Settings > Radio > USB & screen
 

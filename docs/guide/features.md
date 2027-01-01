@@ -377,6 +377,7 @@ More in [Screens and keys](screens-and-keys.md).
 | Help on every menu entry | menus, tools and games too | hold `#` | **Tests only** |
 | Voice prompts, reading aloud | English, files on the flash | Settings > Accessibility > Voice | **On the radio**: runs, nobody judged it |
 | Volume lock | the knob cannot change the volume | Settings > Accessibility | **Tests only** |
+| Finer volume | 0.5 dB steps, smaller range of the knob | Settings > Accessibility > Volume steps, Volume range | **Tests only**: needs ears on the radio |
 
 ## Power, standby and transmitting
 

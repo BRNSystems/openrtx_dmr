@@ -737,6 +737,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/fox_history.c',
              'openrtx/src/core/idle_off.c',
              'openrtx/src/core/safe_start.c',
+             'openrtx/src/core/volume.c',
              'openrtx/src/core/theme_auto.c',
              'openrtx/src/core/battery_log.c',
              'openrtx/src/core/csv_log.c',
@@ -1015,6 +1016,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/fox_history.c',
                'openrtx/src/core/idle_off.c',
                'openrtx/src/core/safe_start.c',
+               'openrtx/src/core/volume.c',
                'openrtx/src/core/theme_auto.c',
                'openrtx/src/core/battery_log.c',
                'openrtx/src/core/csv_log.c',
@@ -2394,6 +2396,10 @@ theme_auto_test = executable('theme_auto_test',
                              sources : unit_test_src + ['tests/unit/theme_auto.cpp'],
                              kwargs  : unit_test_opts)
 
+volume_test = executable('volume_test',
+                         sources : unit_test_src + ['tests/unit/volume.cpp'],
+                         kwargs  : unit_test_opts)
+
 safe_start_test = executable('safe_start_test',
                              sources : unit_test_src + ['tests/unit/safe_start.cpp'],
                              kwargs  : unit_test_opts)
@@ -3436,6 +3442,7 @@ test('Audio Spectrum Test', audio_spectrum_test)
 test('QR Code Test', qr_test)
 test('Fox History Test', fox_history_test)
 test('Idle Power Off Test', idle_off_test)
+test('Volume Test', volume_test)
 test('Safe Start Test', safe_start_test)
 test('Night Theme Test', theme_auto_test)
 test('Battery Log Test', battery_log_test)

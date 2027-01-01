@@ -44,7 +44,7 @@ static const char *const harmless[] = {
     "macro_latch",
     "vp_",
     "channel_digits",
-    "volume_lock",
+    "volume_",
     "screenshot_",
     "usb_files_exit",
     "sql_",

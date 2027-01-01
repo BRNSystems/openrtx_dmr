@@ -411,4 +411,7 @@ const settings_t default_settings =
     .samePlaces = "",                   // Alerts for all places
     .sameSound = SAME_SOUND_BEEPS,      // Three beeps
     .netReadPassword = "",              // Nobody only reads
+    .volumeFine = 0,                    // The steps of the DAC
+    .volumeRange = VOLUME_RANGE_FULL,   // As ever
+    .volumeLow = 0,
 };

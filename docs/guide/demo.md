@@ -423,6 +423,7 @@ Of 204 features 83 can be shown alone, 110 with a second station, 11 have no dem
 | Help on every menu entry | Alone | hold `#` in the main menu, in Tools or in Games |
 | Voice prompts, reading aloud | Alone | needs the voice files, `rtxctl voice`; then turn Voice on and walk through the menu |
 | Volume lock | Alone | switch it on and turn the knob |
+| Finer volume | Alone | open the squelch, turn the knob slowly over the whole turn: it must get louder all the way; then Volume steps 0.5 dB and the same again |
 
 ### Power, standby and transmitting
 

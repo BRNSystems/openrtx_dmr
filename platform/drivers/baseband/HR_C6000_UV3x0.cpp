@@ -87,7 +87,7 @@ void HR_Cx000< M >::init()
     writeReg(M::CONFIG, 0x1D, 0xFF);    // Local unaddress, mask unaddress (?)
     writeReg(M::CONFIG, 0x1E, 0xF1);    // Broadcast RX address, broadcast address mask
     writeReg(M::CONFIG, 0xE2, 0x00);    // DAC off, mic preamp disabled
-    writeReg(M::CONFIG, 0xE4, 0x27);    // Lineout gain, first and second stage mic gain
+    setCodecGain(CODEC_MIC_GAIN, 0x27); // First and second stage mic gain
     writeReg(M::CONFIG, 0xE3, 0x52);    // Internal ADC and DAC passthrough enable
     writeReg(M::CONFIG, 0xE5, 0x1A);    // Undocumented register
     writeReg(M::CONFIG, 0xE1, 0x0F);    // Undocumented register
@@ -128,7 +128,7 @@ void HR_Cx000< M >::dmrMode()
     writeReg(M::CONFIG, 0x10, 0x4F);    // DMR mode, Tier I, TimeSlot, 2nd layer mode, relay, aligned (?)
     writeReg(M::CONFIG, 0x81, 0x19);    // Interrupt mask
     writeReg(M::CONFIG, 0x01, 0xF0);    // Swap TX IQ, swap RX IQ, two point mode for TX, IF mode for RX
-    writeReg(M::CONFIG, 0xE4, 0x27);    // Lineout gain, first and second stage mic gain
+    setCodecGain(CODEC_MIC_GAIN, 0x27); // First and second stage mic gain
     writeReg(M::CONFIG, 0xE5, 0x1A);    // Undocumented register
     writeReg(M::CONFIG, 0x25, 0x0E);    // Undocumented register
     writeReg(M::CONFIG, 0x26, 0xFD);    // Undocumented register
@@ -154,7 +154,7 @@ void HR_Cx000< M >::fmMode()
     writeReg(M::CONFIG, 0x01, 0xB0);    // Swap TX IQ, two point mode for TX, IF mode for RX
     writeReg(M::CONFIG, 0x81, 0x04);    // Interrupt mask
     writeReg(M::CONFIG, 0xE5, 0x1A);    // Undocumented register
-    writeReg(M::CONFIG, 0xE4, 0x27);    // Lineout gain, first and second stage mic gain
+    setCodecGain(CODEC_MIC_GAIN, 0x27); // First and second stage mic gain
     writeReg(M::CONFIG, 0x34, 0x98);    // FM bpf enabled, 25kHz bandwidth
     writeReg(M::CONFIG, 0x60, 0x00);    // Disable both analog and DMR transmission
     writeReg(M::CONFIG, 0x1F, 0x00);    // Color code, encryption disabled

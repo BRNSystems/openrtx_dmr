@@ -569,6 +569,10 @@ typedef struct
             _reservedLf2   : 4;
     char    samePlaces[SETTINGS_SAME_PLACES_MAX + 1]; // Counties of alerts
     char    netReadPassword[SETTINGS_NET_PASSWORD_MAX + 1]; // Empty: none
+    uint8_t volumeFine     : 1,          // Steps of 0.5 rather than 1.5 dB
+            volumeRange    : 2,          // enum volumeRange
+            volumeLow      : 1,          // Low half of the gains reversed
+            _reservedVo1   : 4;
 }
 __attribute__((packed)) settings_t;
 
@@ -1469,6 +1473,17 @@ enum foxHistorySpan
     FOX_HISTORY_15M,
     FOX_HISTORY_60M,
     FOX_HISTORY_SPANS,
+};
+
+/**
+ * From the loudest to the quietest volume, docs/specs/volume.md.
+ */
+enum volumeRange {
+    VOLUME_RANGE_FULL = 0, ///< All the gains of the chip, 91 dB.
+    VOLUME_RANGE_60,
+    VOLUME_RANGE_45,
+    VOLUME_RANGE_30,
+    VOLUME_RANGES,
 };
 
 /**

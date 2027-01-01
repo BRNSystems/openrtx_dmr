@@ -802,6 +802,11 @@ const char *const settings_accessibility_items[] =
 #ifdef CONFIG_BATTERY_WARN
     "Battery beep",
 #endif
+#ifdef CONFIG_VOLUME_GAIN
+    "Volume steps",
+    "Volume range",
+    "Volume low half",
+#endif
 };
 
 const char *const backup_restore_items[] =
@@ -9161,6 +9166,16 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             state.settings.batteryWarn ^= 1;
                             break;
 #endif
+#ifdef CONFIG_VOLUME_GAIN
+                        case A_VOLUME_FINE:
+                        case A_VOLUME_RANGE:
+                        case A_VOLUME_LOW:
+                            _ui_settingsListChange(
+                                (ui_state.menu_selected - A_VOLUME_FINE)
+                                    + SETTING_VOLUME_FINE,
+                                false);
+                            break;
+#endif
                         default:
                             state.ui_screen = SETTINGS_ACCESSIBILITY;
                     }
@@ -9200,6 +9215,16 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_BATTERY_WARN
                         case A_BATTERY_WARN:
                             state.settings.batteryWarn ^= 1;
+                            break;
+#endif
+#ifdef CONFIG_VOLUME_GAIN
+                        case A_VOLUME_FINE:
+                        case A_VOLUME_RANGE:
+                        case A_VOLUME_LOW:
+                            _ui_settingsListChange(
+                                (ui_state.menu_selected - A_VOLUME_FINE)
+                                    + SETTING_VOLUME_FINE,
+                                true);
                             break;
 #endif
                         default:

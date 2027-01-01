@@ -1761,6 +1761,23 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
           "sees what the password shows, and changes nothing. It counts only "
           "while Password is set. Empty: there is none.",
           NULL),
+    [SETTING_VOLUME_FINE] =
+        H(AC "Volume steps",
+          "0.5 dB gives three times the steps, with a second gain of the audio "
+          "chip. If the volume then goes up and down by turns, take 1.5 dB and "
+          "tell us.",
+          "1.5 dB|0.5 dB"),
+    [SETTING_VOLUME_RANGE] =
+        H(AC "Volume range",
+          "From the loudest to the quietest volume. A smaller range is finer "
+          "to the hand: the loudest stays, the quietest is louder. Fully down "
+          "is always off.",
+          "91 dB|60 dB|45 dB|30 dB"),
+    [SETTING_VOLUME_LOW] =
+        H(AC "Volume low half",
+          "For when the knob is loud near off and quietest in the middle: "
+          "Reversed turns the low half of the gains round.",
+          "As before|Reversed"),
     [SETTING_NET_SHELL] =
         H(NW "Command line",
           "Take commands as text from the network, on port 23. It needs the "
