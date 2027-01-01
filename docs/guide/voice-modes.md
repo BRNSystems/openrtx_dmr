@@ -273,6 +273,25 @@ Only on modified radios, phase 1, receive only and **without the voice**.
 - ENC marks an encrypted call, EMERGENCY an emergency call.
 - Calls are in the event log, and the scan can stop at them.
 
+## All modes
+
+Only on modified radios, and not tried on the air yet. **Settings > All modes >
+Receive all** makes the radio find out by itself what is on the channel: FM,
+DMR, M17, System Fusion, NXDN, D-STAR or P25. Off as delivered.
+
+- The channel keeps its own mode, and **the PTT always sends in that one**, also
+  while another mode is heard. The screen says `ALL TX FM` while the radio
+  searches, and `ALL RX DMR` or the caller once it has found something.
+- The first half second of an over is lost. **Keep mode** is how long the radio
+  then stays in the mode it found, so that the answer is not cut off.
+- A signal without a digital mode is played as FM after the time of **FM
+  after**.
+- Other modes are heard with all filters open: any talkgroup, colour code and
+  slot. The settings of the channel count for its own mode.
+- It rests while VOX, dual watch, the scan, the parrot repeater, satellites or
+  USB Network are in use, and for 30 seconds after a message.
+- Short texts of others may be missed. To wait for messages, leave it off.
+
 ## Not there
 
 dPMR does not exist in this firmware.

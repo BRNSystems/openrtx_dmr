@@ -160,6 +160,14 @@ More in [Voice modes](voice-modes.md#p25).
 |---|---|---|---|
 | Who calls | IDs, talkgroup, NAC, emergency, encryption; no voice | MONI + 5 (P25) | **On the air**: a signal of our own test program |
 
+## All modes on a channel (mod)
+
+More in [Voice modes](voice-modes.md#all-modes).
+
+| Feature | What it does | Where | State |
+|---|---|---|---|
+| Receive all | finds out whether FM, DMR, M17, System Fusion, NXDN, D-STAR or P25 is received and plays it; the PTT stays in the mode of the channel | Settings > All modes, off as delivered | **Tests only** |
+
 ## APRS and packet
 
 More in [Data modes](data-modes.md#aprs).
@@ -444,7 +452,6 @@ More in [GPS and tools](gps-and-tools.md), [More tools](more-tools.md) and
 | Texts and data in NXDN, trunking of NXDN and P25 | | **Not built** |
 | Own position in D-STAR | | **Not built** |
 | dPMR | not planned | **Not built** |
-| "ALL" mode | hear any mode on one frequency | **Not built** |
 | MMDVM hotspot | the radio as a hotspot for a PC | **Not built** |
 | M17 and System Fusion without the modification | code is there but switched off and unproven | **Not built** |
 | Encrypted voice | study only | **Not built** |
