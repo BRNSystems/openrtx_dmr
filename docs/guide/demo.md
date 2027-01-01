@@ -351,6 +351,7 @@ Of 204 features 83 can be shown alone, 110 with a second station, 11 have no dem
 | DMR texts | Second | own radio, or a DMR radio with the same format |
 | M17 texts (mod) | Second | own radio |
 | Inbox, contacts, quick texts | Alone | Messages > New Message > Quick Text has the texts of the demo; do not press Send Now |
+| Calmer message screens | Alone | Messages > New Message has six entries; Messages > Settings > Mode list and Inbox rows bring the old look |
 | Confirmation and repeats | Second | own radio, switched off at first |
 | Encrypted texts, M17 (mod) | Second | own radio with the same key, and a third that sees only signs |
 | Encrypted texts, DMR | Second | the same |

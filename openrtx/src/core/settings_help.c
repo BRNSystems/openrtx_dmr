@@ -1778,6 +1778,16 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
           "For when the knob is loud near off and quietest in the middle: "
           "Reversed turns the low half of the gains round.",
           "As before|Reversed"),
+    [SETTING_MSG_MODES] =
+        H(SS "Mode list",
+          "New Message shows the usual modes and the others behind More modes, "
+          "or all in one list.",
+          "Short|All"),
+    [SETTING_MSG_ROWS] =
+        H(SS "Inbox rows",
+          "Two lines: who and when, below it the text. One line: who and the "
+          "start of the text, twice as many messages on the screen.",
+          "2 lines|1 line"),
     [SETTING_NET_SHELL] =
         H(NW "Command line",
           "Take commands as text from the network, on port 23. It needs the "

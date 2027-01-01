@@ -414,4 +414,6 @@ const settings_t default_settings =
     .volumeFine = 0,                    // The steps of the DAC
     .volumeRange = VOLUME_RANGE_FULL,   // As ever
     .volumeLow = 0,
+    .msgAllModes = 0,                   // The usual ones, then the others
+    .msgOneLine = 0,
 };

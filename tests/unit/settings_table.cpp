@@ -447,6 +447,8 @@ static const char *const NAMES[] = {
     "volume_fine",
     "volume_range",
     "volume_low",
+    "msg_modes",
+    "msg_rows",
 };
 
 static bool isNumber(const struct settingInfo *info)

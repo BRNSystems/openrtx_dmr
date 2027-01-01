@@ -233,6 +233,8 @@ enum smsMenuItem
 #endif
     SMS_MENU_PTT_TEXT,
     SMS_MENU_REPEAT,
+    SMS_MENU_MODES,
+    SMS_MENU_ROWS,
 #ifdef CONFIG_MSG_CRYPT
     SMS_MENU_PRIVATE,
 #endif
@@ -253,6 +255,19 @@ enum msgMenuPage
     MSG_PAGE_OPTIONS,  ///< Settings of the messages, clearing the inbox.
     MSG_PAGES,
 };
+
+/**
+ * Lists of the modes of a new message.
+ */
+enum msgModeList
+{
+    MSG_MODES_ALL = 0, ///< Every mode.
+    MSG_MODES_SHORT,   ///< The usual ones, and an entry for the others.
+    MSG_MODES_MORE,    ///< The others.
+    MSG_MODES_LISTS,
+};
+
+#define MSG_MODE_MORE 0 ///< The entry for the others; no enum sms_transport.
 
 enum smsComposeItem
 {
@@ -885,6 +900,7 @@ typedef struct ui_state_t
     uint16_t sms_inbox_oldest;   // Slot of the oldest message
     struct msgView *msg;         // Messenger screens, heap, ui_messenger.c
     uint8_t msg_page;            // enum msgMenuPage shown
+    uint8_t msg_modes;           // enum msgModeList shown
 #endif
 #ifdef CONFIG_RTC
     // Variables used for Time & Date input
@@ -962,10 +978,6 @@ extern const char *const ook_profile_edit_items[];
 #ifdef CONFIG_CW
 extern const char *const settings_cw_items[];
 extern const uint8_t settings_cw_num;
-#endif
-#ifdef CONFIG_SMS_HISTORY
-extern const uint8_t sms_transports[];
-extern const uint8_t sms_transports_num;
 #endif
 extern const char *const settings_m17_items[];
 extern const char *const settings_dmr_items[];
@@ -2808,6 +2820,50 @@ const char *_ui_msgDeliveryName(const struct sms_history_entry *entry);
 /** Local date and time of a message, empty when unknown. */
 void _ui_msgTime(const struct sms_history_entry *entry, char *buf,
                  size_t size);
+
+/**
+ * As _ui_msgTime(), for a row of the inbox: the time of today, else the day.
+ */
+void _ui_msgTimeShort(const struct sms_history_entry *entry, char *buf,
+                      const size_t size);
+
+/**
+ * @return lines of a message in the inbox: 2, or 1 if so set or on a screen
+ * of few lines.
+ */
+uint8_t _ui_msgInboxLines(void);
+
+/**
+ * Open the modes of a new message, in the list that has one.
+ *
+ * @param ui_state: the UI state.
+ * @param transport: enum sms_transport to select, the first one for 0.
+ */
+void _ui_msgModesShow(ui_state_t *ui_state, const uint8_t transport);
+
+/**
+ * Open the list of the other modes.
+ */
+void _ui_msgModesMore(ui_state_t *ui_state);
+
+/**
+ * Esc on the modes: from the others back to the usual ones.
+ *
+ * @return false on the first list: the modes are left.
+ */
+bool _ui_msgModesBack(ui_state_t *ui_state);
+
+/**
+ * @return the entries of the list of modes shown.
+ */
+uint8_t _ui_msgModesCount(const ui_state_t *ui_state);
+
+/**
+ * @param ui_state: the UI state.
+ * @param row: row of the list of modes shown.
+ * @return its enum sms_transport, MSG_MODE_MORE for the others.
+ */
+uint8_t _ui_msgModesItem(const ui_state_t *ui_state, const uint8_t row);
 
 /**
  * Draw a field being typed: its label, the text with a caret, and how many

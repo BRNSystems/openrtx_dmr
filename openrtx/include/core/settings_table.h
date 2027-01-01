@@ -490,6 +490,8 @@ enum settingId {
     SETTING_VOLUME_FINE,
     SETTING_VOLUME_RANGE,
     SETTING_VOLUME_LOW,
+    SETTING_MSG_MODES,
+    SETTING_MSG_ROWS,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

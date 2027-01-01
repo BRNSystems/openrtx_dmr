@@ -248,6 +248,36 @@ void _ui_msgTime(const struct sms_history_entry *entry, char *buf,
              t.hour, t.minute);
 }
 
+void _ui_msgTimeShort(const struct sms_history_entry *entry, char *buf,
+                      const size_t size)
+{
+    enum { DAY = 8, DAY_MONTH = 6, TIME = 9 }; // Of "31.12.26 23:59"
+    char when[20];
+    char now[20];
+    struct sms_history_entry today = { 0 };
+    const datetime_t t = state.time;
+
+    today.minutes = sms_history_minutes(2000U + t.year, t.month, t.date,
+                                        t.hour, t.minute);
+    _ui_msgTime(entry, when, sizeof(when));
+    _ui_msgTime(&today, now, sizeof(now));
+    if (when[0] == '\0')
+        buf[0] = '\0';
+    else if (strncmp(when, now, DAY) == 0)
+        snprintf(buf, size, "%s", &when[TIME]);
+    else
+        snprintf(buf, size, "%.*s", (int)DAY_MONTH, when);
+}
+
+uint8_t _ui_msgInboxLines(void)
+{
+    const uint8_t rowsMin = 4; // Below it only one message would fit
+
+    return ((state.settings.msgOneLine != 0) || (_ui_menuRows() < rowsMin)) ?
+               1U :
+               2U;
+}
+
 void _ui_msgNotice(ui_state_t *ui_state, const char *text)
 {
     struct msgView *v = view(ui_state);
@@ -1313,6 +1343,8 @@ static const uint8_t pageSstv[] = {
 static const uint8_t pageOptions[] = {
     SMS_MENU_PTT_TEXT,
     SMS_MENU_REPEAT,
+    SMS_MENU_MODES,
+    SMS_MENU_ROWS,
 #ifdef CONFIG_MSG_CRYPT
     SMS_MENU_PRIVATE,
 #endif
@@ -1398,6 +1430,126 @@ bool _ui_msgMenuBack(ui_state_t *ui_state)
 
     _ui_msgMenuShow(ui_state, pageEntry(ui_state->msg_page));
     return true;
+}
+
+/* -- Modes of a new message ------------------------------------------------ */
+
+static const uint8_t modesAll[] = {
+    SMS_TRANSPORT_RTTY,
+    SMS_TRANSPORT_POCSAG,
+#ifdef CONFIG_APRS
+    SMS_TRANSPORT_APRS,
+#endif
+#ifdef CONFIG_M17
+    SMS_TRANSPORT_M17,
+    SMS_TRANSPORT_MESH,
+#endif
+#ifdef CONFIG_DMR
+    SMS_TRANSPORT_DMR,
+    SMS_TRANSPORT_DMR_STANDARD,
+    SMS_TRANSPORT_DMR_ETSI,
+    SMS_TRANSPORT_DMR_HYTERA,
+    SMS_TRANSPORT_DMR_DEFINED,
+#endif
+#ifdef CONFIG_CW
+    SMS_TRANSPORT_CW,
+    SMS_TRANSPORT_HELL,
+    SMS_TRANSPORT_DTMF,
+    SMS_TRANSPORT_SELCALL,
+#endif
+};
+
+// One for each kind of radio on the other end: they fit one screen
+static const uint8_t modesShort[] = {
+#ifdef CONFIG_DMR
+    SMS_TRANSPORT_DMR,
+#endif
+#ifdef CONFIG_M17
+    SMS_TRANSPORT_M17,
+    SMS_TRANSPORT_MESH,
+#endif
+#ifdef CONFIG_APRS
+    SMS_TRANSPORT_APRS,
+#endif
+    SMS_TRANSPORT_POCSAG,
+    MSG_MODE_MORE,
+};
+
+static const uint8_t modesMore[] = {
+#ifdef CONFIG_DMR
+    SMS_TRANSPORT_DMR_STANDARD,
+    SMS_TRANSPORT_DMR_ETSI,
+    SMS_TRANSPORT_DMR_HYTERA,
+    SMS_TRANSPORT_DMR_DEFINED,
+#endif
+    SMS_TRANSPORT_RTTY,
+#ifdef CONFIG_CW
+    SMS_TRANSPORT_CW,
+    SMS_TRANSPORT_HELL,
+    SMS_TRANSPORT_DTMF,
+    SMS_TRANSPORT_SELCALL,
+#endif
+};
+
+static const struct msgPage modeLists[MSG_MODES_LISTS] = {
+    [MSG_MODES_ALL] = { modesAll, ARRAY_SIZE(modesAll) },
+    [MSG_MODES_SHORT] = { modesShort, ARRAY_SIZE(modesShort) },
+    [MSG_MODES_MORE] = { modesMore, ARRAY_SIZE(modesMore) },
+};
+
+/*
+ * Select a mode in a list. False if it is not there.
+ */
+static bool modesSelect(ui_state_t *ui_state, const uint8_t list,
+                        const uint8_t mode)
+{
+    for (uint8_t row = 0; row < modeLists[list].count; row++) {
+        if (modeLists[list].items[row] == mode) {
+            ui_state->msg_modes = list;
+            ui_state->menu_selected = row;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void _ui_msgModesShow(ui_state_t *ui_state, const uint8_t transport)
+{
+    const bool all = state.settings.msgAllModes != 0;
+
+    state.ui_screen = SMS_TRANSPORT;
+    ui_state->msg_modes = all ? MSG_MODES_ALL : MSG_MODES_SHORT;
+    ui_state->menu_selected = 0;
+    if (transport == 0)
+        return;
+
+    if (!modesSelect(ui_state, ui_state->msg_modes, transport) && !all)
+        modesSelect(ui_state, MSG_MODES_MORE, transport);
+}
+
+void _ui_msgModesMore(ui_state_t *ui_state)
+{
+    ui_state->msg_modes = MSG_MODES_MORE;
+    ui_state->menu_selected = 0;
+}
+
+bool _ui_msgModesBack(ui_state_t *ui_state)
+{
+    if (ui_state->msg_modes != MSG_MODES_MORE)
+        return false;
+
+    return modesSelect(ui_state, MSG_MODES_SHORT, MSG_MODE_MORE);
+}
+
+uint8_t _ui_msgModesCount(const ui_state_t *ui_state)
+{
+    return modeLists[ui_state->msg_modes].count;
+}
+
+uint8_t _ui_msgModesItem(const ui_state_t *ui_state, const uint8_t row)
+{
+    return modeLists[ui_state->msg_modes].items[row];
 }
 
 #endif // CONFIG_SMS_HISTORY

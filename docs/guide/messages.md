@@ -12,7 +12,9 @@ Open Messages with **F1** on a main screen, or from the menu.
 
 ## Sending a text
 
-1. **New Message**, then the mode.
+1. **New Message**, then the mode. **More modes** has the other DMR formats, RTTY
+   and the modes without a recipient; **Settings > Mode list: All** puts everything
+   in one list.
 2. **Recipient**: a contact, or type it.
 3. **Message**, or **Quick Text** for a text from your list.
 4. **Send**. The radio changes to the mode, sends on the present frequency and
@@ -54,7 +56,9 @@ hears the answer only on an APRS channel.
 ## Reading
 
 **Inbox** has the newest first, also sent messages. Enter opens one, Enter again
-offers **Reply** and **Add contact**. **Settings > Clear Inbox** removes all.
+offers **Reply** and **Add contact**. Each message has two lines: who and when (the
+time of today, else the day), and the text. **Settings > Inbox rows: 1 line** shows
+twice as many, without the time. **Settings > Clear Inbox** removes all.
 The files in `/sms/inbox`
 are in the radio's own format, not text.
 

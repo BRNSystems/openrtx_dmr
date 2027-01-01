@@ -295,6 +295,7 @@ More in [Messages](messages.md).
 | DMR texts | five formats | Messages > New Message, `rtxctl sms` | **On the air**: SDR both ways; the pager cannot read them |
 | M17 texts (mod) | up to 64 characters | Messages > New Message, `rtxctl m17` | **On the air**: SDR and pager, both ways |
 | Inbox, contacts, quick texts | read, answer, choose | Messages | **On the radio** |
+| Calmer message screens | short list of modes, inbox with time and text on two lines; the old look is a setting | Messages > Settings | **Tests only** |
 | Confirmation and repeats | DMR and APRS texts sent again | Messages > Settings > Repeat | **Tests only** |
 | Encrypted texts, M17 (mod) | AES-256 between own radios | Messages > Settings > Private text | **On the air**: SDR, both ways |
 | Encrypted texts, DMR | the same | as above | **Tests only** |

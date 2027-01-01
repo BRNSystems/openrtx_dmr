@@ -45,6 +45,8 @@ static const char *const harmless[] = {
     "vp_",
     "channel_digits",
     "volume_",
+    "msg_modes",
+    "msg_rows",
     "screenshot_",
     "usb_files_exit",
     "sql_",

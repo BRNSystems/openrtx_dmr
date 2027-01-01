@@ -572,7 +572,9 @@ typedef struct
     uint8_t volumeFine     : 1,          // Steps of 0.5 rather than 1.5 dB
             volumeRange    : 2,          // enum volumeRange
             volumeLow      : 1,          // Low half of the gains reversed
-            _reservedVo1   : 4;
+            msgAllModes    : 1,          // New Message lists every mode
+            msgOneLine     : 1,          // Inbox rows of one line
+            _reservedVo1   : 2;
 }
 __attribute__((packed)) settings_t;
 

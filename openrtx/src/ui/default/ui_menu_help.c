@@ -146,6 +146,7 @@ static const struct entryHelp entries[] = {
 #ifdef CONFIG_SMS_HISTORY
     { SMS_MENU, "New Message", "Write a text and send it." },
     { SMS_MENU, "Inbox", "Texts received and sent." },
+    { SMS_TRANSPORT, "More modes", "Other DMR formats, RTTY, CW and tones." },
     { SMS_MENU, "Contacts", "The people you write to." },
     { SMS_MENU, "Send Picture",
       "From the folders sstv or screens. Enter twice TRANSMITS." },
