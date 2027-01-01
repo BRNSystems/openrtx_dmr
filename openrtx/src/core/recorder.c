@@ -2115,9 +2115,6 @@ static void *recorderThread(void *arg)
     (void)arg;
 
     memprof_registerThread("recorder");
-    while (!rec->quit && removeEmpty())
-        ;
-
     while (!rec->quit) {
         const long long now = getTick();
 
@@ -2171,6 +2168,10 @@ int recorder_init(void)
 #ifdef CONFIG_PARROT
     rec->overs.clean = true;
 #endif
+
+    // Before anybody can write there: a file just created is empty too
+    while (removeEmpty())
+        ;
 
     pthread_attr_init(&attr);
 #ifdef _MIOSIX
