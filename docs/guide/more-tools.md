@@ -68,6 +68,37 @@ you stand still, north is up and it says "Standing".
 
 The stations are those of **Menu > APRS**: the last 12 heard since power on.
 
+## Map
+
+A map of your area, with you (large square), the APRS stations heard (small
+squares) and your waypoints (open squares). North is up.
+
+| Key | What it does |
+|---|---|
+| Up, Down | closer, further away |
+| 2, 4, 6, 8 | move the map |
+| Left, Right, knob | select a point: its name, distance and direction |
+| Enter | go to that point |
+| 0 | back to you; the map then follows you |
+
+The map is a file you make once on the computer, for the area you want. Then the
+radio needs no network:
+
+```
+scripts/make_map.py 50.0875,14.4213 20
+scripts/rtxctl.py mkdir /gps
+scripts/rtxctl.py put area.map /gps/area.map
+```
+
+The numbers are the middle of the area and how many km it goes to each side. The
+computer downloads the data of that area from OpenStreetMap. If you have an export
+of openstreetmap.org, use `--osm map.osm` instead. `--all` adds paths, tracks and
+streams. A large city with 6 km to each side takes 160 KB.
+
+Without the file the page shows the points alone. The data is (c) OpenStreetMap
+contributors, under the [ODbL](https://www.openstreetmap.org/copyright): keep that
+note when you give a map file to others.
+
 ## Locator, sun
 
 Your locator with 8 characters, as JO43XN84, and the times of today: sunrise,

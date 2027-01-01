@@ -54,6 +54,9 @@ static const struct fieldTool *const tools[] = {
 #ifdef CONFIG_RADAR
     &ui_radarTool,
 #endif
+#ifdef CONFIG_MAP
+    &ui_mapTool,
+#endif
     &ui_placeTool,      &ui_fixedTool,
 #ifdef CONFIG_BATTERY_LOG
     &ui_batteryTool,

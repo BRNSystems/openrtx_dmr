@@ -185,6 +185,7 @@ static const struct entryHelp entries[] = {
     { TOOLS, "Missed calls", "Private calls that nobody answered." },
     { TOOLS, "Satellites", "Next passes and frequencies." },
     { TOOLS, "Radar", "The APRS stations around you." },
+    { TOOLS, "Map", "A map from a file, with you, the stations and waypoints." },
     { TOOLS, "Locator, sun", "Locator, distances, sunrise and sunset." },
     { TOOLS, "Fixed position", "Your place when the GPS has none." },
     { TOOLS, "Converter", "Shift the frequency shown." },

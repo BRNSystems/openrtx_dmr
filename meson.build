@@ -282,6 +282,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_field.c',
                   'openrtx/src/ui/default/ui_satellites.c',
                   'openrtx/src/ui/default/ui_radar.c',
+                  'openrtx/src/ui/default/ui_map.c',
                   'openrtx/src/ui/default/ui_place.c',
                   'openrtx/src/ui/default/ui_spectrum.c',
                   'openrtx/src/ui/default/ui_qr.c',
@@ -733,6 +734,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/sat_list.c',
              'openrtx/src/core/sat_track.c',
              'openrtx/src/core/radar.c',
+             'openrtx/src/core/map.c',
              'openrtx/src/core/audio_spectrum.c',
              'openrtx/src/core/qr.c',
              'openrtx/src/core/fox_history.c',
@@ -1012,6 +1014,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/sat_list.c',
                'openrtx/src/core/sat_track.c',
                'openrtx/src/core/radar.c',
+               'openrtx/src/core/map.c',
                'openrtx/src/core/audio_spectrum.c',
                'openrtx/src/core/qr.c',
                'openrtx/src/core/fox_history.c',
@@ -2394,6 +2397,10 @@ satellites_test = executable('satellites_test',
                              sources : unit_test_src + ['tests/unit/satellites.cpp'],
                              kwargs  : unit_test_opts)
 
+map_test = executable('map_test',
+                      sources : unit_test_src + ['tests/unit/map.cpp'],
+                      kwargs  : unit_test_opts)
+
 radar_test = executable('radar_test',
                         sources : unit_test_src + ['tests/unit/radar.cpp'],
                         kwargs  : unit_test_opts)
@@ -3442,6 +3449,7 @@ test('OOK Presets Test', ook_presets_test)
 test('Waypoints Test', waypoints_test)
 test('Decimal Number Test', parse_decimal_test)
 test('Satellites Test', satellites_test)
+test('Map Test', map_test)
 test('Radar Test', radar_test)
 test('Audio Spectrum Test', audio_spectrum_test)
 test('QR Code Test', qr_test)

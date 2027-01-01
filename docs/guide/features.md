@@ -430,6 +430,7 @@ More in [GPS and tools](gps-and-tools.md), [More tools](more-tools.md) and
 | Track log, signal log | files for a map | Settings > GPS | **Tests only** |
 | Calculator, ciphers, RF, units | small helpers | Menu > Tools | **Tests only** |
 | Satellites | passes, direction, frequency shift | More tools > Satellites | **Tests only** |
+| Offline map | roads, water and places from OpenStreetMap, with you, APRS stations and waypoints | More tools > Map, `scripts/make_map.py` | **Tests only** |
 | Radar | APRS stations around you | More tools > Radar | **Tests only** |
 | Locator, sun, fixed position | also without GPS | More tools | **Tests only** |
 | Converter | shows the frequency at the antenna | More tools > Converter | **Tests only** |

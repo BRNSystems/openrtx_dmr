@@ -110,6 +110,10 @@ bool _ui_satellitesDrawTop(void);
 extern const struct fieldTool ui_radarTool;
 #endif
 
+#ifdef CONFIG_MAP
+extern const struct fieldTool ui_mapTool;
+#endif
+
 extern const struct fieldTool ui_placeTool;
 
 #ifdef CONFIG_AUDIO_SPECTRUM
