@@ -39,7 +39,7 @@ No register is touched from the OpMode; `interfaces/dmr.h` gains:
 | `dmr_setTxExtras()` | the alias LCs (up to 4) and the emergency bit for the next voice calls |
 | `dmr_popRxAlias()` | embedded talker alias LCs (FLCO 4-7, FID 0) with a good CRC, colour code and timeslot filtered |
 | `dmrCallInfo.emergency` | service options bit 7 of the call's voice LC |
-| `dmrCallInfo.seenColorCode/seenValid` | colour code heard in two good bursts in a row, whatever the channel's; shown for 3 s |
+| `dmrCallInfo.seenColorCode/seenValid` | colour code of 4 of the last 8 good bursts, whatever the channel's; shown for 3 s |
 | `dmrDataBlock.type == DMR_DATA_CSBK` | received CSBK bursts, in the data ring |
 
 Assumptions, all **verify on radio** (the chip registers are not documented
@@ -126,7 +126,8 @@ Behaviour:
 ## 4. Colour code finder
 
 Setting `dmr_cc_finder` (default off): the link layer receives any colour
-code (as `dmr_cc_any`, following a colour code seen twice in a row) and the
+code (as `dmr_cc_any`, following the colour code of 4 of the last 8 slots, as
+simplex leaves noise in every other one) and the
 main screen shows `DMR heard CCn (set CCm)` when a signal's colour code was
 heard in the last 3 s and no call is shown. The chip reports the colour code
 of every received burst (register 0x52), so the finder reads it rather than

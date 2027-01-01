@@ -25,7 +25,7 @@ extern "C" {
  * Times, in ms.
  */
 enum rxAllTime {
-    RX_ALL_DEAF_MS = 2000,    ///< A signal without a call: search again.
+    RX_ALL_DEAF_MS = 3000,    ///< A signal without a call: search again.
     RX_ALL_FM_AGAIN_MS = 300, ///< Until FM, when it was FM before.
 };
 
