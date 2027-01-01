@@ -6,14 +6,14 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # M5: Dual watch / A-B VFO (branch `m5-dual-watch`)
 
-Branch from `m4-scan` at `d4afc5b6`. Spec:
+Branch from `m4-scan` at `a2d2d94f`. Spec:
 [dual watch](../specs/dual-watch.md), on the [scan](../specs/scan.md)
 engine. No reference repo was opened in this session. `m4-scan` (tip
-`8e430874`) is merged in (`52f10e3d`); `scan.c` / `scan.h` were never
+`4c387539`) is merged in (`dd62c8a4`); `scan.c` / `scan.h` were never
 changed here.
 
 ## Done
-- core: `core/dualwatch.c` / `.h` (`d7aa430d`, `ad68e259`): engine on
+- core: `core/dualwatch.c` / `.h` (`6dacf76d`, `6820b865`): engine on
   `core/scan.c` as a two-entry list (0 home, 1 other side) through
   `scan_goto()`; `dualwatch_start/tick/home`, `dualwatch_listenTime()`,
   `dualwatch_sameReception()`, `dualwatch_checkSettings()` (in
@@ -25,8 +25,8 @@ changed here.
   `Dual Watch Test`.
 - core: `threads.c` configures the rtx from `state.dualOther.channel`
   while `state.dualAway` is set, DMR contact and RX group included
-  (`683637c5`).
-- ui: `ui_dual.c` / `ui/ui_dual.h` (`19d3c421`, `9c56510a`): MONI + `*`
+  (`ed286937`).
+- ui: `ui_dual.c` / `ui/ui_dual.h` (`16c45cb3`, `a42e6420`): MONI + `*`
   swaps the sides, MONI + `#` dual watch on/off; peeks, hold, alert beep;
   top bar shows `A  B 433.5000` (`>` while receiving there, `!` for 5 s
   after an alert) in place of the clock when dual watch is on or B is
@@ -34,24 +34,24 @@ changed here.
   DW hold, DW settle, DW alert, DW PTT. Side B's VFO saved with the
   settings, side A's as the VFO.
 - drivers: `CONFIG_DUAL_WATCH` on MD-UV3x0 (5 W and Plus) and linux
-  (`5335e67d`).
-- host link (`87c45142`, `7caba9b6`): command 0x61 DUAL_WATCH (op: 0
+  (`61117548`).
+- host link (`19369665`, `9a1d1524`): command 0x61 DUAL_WATCH (op: 0
   status, 1 select, 2 enable, 3 get, 4 set), event 0x4B (mask 0x40);
-  `rtxctl.py dual ...` with tests (`1b92b1d0`, `e1b0a60b`); docs in
-  `MDUV380_HOSTLINK.md` with section 3.3a of `dc8552df` (`3548761a`).
-- linux: the emulator's settings partition grew to 1536 B (`7e2388fa`):
+  `rtxctl.py dual ...` with tests (`a90c77b7`, `14a0ad5d`); docs in
+  `MDUV380_HOSTLINK.md` with section 3.3a of `471fc292` (`3592b83f`).
+- linux: the emulator's settings partition grew to 1536 B (`5020c46d`):
   `settings_t` is now 588 B, past the old 512 B, so settings were not
   saved in the emulator. Same offset, so older state files still load.
 
-- Merge of `m4-scan` (`52f10e3d`): settings_t has M4's fields (priority,
+- Merge of `m4-scan` (`dd62c8a4`): settings_t has M4's fields (priority,
   skip slots, scan guard and listen times) then dual watch's; emulator
   settings partition: M4's macros and `sizeof(settings_t)` build check,
   1536 B at 0x200 in a 2 kB state file; host link SCAN 0x60 / 0x46 / 0x20
   and DUAL_WATCH 0x61 / 0x4B / 0x40; section 3.3a as on
   `mduv3x0p-features`; the scan tutorial is 2.11c, dual watch 2.11d.
 - After the merge: `ui_scanModeBuilt()` replaces the copy in `ui_dual.c`
-  (`18f61301`); peeks use the scan's listen time settings
-  (`scan_channelListenSetting()`, `4fdda8f4`).
+  (`e879e046`); peeks use the scan's listen time settings
+  (`scan_channelListenSetting()`, `d98dc500`).
 
 ## Tests and builds
 - `meson test`: 40/40 OK (with `Dual Watch Test`; `Host Link NVM Test` on
@@ -61,7 +61,7 @@ changed here.
   `openrtx_linux_smallscreen`, `openrtx_mduv3x0p`,
   `openrtx_mduv3x0p_mod`, `openrtx_mduv3x0`. Each commit built on its own
   (the ui commit also without `CONFIG_DUAL_WATCH`).
-- Sizes against `d4afc5b6` (`arm-miosix-eabi-size`, flash = text + data,
+- Sizes against `a2d2d94f` (`arm-miosix-eabi-size`, flash = text + data,
   CCM = data + bss):
 
   | Image | flash | CCM |
@@ -70,7 +70,7 @@ changed here.
   | `openrtx_mduv3x0p` | +3 968 B (409 472 -> 413 440) | +776 B |
   | `openrtx_mduv3x0` | +3 968 B | +776 B |
 
-  After the merge, against the `m4-scan` tip `8e430874`:
+  After the merge, against the `m4-scan` tip `4c387539`:
 
   | Image | flash | CCM |
   |---|---|---|

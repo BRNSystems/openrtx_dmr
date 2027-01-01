@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Settings Storage Fixes (CS7000, Module17)
 
-Branch `fix-settings-storage`, from `mduv3x0p` at `531c06de`. No hardware:
+Branch `fix-settings-storage`, from `mduv3x0p` at `af9193d8`. No hardware:
 nothing flashed.
 
 ## Plan
@@ -27,10 +27,10 @@ existing pages unreadable. Limit: 4 records, 1016 B (build-time checked).
 
 ## Done
 
-- 368bf575 core: BUILD_ASSERT in core/utils.h.
-- 6dc6857c drivers: eeep objects, -ENOENT, -ENOSPC after a swap.
-- 8d8e01a8 nvmem: CS7000 settings as eeep object, errors propagated.
-- 8708b67f nvmem: MDx build-time sector capacity checks (>= 64 blocks).
+- 08e5e45a core: BUILD_ASSERT in core/utils.h.
+- c41e41cc drivers: eeep objects, -ENOENT, -ENOSPC after a swap.
+- 64774acd nvmem: CS7000 settings as eeep object, errors propagated.
+- 9714dd6d nvmem: MDx build-time sector capacity checks (>= 64 blocks).
 - 53a42adb nvmem: Mod17 block count from sizeof, bounded flag scan
   (block_flags.c), tests/unit/settings_storage.cpp ("Settings Storage
   Test"; it is in this commit, not a separate one).
@@ -49,7 +49,7 @@ Mod17 warning `-Waddress-of-packed-member` at nvmem_Mod17.c:89
 ## Next step
 
 Done (2026-12-24): `memory_t` in nvmem_Mod17.c is no longer packed, with a
-`settingsLayoutUnchanged` build assertion (squashed into `e3906cc2`), and
+`settingsLayoutUnchanged` build assertion (squashed into `2e0edf03`), and
 `tests/unit/settings_storage.cpp` formatted. 46/46 tests; linux, mod17,
 cs7000, mduv3x0p_mod, md3x0 build. Ready to merge. Nothing flashed:
 on-device checks are still to do (CS7000: change a setting, reboot, it

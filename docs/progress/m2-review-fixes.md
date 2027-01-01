@@ -9,7 +9,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 Milestone M2 of [MDUV380_WORK_PLAN.md](../../MDUV380_WORK_PLAN.md): the nine
 open findings of `MDUV380_PROGRESS.md` phase 4, spec in
 [docs/specs/review-fixes.md](../specs/review-fixes.md). Branch
-`m2-review-fixes`, from `mduv3x0p-features` at `89802ffc`. Nothing here was
+`m2-review-fixes`, from `mduv3x0p-features` at `6de2c449`. Nothing here was
 flashed or tried on a radio.
 
 ## State
@@ -18,15 +18,15 @@ All nine findings fixed, one commit each, txDisable first:
 
 | Commit | Finding | Test |
 | --- | --- | --- |
-| `80a7f634` rtx: stop data transmissions when TX gets disabled | data modes keep sending after txDisable (safety) | radio |
-| `16625932` rtx: send Hellschreiber and DTMF as audio under CW carrier keying | Hell/DTMF without RF under carrier keying (the `stash@{0}` work, reviewed) | radio |
-| `963bbd8d` core: accept no more DMR bursts than the packet buffer holds | 42 bursts overrun the 500-byte buffer | `Host Link Frame Test`, `test_rtxctl.py` |
-| `cd78496c` rtx: keep a messenger TX request until the rtx thread takes it | request lost by a second sync | radio (see below) |
-| `7846aaa1` rtx: copy the DMR RX group with the configuration | RX group read while the UI rewrites it | build only |
-| `b5e50b0a` ui: clear the FM tones when the mode cycle comes back from DMR | FM tones from DMR data after the cycle | radio |
-| `14d66999` core: do not save the settings while receiving | flash erase stalls the CPU during RX | radio |
-| `7cf17b28` rtx: send a messenger RTTY message without touching the RTTY settings | RTTY message changes the RTTY settings for good | radio |
-| `cd39657f` protocols: keep the inbox from erasing data that is not its own | inbox at 0xF00000 may overlap the TYT contact database | `SMS History Test` (3 new sections) |
+| `2fd01bd5` rtx: stop data transmissions when TX gets disabled | data modes keep sending after txDisable (safety) | radio |
+| `4b339f1e` rtx: send Hellschreiber and DTMF as audio under CW carrier keying | Hell/DTMF without RF under carrier keying (the `stash@{0}` work, reviewed) | radio |
+| `d8d98dff` core: accept no more DMR bursts than the packet buffer holds | 42 bursts overrun the 500-byte buffer | `Host Link Frame Test`, `test_rtxctl.py` |
+| `ba9c727e` rtx: keep a messenger TX request until the rtx thread takes it | request lost by a second sync | radio (see below) |
+| `461599f2` rtx: copy the DMR RX group with the configuration | RX group read while the UI rewrites it | build only |
+| `6320839b` ui: clear the FM tones when the mode cycle comes back from DMR | FM tones from DMR data after the cycle | radio |
+| `3dca5508` core: do not save the settings while receiving | flash erase stalls the CPU during RX | radio |
+| `d483851c` rtx: send a messenger RTTY message without touching the RTTY settings | RTTY message changes the RTTY settings for good | radio |
+| `462d0ad4` protocols: keep the inbox from erasing data that is not its own | inbox at 0xF00000 may overlap the TYT contact database | `SMS History Test` (3 new sections) |
 
 Each commit was built in the devcontainer (`openrtx_linux`,
 `openrtx_mduv3x0p`, `openrtx_mduv3x0p_mod`, `openrtx_mduv3x0`,
@@ -35,7 +35,7 @@ Each commit was built in the devcontainer (`openrtx_linux`,
 touches only the seven files already listed in `MDUV380_PROGRESS.md`
 (reverted).
 
-Size against `89802ffc` (`size_report.py`): `openrtx_mduv3x0p` flash
+Size against `6de2c449` (`size_report.py`): `openrtx_mduv3x0p` flash
 +552 B, smallram +184 B; `openrtx_mduv3x0p_mod` flash +616 B, smallram
 +184 B (the 128 B RX group copy, the 25 B RTTY message, `last_state`).
 Budget ≈ 1 KB: met.

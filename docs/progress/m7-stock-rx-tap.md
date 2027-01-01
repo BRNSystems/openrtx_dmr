@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # M7 Stock RX Tap: Progress
 
-Branch `m7-stock-rx-tap`, from `mduv3x0p-features` at `33f395c8`. Spec:
+Branch `m7-stock-rx-tap`, from `mduv3x0p-features` at `e9e033ea`. Spec:
 [../specs/stock-rx-tap.md](../specs/stock-rx-tap.md). Built, host tested,
 **not run on a radio**.
 
@@ -35,7 +35,7 @@ Branch `m7-stock-rx-tap`, from `mduv3x0p-features` at `33f395c8`. Spec:
 - No "RX unavailable" text: it would need an `rtxStatus_t` field; wait for
   the radio check.
 
-## Size (`scripts/size_report.py --compare`, against `33f395c8`)
+## Size (`scripts/size_report.py --compare`, against `e9e033ea`)
 | Image | flash | smallram (CCM) |
 |---|---|---|
 | `openrtx_mduv3x0p` | 405 676 → 413 004 (+7 328 B) | 17 512 → 29 056 (+11 544 B) |

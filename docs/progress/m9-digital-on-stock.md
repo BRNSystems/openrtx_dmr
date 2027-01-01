@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # M9: M17 and System Fusion on Stock Radios
 
-Branch `m9-digital-on-stock`, from `m8-hrc6000` at `679dce02`. Spec:
+Branch `m9-digital-on-stock`, from `m8-hrc6000` at `33cc82dc`. Spec:
 [digital-on-stock.md](../specs/digital-on-stock.md), on the drivers of
 [hrc6000-symbol-tx.md](../specs/hrc6000-symbol-tx.md) and
 [hrc6000-fm-copy.md](../specs/hrc6000-fm-copy.md). Written without opening
@@ -23,19 +23,19 @@ M8 drivers (`CONFIG_HRC6000_SYMBOLS`, `CONFIG_HRC6000_FMCOPY`) and
 `CONFIG_CHIP_MODEM`. On the mod builds they add the chip path next to the
 MCU path, chosen at run time by a debug setting (MCU by default).
 
-Round 2 (settings, on top of `98781687`): the deviations of M17, YSF and
+Round 2 (settings, on top of `cf0ecbd8`): the deviations of M17, YSF and
 DMR and the undecided constants of M8 and M9 are menu settings, today's
 values by default; see "Settings" below.
 
-Size (`arm-miosix-eabi-size`, text / data / bss, against `679dce02`):
+Size (`arm-miosix-eabi-size`, text / data / bss, against `33cc82dc`):
 - Flags off: `openrtx_mduv3x0p` 403824 / 1968 / 56544, +8 B text (the
   host link's ENOTSUP case); `_mod` +32 B text.
 - Flags on (`-DCONFIG_M17_CHIP -DCONFIG_YSF_CHIP`), `openrtx_mduv3x0p`:
   433308 / 2040 / 62656, +29492 B text, +72 B data, +6112 B bss: mostly the
   M17 and YSF modes themselves (codec, OpModes, `rtx` state) now built on
-  the stock target; the M9 code alone (to `bf115e26`) is +3700 B text.
+  the stock target; the M9 code alone (to `bedb62b2`) is +3700 B text.
 - `scripts/size_report.py` passes on all four images (its baseline
-  `b8a04969` predates M8, so its change column is not M9's).
+  `afc8da5a` predates M8, so its change column is not M9's).
 - Every commit built (`openrtx_linux`, `_mduv3x0p`, `_mod`, flags off and
   on), log of sizes per commit in the session notes.
 
@@ -45,14 +45,14 @@ every commit builds `openrtx_linux`, `openrtx_mduv3x0p` and `_mod`, flags
 off and on. Host link checked on the emulator: `rtxctl.py c6000 status`
 answers ENOTSUP there, as on any build without the flags.
 
-Round 2 sizes (text / bss, against `98781687`):
+Round 2 sizes (text / bss, against `cf0ecbd8`):
 - Flags off: `openrtx_mduv3x0p` 404640 / 56568 (+816 text: the deviation
   settings, their menu entries and host link ops); `_mod` 436444 / 73744
   (+1016).
 - Flags on, `openrtx_mduv3x0p` 437260 / 62720 (+3952 against 433308:
   options, menu, and the MCU path now linked beside the chip path);
   `_mod` with the flags (new: chip path selectable) 443608 / 73936.
-- `size_report.py` passes on all four; every commit `889fc97c..b33551be`
+- `size_report.py` passes on all four; every commit `6ddaccb4..6a4dbe89`
   builds `openrtx_linux`, `_mduv3x0p` and `_mod`, flags off and on.
 - Tests: `meson test` 39/39 (new cases in `C6000_slots` and
   `C6000_halves`), `test_rtxctl.py` 20/20, `test_size_report.py`.
@@ -132,11 +132,11 @@ block sizes, which are the chip's.
 - Host link: command 0x65 (op STATUS, GET_DEVIATION, SET_DEVIATION) and
   event 0x4C, mask bit 0x80; `rtxctl.py c6000 status | monitor |
   deviation MODE [HZ|default]`; `MDUV380_HOSTLINK.md` with section 3.3a as
-  in `dc8552df`.
+  in `471fc292`.
 
 ## Merge note: SOURCE_RTX chain on `mduv3x0p`
 
-Checked 2026-12-24 against `mduv3x0p` at `75c1c0f0`. The merge put the
+Checked 2026-12-24 against `mduv3x0p` at `dbfad516`. The merge put the
 `SOURCE_RTX` entry of `audio_MDx.cpp` as `#if CONFIG_HRC6000_FMCOPY`
 (FM copy router) `#elif CONFIG_RX_TAP_I2S` (M7 tap) `#else` ADC. These are
 alternatives, not a chain: with FMCOPY on, the router sends every stream

@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # M4: Channel scan (branch `m4-scan`)
 
-Branch from `m3-signal-dcs` at `2afe7f08` (it has the dBm squelch). Spec:
+Branch from `m3-signal-dcs` at `151b75e7` (it has the dBm squelch). Spec:
 [scan](../specs/scan.md); M5 builds [dual watch](../specs/dual-watch.md)
 on the same engine. No reference repo was opened in this session.
 
@@ -32,17 +32,17 @@ on the same engine. No reference repo was opened in this session.
   shows `SCAN`. Radio settings: Scan resume / hang / dwell / low / high.
 - drivers: `CONFIG_SCAN` on MD-UV3x0 (5 W and Plus) and the Linux
   emulator.
-- Listening on an FM channel with an RX tone is 250 ms (`258884ab`,
-  `07496d03`).
+- Listening on an FM channel with an RX tone is 250 ms (`159829fb`,
+  `80dc1624`).
 
 ## Tests and builds
 - `meson test`: 39/39 OK (38 before + `Scan Engine Test`);
   `scripts/test_rtxctl.py`, `scripts/test_size_report.py` OK.
 - Built without new warnings: `openrtx_linux`, `openrtx_mduv3x0p`,
   `openrtx_mduv3x0p_mod`, `openrtx_mduv3x0`, from snapshots of
-  `bcc5889e`, `4ecaf30d`, `a96ea020`, `258884ab` and the tip; `6d804dc8`
-  (flags only) was built only as part of `258884ab`.
-- Size against `2afe7f08` (`arm-miosix-eabi-size`; the change column of
+  `13c3658e`, `cfc849a6`, `a2f98435`, `159829fb` and the tip; `4207b19e`
+  (flags only) was built only as part of `159829fb`.
+- Size against `151b75e7` (`arm-miosix-eabi-size`; the change column of
   `size_report.py` is against the older `scripts/size_baseline.json`):
 
   | Image | flash | CCM (.data + .bss) |
@@ -63,24 +63,24 @@ on the same engine. No reference repo was opened in this session.
   wraps. Screens: `SCAN` in the top bar, settings entries.
 
 ## Phase 2 (coordinator answers 1-6, then "make it a setting")
-Commits on top of `d4afc5b6` (M5 builds on `d4afc5b6`; the engine API it
+Commits on top of `a2d2d94f` (M5 builds on `a2d2d94f`; the engine API it
 uses is only extended):
-- `ca909513` core: scan: priority entry.
-- `9d866a89` linux: emulator state file settings partition 512 B -> 1 KB
+- `5a6914bf` core: scan: priority entry.
+- `acf12eea` linux: emulator state file settings partition 512 B -> 1 KB
   (settings_t grew to 561 B and was no longer saved), build check;
   `Host Link NVM Test` follows the 1.5 kB area.
-- `7e8f4ac3` core: skip marks (`core/scan_skip.h`), priority channel,
+- `11a0b696` core: skip marks (`core/scan_skip.h`), priority channel,
   interval and PTT settings.
-- `641f9ea1` core: `state.scanReport`, `enum scanRequest`, `EVENT_HOST`
+- `a03c80ee` core: `state.scanReport`, `enum scanRequest`, `EVENT_HOST`
   payload = feature group + request.
-- `0d287351` ui: `*` / `#` in the channel list mark skip / priority,
+- `2de29756` ui: `*` / `#` in the channel list mark skip / priority,
   `SCAN P`, menu entries, host requests, no settings save while scanning.
-- `0a0f8746` core: hostlink SCAN 0x60, event 0x46, mask bit 0x20.
-- `dccebbc2` scripts: `rtxctl.py scan ...`.
-- `79b6aa23`, `0d31e75b` docs (host link 3.3a copied from `dc8552df`).
-- `c8a6e332` core: guard, per-mode listen times, priority on a stop as
-  settings (old values as defaults). `a44da187` ui: their menu entries.
-  `8db90d5d` core: hostlink SCAN settings carry them. `67e0435e`
+- `573c65c5` core: hostlink SCAN 0x60, event 0x46, mask bit 0x20.
+- `f0eefdf2` scripts: `rtxctl.py scan ...`.
+- `ee36e3e6`, `638611f3` docs (host link 3.3a copied from `471fc292`).
+- `25a8a511` core: guard, per-mode listen times, priority on a stop as
+  settings (old values as defaults). `bf4043c6` ui: their menu entries.
+  `d6f5fbe0` core: hostlink SCAN settings carry them. `6169501e`
   scripts: rtxctl options.
 
 ## Tests and builds (phase 2)
@@ -88,7 +88,7 @@ uses is only extended):
   assertions; `test_rtxctl.py` 23 OK; `test_size_report.py` OK.
 - All four images built at every phase-2 code commit (snapshots) and at
   the tip, no new warnings.
-- Size of the tip against `2afe7f08` (phase 1 + 2):
+- Size of the tip against `151b75e7` (phase 1 + 2):
 
   | Image | flash (text + data) | CCM (.data + .bss) |
   |---|---|---|

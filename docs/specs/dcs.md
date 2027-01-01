@@ -12,8 +12,8 @@ inverted, or off. The picker steps CTCSS → DCS N → DCS I. Names: "88.5",
 "D023N", "D023I". TYT codeplugs keep DCS on read and write.
 
 ## State
-Implemented in `3fd68055` (core codes and words, test), `6c6eac9d` (tone
-type in channel and rtxStatus, ui), `fee58532` (AT1846S), `a43fdc5f`
+Implemented in `38ebe9ab` (core codes and words, test), `2c0442fe` (tone
+type in channel and rtxStatus, ui), `d3ca2d08` (AT1846S), `a27c2308`
 (codeplug). Written while reading RadioFoundry's driver code: **the clean-room
 review of milestone M3 must compare `core/dcs.c` and the AT1846S methods with
 RF `subaudio.c` and `at1846s.c`, and rewrite them from this spec if they are

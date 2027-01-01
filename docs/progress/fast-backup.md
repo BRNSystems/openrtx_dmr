@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # fast-backup: faster backup, verify and restore over the host link
 
-Branch `fast-backup`, from `mduv3x0p-features` at `f2e8d3d7`.
+Branch `fast-backup`, from `mduv3x0p-features` at `ead6c73c`.
 
 ## Done
 

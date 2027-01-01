@@ -10,7 +10,7 @@ Order from 2026-12-25: 4-8, then 13-20 from the survey, themes and
 games last.
 
 ## Now
-- flashed 2026-12-31: everything under Done is on the radio (719ebaf6).
+- flashed 2026-12-31: everything under Done is on the radio (e3f858b8).
   Tests waiting on the radio, USRP and equipment: MDUV380_TESTS.md.
   No branch waiting; single-threaded, no agents.
 - next: the Future list below, top to bottom
@@ -296,7 +296,7 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     - [ ] X P25 voice: the order of its 144 bits is in no free document we
           found (TIA-102.BAAA); dPMR, YSF texts
     - [x] Y **DMR and Fusion voice sent by the radio was scrambled wrongly** in
-          nearly every frame, fixed in 1f855da0. DMR measured: 2.5 wrong bits
+          nearly every frame, fixed in f01f1c4a. DMR measured: 2.5 wrong bits
           a frame before, 0 in 126 frames now. Fusion sends the same speech
           words as DMR now
     - [x] W demo files and a demo for every feature (docs/guide/demo.md),
@@ -346,12 +346,12 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
 - no-settings-sector (user's decision), less-flash: 177 KB more flash
 - fec-interop: FX.25 and IL2P as other stations read them
 - config-set, everyday-more, field-more, quicker-checks, decoders, m17-tx-start
-- fm-everyday (eb7d8419): busy FM channel, talkaround and reverse, battery
+- fm-everyday (f18bd621): busy FM channel, talkaround and reverse, battery
   beep; docs/specs/fm-everyday.md
-- dmr-calls (c0e4ab55): whom PTT calls in DMR (typed ID, contact picked, call
+- dmr-calls (73144c97): whom PTT calls in DMR (typed ID, contact picked, call
   heard last), refused PTT on a busy channel, tones; docs/specs/dmr-calls.md.
   `rtxctl.py screenshot`, `BUILD_CM4` of build_all.sh
-- hostlink-stack (719ebaf6): host link stack and codeplug import in one pass, see
+- hostlink-stack (e3f858b8): host link stack and codeplug import in one pass, see
   Future 11; `scripts/stack_depth.py` finds the deepest path of a thread
 - m17-fast: Settings > M17 > IP Speed, 1.3 to 5 times the data in a packet
   frame, experimental and of our own; Preamble 160, 80 or 40 ms; packets of
@@ -415,49 +415,49 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
 - ook-preset-frequency: optional freq_hz column and TX freq in the editor
 - usb-vox-hang: FM > USB VOX, 0.1 to 3 s
 - fs-list-timeout: rtxctl and the companion app list long directories
-- prompts-on-volume (848abd5f; user: "make large parts of flash optional if
+- prompts-on-volume (2e7512f4; user: "make large parts of flash optional if
   data"): the MD-UV3x0 firmware has no voice prompt clips any more, 118 KB
   of flash freed (754 -> 636 KB). They are optional files in /voice:
   `rtxctl voice` or USB Files copies voiceprompts.vpc and voicewords.vpw.
   -Dvoice_prompts_in_flash=true links them in (docs/specs/voice-data.md).
   Next largest data: two 16 KB AMBE Golay tables (needed in real time),
   help texts and fonts (each under 25 KB): left in flash
-- read-aloud (59eaa5d4): help pages are read aloud word by word from
+- read-aloud (3926161e): help pages are read aloud word by word from
   /voice/words.vpw, 976 words, 242 KB (docs/specs/read-aloud.md); at voice
   level Medium/High on opening, F1 stops/starts. Fixed: clips added by
   vpc_tool ended in a frame of the next clip. build_all.sh builds its
   directories in parallel
-- blackout (f28cbae2): Settings > Security > Blackout, Off / LEDs / LEDs
+- blackout (7812e7cb): Settings > Security > Blackout, Off / LEDs / LEDs
   and screen (docs/specs/blackout.md). OpModes light LEDs through
   rtx_ledOn/Off, which honour rtxStatus ledsOff; with "screen" RX/TX do
   not wake the backlight. Flashed; radio checks in MDUV380_TESTS.md B14
-- pin-lock (03ce64f9): power-on PIN, Settings > Security > PIN (4-8
+- pin-lock (61041572): power-on PIN, Settings > Security > PIN (4-8
   digits, empty = off). Locked: TX inhibited from boot, every key but the
   screenshot combo on the lock screen; host link `config set
   'ui.pin=""'` clears it. Checked on the radio: wrong PIN, right PIN,
   asterisks in the list, clearing, # help
-- mic-e (020b1ddd): APRS Mic-E decoding (position, message, speed,
+- mic-e (ea8fd95c): APRS Mic-E decoding (position, message, speed,
   course, altitude, status text) into the station list; hand-built
   vectors from APRS 1.0.1 ch. 10. 4 min on 144.800 indoors heard no
   station at all: MDUV380_TESTS.md B9b
-- dcs-search (5d97d203): Tone search finds DCS codes too, both
+- dcs-search (0dcda4dd): Tone search finds DCS codes too, both
   polarities (CDCSS detector stepped, 450 ms a code, ~94 s sweep);
   Settings > FM > Search for All/CTCSS/DCS. Menu checked on the radio;
   search on a DCS signal in MDUV380_TESTS.md B3
-- selcall (2cf6fc91): Settings > Selcall: own 5-tone ID (ZVEI1, CCIR,
+- selcall (77a27b1d): Settings > Selcall: own 5-tone ID (ZVEI1, CCIR,
   EEA) at PTT press and/or release, before the roger beep; tone
   sequences now wake at each note end (exact EEA 40 ms). Settings lists
   show strings and have # help (DMR Extras, Recorder too); digits-only
   string settings. Page and ID entry checked on the radio; TX in
   MDUV380_TESTS.md A3b. Decode is stage 2 (RX tap)
-- roger-beep (9c16bdc1): Settings > FM > Roger beep (Off, Beep,
+- roger-beep (343ebac2): Settings > FM > Roger beep (Off, Beep,
   High-low, Rising, K, Chirp), AT1846S tone 1 at PTT release before the
   tone tail; PTT again cuts it, timer/inhibit end without it. Menu
   checked on the radio; TX checks in MDUV380_TESTS.md A1-A3
 - msg-menu-pages: Messages menu is New Message, Inbox, Contacts, SSTV,
   Settings; SSTV rows and the message settings (with Clear Inbox) on
   their own pages, Esc back a page (user: "message ui is too cluttered")
-- volume-lock (fb733a44): Accessibility > Volume lock keeps the knob's
+- volume-lock (2c875f9c): Accessibility > Volume lock keeps the knob's
   volume (volume_lock 0 knob, 1-255 level; new settings byte at the end)
 - help-scope-rec: scope and recorder keys in Menu > Help
 - rec-level: level bar on the recorder screen while recording a WAV
@@ -465,121 +465,121 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
   pages, on by default), from the device thread outside RX/TX
 - config-first: /config CSVs exported at the first boot with a volume
 - canned messages: already there as quick texts (/msg/quick.txt)
-- usb-rate (8f1e7781): the USB sound card shows the rate the audio runs
+- usb-rate (89ba07a7): the USB sound card shows the rate the audio runs
   at, 8 kHz both ways here, so the radio resamples nothing; FM > USB 48k
   (usb_sound_48k) brings back 48 kHz. Radio: 5 s capture = 80000 bytes,
   playback in real time
-- usb-spk (894af476): FM > USB spk (usb_sound_spk, off by default): the
+- usb-spk (5b94c77b): FM > USB spk (usb_sound_spk, off by default): the
   PC's audio to the speaker in RX, duplex with the recording stream;
   received audio, prompts and playback take the speaker. Radio: tone on
   the speaker path, refused while the squelch is open
-- vcom-dtr (e211c26b): the USB serial port writes only while a PC
+- vcom-dtr (903a1d82): the USB serial port writes only while a PC
   program has it open (DTR); a write sleeps after 2 ms. Fixed the host
   link dying during recordings (each write spun 500 ms when nothing read)
-- audio-loop-owner (1095dfe6): FM TX, recorder and USB sound card each
+- audio-loop-owner (0abb763e): FM TX, recorder and USB sound card each
   own the audio loop; start/stop under a lock. Fixed the lockup (battery
   pull) when a recording took the input from the PC stream
-- adc-halt-wait (c2be7a4a): DMA halt waits until the stream stopped
-- wav16-play (e483d149): 16 kHz WAV plays at its speed on 8 kHz speakers
-- mtp-edit (57193139): MTP in-place writes (Android edit extension) for
+- adc-halt-wait (02bcc0f3): DMA halt waits until the stream stopped
+- wav16-play (0073a8d9): 16 kHz WAV plays at its speed on 8 kHz speakers
+- mtp-edit (03ef1f85): MTP in-place writes (Android edit extension) for
   gvfs/kio "Operation not supported"; fs_truncate
-- ook-name-input (48a55b81): OOK preset name takes the first key
-- csv-import-case (6c1d3527): CSV keywords in any case, refusals logged
+- ook-name-input (2c23b0da): OOK preset name takes the first key
+- csv-import-case (1bb85fab): CSV keywords in any case, refusals logged
   with the column and shown in the companion
-- Copilot integration (8d5d1e97): Robot 36/72 SSTV TX, ADPCM WAV, stall
+- Copilot integration (ed07213d): Robot 36/72 SSTV TX, ADPCM WAV, stall
   recovery, codeplug import append, voice prompt index from flash; its
   binary host-link config writes stay out (TX race)
-- companion-app (55077073): web app (Web Serial) + `rtxctl serve [--app]`:
+- companion-app (d1a56ff4): web app (Web Serial) + `rtxctl serve [--app]`:
   status, screen + keypad, settings, files, scope, audio panel, PTT behind
   "Allow transmit"; scripts/companion/README.md
-- modem-files (5db3b5ac, 6): file transfer between radios over DMR data
+- modem-files (e9a0608a, 6): file transfer between radios over DMR data
   (CRC per chunk and file, ACK/NAK), zone share as CSV, Files menu
   actions, rtxctl xfer-*/zone-*; file_rx off by default
-- audio-rate (d8157770): audio_rate 8/16 kHz for WAV and USB capture, TX
+- audio-rate (4ae6ee40): audio_rate 8/16 kHz for WAV and USB capture, TX
   stays 8 kHz; 16 kHz stalls on the radio (see Now)
-- settings-defaults (4a8dab42): default settings by field name in
+- settings-defaults (275b6405): default settings by field name in
   core/settings_default.c
-- mesh-msg (6105869b, 20): mesh messages over M17 text, relay/ACK off by
+- mesh-msg (cedae706, 20): mesh messages over M17 text, relay/ACK off by
   default
-- dmr-extras (8ec70a11, 14): talker alias RX/TX, call alert, radio check,
+- dmr-extras (23b158cb, 14): talker alias RX/TX, call alert, radio check,
   emergency, CC finder (layouts unverified on air)
-- kiss-tnc (660326fc): KISS over the host link, rtxctl kiss (pty, TCP 8001)
-- usb-names (b47744db): USB shows "OpenRTX MD-UV380 Plus"
-- remote-ptt (554a6534): FM takes the PC's PTT, rtxctl ptt/bandwidth;
+- kiss-tnc (e38ae486): KISS over the host link, rtxctl kiss (pty, TCP 8001)
+- usb-names (14aa9adf): USB shows "OpenRTX MD-UV380 Plus"
+- remote-ptt (3cdd5d07): FM takes the PC's PTT, rtxctl ptt/bandwidth;
   USB TX PTT and Auto tested on PMR1, 1 mW (2026-12-25)
-- codeplug-edit (980faa37, 7): channels, contacts, zones edited on the
+- codeplug-edit (e53170ce, 7): channels, contacts, zones edited on the
   radio; open: M17 fields, RX group/scan list contents, zone side B
-- pager-ook (9e1f4e3a, 5): OOK presets in /ook/presets.csv, POCSAG RIC
+- pager-ook (cfb39d0e, 5): OOK presets in /ook/presets.csv, POCSAG RIC
   filter and received pages list
-- themes (fec9623b, 11): Default, Dark, Light, Night, Mono, Custom
-- usb-vox (fe9ae9cd): Settings > FM > USB sound and USB TX Off/PTT/Auto
-- usb-playback (4f922e71, 4b stage 2): PC to radio stream (UAC1 OUT,
+- themes (737e9afa, 11): Default, Dark, Light, Night, Mono, Custom
+- usb-vox (a072963e): Settings > FM > USB sound and USB TX Off/PTT/Auto
+- usb-playback (5b319cce, 4b stage 2): PC to radio stream (UAC1 OUT,
   "Radio Transmitter" terminal), FM TX sends it when usb_sound_tx is on
-- usb-yield (7c4de371): the USB sound card gives the audio path to a
+- usb-yield (4515df8a): the USB sound card gives the audio path to a
   recording, memo, playback or send; the PC hears silence meanwhile
-- usb-reconnect (3da0b941, 4b): the sound card shows after boot (USB
+- usb-reconnect (75df80d9, 4b): the sound card shows after boot (USB
   starts before the settings), changes reconnect live; a bus reset no
   longer leaves the serial endpoint jammed (20/20 cycles)
-- gpx-bert (7dfe3940): GPX track log, /gpx/YYYYMMDD.gpx (M17 BERT existed)
-- noise-squelch (0dfe279c, 4c): squelch on AT1846S noise, RSSI or both;
+- gpx-bert (04923e20): GPX track log, /gpx/YYYYMMDD.gpx (M17 BERT existed)
+- noise-squelch (62a925ec, 4c): squelch on AT1846S noise, RSSI or both;
   values from Phantom-OpenGD77, verify on radio
-- aprs-tnc (a66dd831, 15): station list with distance/bearing, digipeater
+- aprs-tnc (92294c10, 15): station list with distance/bearing, digipeater
   (off by default); open: KISS over USB, Mic-E
-- fm-signalling (67436960, 13): CTCSS tone search, TX timer pre-alert and
+- fm-signalling (28c90d03, 13): CTCSS tone search, TX timer pre-alert and
   "timer ends TX", PTT toggle; open: DCS search, roger beep, 5-tone, MDC
-- radio-help (c6bb18bb, 8): hold # on a settings entry for its help,
+- radio-help (ade837e6, 8): hold # on a settings entry for its help,
   Menu > Help key map; open: scope/recorder entries, read aloud
-- usb-sound stage 1 (01476dd6, 4b): composite serial port + UAC1 48 kHz
+- usb-sound stage 1 (f9790d76, 4b): composite serial port + UAC1 48 kHz
   mono recording of the radio or the mic, setting `storage.usb_sound`;
   settings test catches a setter falling into the next case
-- scope-scan (2f4588ef, 17): span presets (key 5), re-centre on the
+- scope-scan (4c533a0e, 17): span presets (key 5), re-centre on the
   strongest (key 2), `scope_peaks_off`; open: listen on capture, scan lists
-- ui-safety (051947d9, 18): battery trim, build date on Info, Settings >
+- ui-safety (176a30d5, 18): battery trim, build date on Info, Settings >
   Bootloader; open: volume lock, PIN, blackout, canned messages
-- assert-log (953c035e): a failed assert() logs file:line in `rtxctl crash`
-- key-assign (27ef71d1, 12b): side button F1 short/long actions,
+- assert-log (2c5c1f43): a failed assert() logs file:line in `rtxctl crash`
+- key-assign (1f6fbacf, 12b): side button F1 short/long actions,
   Settings > Accessibility, `ui.key_f1`, `ui.key_f1_long`
-- usb-txfe (b77b8c75): USB TX FIFO empty interrupt storm on an unread
+- usb-txfe (fdfa1207): USB TX FIFO empty interrupt storm on an unread
   port fixed: it froze all threads (Codec2 memos lost seconds)
 - flash-leave: build_flash_mduv3x0.sh leaves DFU itself after flashing
-- rtxctl-script (39ee61d8, 19): `rtxctl.py run FILE`, DELAY/LOOP/IF
-- dma-flags (5d20aa73): DMA interrupt flags of streams 1, 3, 5, 7
-- stack-fit (7a1f5f18): boot hang after ccm-buffers fixed; Codec2 frames
+- rtxctl-script (809d53f2, 19): `rtxctl.py run FILE`, DELAY/LOOP/IF
+- dma-flags (673ba95d): DMA interrupt flags of streams 1, 3, 5, 7
+- stack-fit (fe17310e): boot hang after ccm-buffers fixed; Codec2 frames
   through a tap; UI/rtx stall -> traced watchdog reset
-- ccm-buffers (8d728cd5): permanent stacks and buffers in CCM, +31 KB heap
+- ccm-buffers (8684839a): permanent stacks and buffers in CCM, +31 KB heap
 - oom-null, exit-log: heap exhaustion returns NULL; exits logged
-- crash-diag (ec2a2303): trace kept across resets (`rtxctl crash`), lock
+- crash-diag (b48766dc): trace kept across resets (`rtxctl crash`), lock
   on the audio path table, power off needs 100 ms of off readings,
   16 s watchdog
-- recorder-stop (e8d0bbe0): "# stop" / "Enter stop" on the Recorder
+- recorder-stop (7fbbd79c): "# stop" / "Enter stop" on the Recorder
   screen, # stops a playback in Files
-- recorder-fm-send (f7538b13): Recorder `5` / Files Send works in FM for
+- recorder-fm-send (1c2f7595): Recorder `5` / Files Send works in FM for
   WAV recordings (through the MCU to the line input; tone tail after);
   .c2/.amb in FM refused for now. Send ring now allocated per send.
   Emulator: the sent audio equals the file sample for sample
-- matrix-rf (0c28e792): RadioFoundry's feature list checked, new
+- matrix-rf (11c2997c): RadioFoundry's feature list checked, new
   candidates and IP over DMR in feature-matrix.md section 5; no web/TCP
-- recorder-fm-tx (5b239cd7): Settings > Recorder > FM TX rec: FM TX
+- recorder-fm-tx (6f15c2fd): Settings > Recorder > FM TX rec: FM TX
   goes mic -> MCU (audio loop, 8 kHz filtered, 48 kHz out) -> HR_C6000
   line input, and own FM overs are recorded (WAV; WAV ulaw if the FM
   format is a codec). Off by default; deviation to check on the radio
   (TX: your approval). The WAV capture now runs on the same loop.
   Emulator: TX audio in /tmp/tx.raw, emu:ptt step
-- macro-squelch (1f71b729): quick menu keys 7/8 "Sql-"/"Sql+" on the
+- macro-squelch (1446a279): quick menu keys 7/8 "Sql-"/"Sql+" on the
   MD-UV3x0 (no brightness keys there), held = Auto squelch, "SQL
   auto..." while it listens; Up/Down still step it; rtxctl config set
   works on a new file system
-- feature-survey (45ccd435): every reference re-read (OpenGD77 forks,
+- feature-survey (a3d58bda): every reference re-read (OpenGD77 forks,
   RadioFoundry, UV-K5 firmwares, MDC1200, deinvert, MeshCore, Bruce,
   your pager project); 60+ missing features in docs/feature-matrix.md
   section 4, grouped into items 13-20 below
-- tx-power-low (960db7df): Min, 1, 5, 10, 25 mW levels, listed lowest
+- tx-power-low (eaea50b0): Min, 1, 5, 10, 25 mW levels, listed lowest
   first (Min first in the macro and Settings > Radio); Min = power
   control 0 (PA unbiased); the four mW levels are estimates (fractions of
   the 50 mW APC) with Settings > Radio > TX & shift > Low pwr trim
   (-8..+8). Needs a dummy load + power meter on the radio (TX: your
   approval). 14 targets, 74 tests
-- recorder-ui (32b11f28): Recorder screen in the main menu (Enter rec/
+- recorder-ui (7f3b6d22): Recorder screen in the main menu (Enter rec/
   stop, * pause, # play, 0 Mic/Radio, 5 send with confirm, Up/Down
   recording, time, time left); Settings > Recorder drawn from setting ids
   (reusable); Files: Play / Send (TX) on recordings. Fixed: WAV files
@@ -587,20 +587,20 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
   once with an open squelch, now only a new signal does. Emulator has a
   microphone now (/tmp/mic.raw). 14 targets, 74 tests; emulator only.
   Not done: level bar; FM TX rec (stage 2)
-- voice-recorder core (0e89c04d): M17/DMR frames as received, FM/mic in
+- voice-recorder core (837c169e): M17/DMR frames as received, FM/mic in
   Codec2/AMBE+2/WAV, playback, encoded send, host link; flashed 2026-12-24
 - mtp, m12-log-shift-txstatus, storage-to-fs, m13-m17-extras, sstv-save
-- file-browser (2d17602d): editor, BMP viewer, new file/folder, screenshots
-- tools (2d41dd46): calculator, ciphers, 16 RF calculations, 10 unit
+- file-browser (1a63fe32): editor, BMP viewer, new file/folder, screenshots
+- tools (f6b3227f): calculator, ciphers, 16 RF calculations, 10 unit
   conversions
-- menu (1a35f8c7): Settings > Radio in sections; USB Files in the main menu
-- config (6d095c7f): /config/settings.ini with comments as detailed as the
+- menu (20b745a1): Settings > Radio in sections; USB Files in the main menu
+- config (bb2d7780): /config/settings.ini with comments as detailed as the
   LCD; channels.csv, contacts.csv, zones.csv and README.txt; exported
   before USB Files, changed files applied when it ends; csv_merge mirror
   or merge; host link reload/export/import; Save Settings grey "Done".
   Flashed to the radio 2026-12-24 (with your approval): boots, writes
   /config, host link works. Not done: export at first start
-- ui-tweaks (52a684dd): menus remember each level's entry (Display >
+- ui-tweaks (d13e46a6): menus remember each level's entry (Display >
   Menu memory); Files viewer Text scroll Page/Line/Smooth; FM > Auto sql
   (1 s listen, noise peak + Auto margin 3/6/10 dB) and Sql step 1/3/6 dB;
   Files <new file> and <new folder> rows, no submenu. 14 targets, 72

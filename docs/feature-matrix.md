@@ -114,7 +114,7 @@ budget by more than 25 % stops for review.
   retuning into DMR, and DMR in dual watch needs time to sync (one
   superframe, 360 ms, **estimate**).
 - **AT1846S state after a mode change:** each mode writes its own set; FM
-  must restore everything (bug fixed in `9efeb5e3`; 0x05/0x0F open).
+  must restore everything (bug fixed in `53cbf996`; 0x05/0x0F open).
 - **I2S3:** stock mic, DMR vocoder PCM and the stock RX tap share it: one
   owner at a time, through `audio_path` priorities.
 - **Single receiver:** scan, dual watch and scope all retune the one

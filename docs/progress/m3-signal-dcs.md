@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # M3: Signal level, DCS, tone tail (branch `m3-signal-dcs`)
 
-Branch from `mduv3x0p-features` at `89802ffc`. Specs:
+Branch from `mduv3x0p-features` at `6de2c449`. Specs:
 [rssi-squelch-dbm](../specs/rssi-squelch-dbm.md),
 [dcs](../specs/dcs.md), [tone-tail](../specs/tone-tail.md). No reference
 repo was opened in this session.
@@ -38,7 +38,7 @@ repo was opened in this session.
 - All M3 code committed; full build (`_mod`, `mduv3x0p`, `mduv3x0`,
   `md3x0`, `gd77`, `mod17`, `dm1701`, `openrtx_linux`) without new
   warnings, `meson test` 38/38, `scripts/test_rtxctl.py` OK.
-- Size of `openrtx_mduv3x0p_mod` against `89802ffc`: flash +1396 B
+- Size of `openrtx_mduv3x0p_mod` against `6de2c449`: flash +1396 B
   (436 744 -> 438 140), CCM +48 B, heap unchanged. Budget 2 KB.
 - Emulator: squelch text seen in the macro menu title
   (`SQL -94dBm S5`), `FM -97dBm` on the mode line.

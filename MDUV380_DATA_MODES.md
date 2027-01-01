@@ -417,9 +417,9 @@ write the radio.
 
 ## DMR Provenance
 
-Up to commit `73ff07a4` the MD-UV3x0 DMR driver was derived from the 2026
-OpenGD77 release, whose licence forbids commercial use; do not redistribute
-firmware built from those commits. Since 2026-11-17 `dmr_UV3x0.cpp` is
+Until 2026-11-17 the MD-UV3x0 DMR driver was derived from the 2026 OpenGD77
+release, whose licence forbids commercial use; do not redistribute firmware
+built before. That driver is no longer in the history. Since 2026-11-17 `dmr_UV3x0.cpp` is
 GPL-3.0-or-later, based on the GPL-era OpenGD77 HR_C6000 driver; it has not
 been tried on the radio yet. Details, and what still blocks publishing the
 repository, are in [MDUV380_LICENSING.md](MDUV380_LICENSING.md).

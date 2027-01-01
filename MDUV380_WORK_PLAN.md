@@ -27,7 +27,7 @@ session log. Inventory:
   `openrtx_mduv3x0p` is for unmodified Plus 10 W radios. Never use a 5 W
   build (`openrtx_mduv3x0`): the swapped pins leave the display dark.
 - **Current implementation (2026-12-24):** the local `mduv3x0p` branch is
-  at `0e89c04d`. The planned M1-M13 work is implemented, including the
+  at `837c169e`. The planned M1-M13 work is implemented, including the
   littlefs storage and MTP access, settings and codeplug files, file browser,
   M12 event/shift/TX-status work, and M13 M17 extras. The menu was
   reorganized, USB Files made easier to reach, and the Tools menu added

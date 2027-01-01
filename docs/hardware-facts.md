@@ -24,7 +24,7 @@ code: verify on radio), **unverified**. "RF" is RadioFoundry at `4f755642`
 | Plus 10 W power levels 1 / 5 / 10 W from factory low/mid/high scaled by VHF 0.65 / 1.25 / 1.40, UHF 0.70 / 1.20 / 1.35 | RF `hardware-mduv380.md` 8 (table row "10 W"); our `radio_UV3x0.cpp` | doc |
 | PC3 is not connected on a stock radio (the mod wires the discriminator there) | RF `hardware-mduv380.md` 3 (unverified there) | unverified |
 
-## 2. Memory (our build, 2026-12-23, `b8a04969`)
+## 2. Memory (our build, 2026-12-23, `afc8da5a`)
 
 **These are the numbers of the start.** Those of now are in
 [memory-use.md](memory-use.md). On the MD-UV3x0 the settings are files since, and
@@ -204,7 +204,7 @@ the encoder started by 0x86 (its bits are not documented to us).
 | Fact | Source | Status |
 |---|---|---|
 | RSSI is reg 0x1B bits 15:8, dBm = value − 137 (OpenRTX); reg 0x1B low byte is noise | our `AT1846S.h:221-225`; RF `at1846s.c` `at1846s_read_signal()` | ours / code |
-| Digital modes rewrite 0x15, 0x32, 0x33, 0x3A, 0x3C, 0x3F, 0x41-0x44, 0x48 (and 0x05, 0x0F on DMR); FM restored only 0x58, 0x40 until `9efeb5e3` | our `AT1846S_UV3x0.cpp` | ours |
+| Digital modes rewrite 0x15, 0x32, 0x33, 0x3A, 0x3C, 0x3F, 0x41-0x44, 0x48 (and 0x05, 0x0F on DMR); FM restored only 0x58, 0x40 until `53cbf996` | our `AT1846S_UV3x0.cpp` | ours |
 | 0x05 and 0x0F (page 0) are undocumented; FM values not known | our code; RF `hardware-mduv380.md` 2 ("0x0F = 0x8A24" at init) | unverified |
 | CDCSS: word in 0x4B/0x4C bit-reversed, bit clock in 0x4A, TX select in 0x4E bits 10:6, RX detect select in 0x3A bits 4:0, flags in 0x1C bits 7/6 | RF `drivers/rf/at1846s/at1846s.c:122-127, 369-467` (code) | verified with an SDR; a code is taken only when TX or RX starts |
 | CTCSS phase: no register known. 0x4A changed for 20 ms by 25 Hz turns the tone by 180 degrees, if its generator keeps the phase over the write | `core/tone_tail.h` | unverified |
@@ -250,7 +250,7 @@ the encoder started by 0x86 (its bits are not documented to us).
 2. FM copy on this Plus 10 W: band, level, interaction with DMR afterwards
    (section 3, RF 10.6 "not checked: sensitivity").
 3. AT1846S CDCSS bit order and registers (section 5); already implemented
-   in `fee58532`, untested.
+   in `d3ca2d08`, untested.
 4. AT1846S 0x05 / 0x0F values for FM.
 5. Settings sector erase time.
 6. ~~SPI flash 0xF00000 free on a radio with a TYT user-ID database~~: the file

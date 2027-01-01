@@ -12,7 +12,7 @@ taken from another firmware rather than measured, and decisions with an
 open question behind them. Each one becomes a user setting whose default
 is today's value, so nothing changes until the user changes it.
 
-Audit of `mduv3x0p` at `14eac7aa` (line numbers from that commit).
+Audit of `mduv3x0p` at `555b0dff` (line numbers from that commit).
 
 ## Rules for every setting
 

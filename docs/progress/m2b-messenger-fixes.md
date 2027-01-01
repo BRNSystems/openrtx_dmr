@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # M2b. Messenger Fixes: Progress
 
-Branch `m2b-messenger-fixes`, from `m2-review-fixes` at `6b56591f`: the
+Branch `m2b-messenger-fixes`, from `m2-review-fixes` at `ceca138c`: the
 "Left, found while fixing" items of
 [m2-review-fixes.md](m2-review-fixes.md), except the rtx stack size and the
 inbox location. Nothing was flashed or tried on a radio.
@@ -17,21 +17,21 @@ All four done, plus one found on the way:
 
 | Commit | Fix |
 | --- | --- |
-| `3c77f1fc` rtx: send messenger messages without touching the modes' settings | POCSAG, CW/Hell/DTMF, APRS (and RTTY) |
-| `a9abd3ef` core: take the messenger request under the state mutex | `state.smsTxRequest` race |
+| `770ac64c` rtx: send messenger messages without touching the modes' settings | POCSAG, CW/Hell/DTMF, APRS (and RTTY) |
+| `1e1c5c16` core: take the messenger request under the state mutex | `state.smsTxRequest` race |
 | `0a1d8f3d`-ish rtx: let the UI advance the RTTY SMS sequence number | `rtty_sms_sequence` from the rtx thread |
 | rtx: leave the CW keying flag to the CW mode | CW sync dropout |
 | rtx: keep the POCSAG mode from rewriting the baud rate setting | extra: `pocsag_baud` from the rtx thread |
 | rtx: format the messenger and POCSAG baud changes | clang-format on the new lines |
 
-(`git log 6b56591f..` for the exact hashes.) Each commit built in the
+(`git log ceca138c..` for the exact hashes.) Each commit built in the
 devcontainer (`openrtx_linux`, `openrtx_mduv3x0p_mod`, `openrtx_mduv3x0p`,
 `openrtx_mduv3x0`, `openrtx_md3x0`, `openrtx_gd77`, `openrtx_mod17`), no
 new warnings, `meson test` 37 of 37; `test_rtxctl.py` and
 `test_size_report.py` pass. The formatter touched only the seven known
 files outside this work (reverted) and the new lines (committed).
 
-Size against `6b56591f` (`arm-none-eabi-size`): `openrtx_mduv3x0p` text
+Size against `ceca138c` (`arm-none-eabi-size`): `openrtx_mduv3x0p` text
 +64 B, bss +112 B; `openrtx_mduv3x0p_mod` the same. The RAM is the
 82-byte messenger buffer, in `state` and in the UI's `last_state` copy,
 minus the 25-byte RTTY buffer it replaces.
@@ -50,7 +50,7 @@ minus the 25-byte RTTY buffer it replaces.
   150 B more, left for later).
 - **Recipient defaults.** The messenger no longer remembers the last
   POCSAG RIC in the settings: the default is the POCSAG mode's RIC, as
-  for RTTY since `7cf17b28`. APRS: nothing else uses `aprs_message_to`;
+  for RTTY since `d483851c`. APRS: nothing else uses `aprs_message_to`;
   the default addressee is the last APRS addressee of the session
   (`messengerDestinationCall`), else the setting.
 - **Request handoff.** The UI thread copies and clears

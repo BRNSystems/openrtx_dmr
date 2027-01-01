@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 Snapshot: 2026-12-25. This work is **not finished**. The main checkout is on
 `mduv3x0p-features` and has unrelated uncommitted changes; preserve them.
-The firmware integration is the separate Git branch `mduv3x0p` at `8d5d1e97`.
+The firmware integration is the separate Git branch `mduv3x0p` at `ed07213d`.
 The branches have diverged. Nothing was pushed or merged into `master`.
 
 The integration branch is currently checked out in
@@ -24,13 +24,13 @@ read bounds and protected recursive host-link removal. The latest additions:
 
 | Commit | Change |
 |---|---|
-| `2f153cf5` | Snapshot the SSTV RX stack before thread exit |
-| `8aaba946` | 16 kHz stall diagnostics, transient watchdog recovery and larger littlefs lookahead |
-| `40f1b6c6` | Snapshot other registered stacks on normal thread exit |
-| `d9e5f2d1` | Validate file-based codeplug imports and avoid deletion after skipped lines |
-| `e52162dd`, `af77e3a9` | Robot 36/72 SSTV TX and line-pair chroma averaging |
-| `7a25128b` | Read the embedded voice-prompt index from flash, freeing 1408 bytes of CCM |
-| `ab962d98`, `8d5d1e97` | IMA ADPCM WAV recording/playback and partial-block preservation |
+| `0440b9fb` | Snapshot the SSTV RX stack before thread exit |
+| `236098d2` | 16 kHz stall diagnostics, transient watchdog recovery and larger littlefs lookahead |
+| `55202757` | Snapshot other registered stacks on normal thread exit |
+| `0714c2d3` | Validate file-based codeplug imports and avoid deletion after skipped lines |
+| `f607efbb`, `26569fdf` | Robot 36/72 SSTV TX and line-pair chroma averaging |
+| `8265535b` | Read the embedded voice-prompt index from flash, freeing 1408 bytes of CCM |
+| `bffd432e`, `ed07213d` | IMA ADPCM WAV recording/playback and partial-block preservation |
 
 Several branches were adapted or squashed rather than merged verbatim. Branch
 ancestry alone does not establish feature equivalence. The older
@@ -88,11 +88,11 @@ for the flashed integration head.
 
 ## Radio and backup
 
-The modified Plus radio was flashed from `8d5d1e97` and booted successfully.
+The modified Plus radio was flashed from `ed07213d` and booted successfully.
 Host-link ping, FM RX status and stack reporting were checked. It was left at
 433.500 MHz, nominal 1 mW, 25 kHz, before entering USB Files mode. The DFU
 leave command returned a disconnect error after reboot, but the radio booted.
-No firmware newer than `8d5d1e97` has been flashed.
+No firmware newer than `ed07213d` has been flashed.
 
 The radio is currently in MTP/USB Files mode. It is mounted on the PC; serial
 host-link commands are unavailable until USB Files is exited with Back on the

@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # All Storage on the File System
 
-Branch `storage-to-fs`, from `mduv3x0p-features` at `f2e8d3d7`. Spec:
+Branch `storage-to-fs`, from `mduv3x0p-features` at `ead6c73c`. Spec:
 [storage-on-fs.md](../specs/storage-on-fs.md). Nothing flashed, nothing
 run on a radio.
 

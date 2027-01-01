@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # Clean-room review: M1 and follow-ups
 
 Reviewed 2026-12-23 in a separate session, on `mduv3x0p-features` at
-`89802ffc`, everything after `1aecaf2a` (24 commits): host link NVM access
+`6de2c449`, everything after `8bbe6387` (24 commits): host link NVM access
 (`hostlink_nvm.c`), the memory report, `rtxctl.py` backup/restore/dfu/crash,
 `size_report.py`, DFU entry (`platform_rebootToBootloader`), the crash log
 (`crash_log.c`, the Miosix `logging.h` hook, the `portability.cpp` overflow
@@ -65,7 +65,7 @@ source, and the crash log having no spec.
   "unverified on the MD-UV3x0") and `docs/hardware-facts.md:127-128` (open
   item 8).
 - Source of the change: `MDUV380_PROGRESS.md:30-31` ("DFU entry works on the
-  radio", commit `d3b08529`).
+  radio", commit `576b9988`).
 - Direction: record the radio test (date, image, `rtxctl.py dfu` gave
   0483:df11, stayed in DFU over a power cycle) as our own measurement, change
   the status to "ours", close open item 8, and update the code comment.

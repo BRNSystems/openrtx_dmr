@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Progress: settings-candidates
 
-Branch `settings-candidates` from `mduv3x0p` at `14eac7aa`, worktree
+Branch `settings-candidates` from `mduv3x0p` at `555b0dff`, worktree
 `.claude/worktrees/settings-candidates`. Spec:
 `docs/specs/settings-candidates.md` (candidates, rejected list).
 
@@ -19,23 +19,23 @@ meson test (suite OpenRTX), `openrtx_mduv3x0p`, `_mod`, `openrtx_mduv3x0`,
 Emulator: `scratchpad/settings/emu.sh "<png> <keys...>"` (host link keys
 and screen; its state in `scratchpad/settings/emu/`).
 
-Baseline (`14eac7aa`): all build, 44/44 tests; `openrtx_mduv3x0p` text
+Baseline (`555b0dff`): all build, 44/44 tests; `openrtx_mduv3x0p` text
 425 988 / data 2 016 / bss 68 664; `_mod` 450 328 / 2 032 / 74 272.
 
 ## Done (branch complete, ready to merge)
-- docs: spec and this file (`feb6e1f0`).
+- docs: spec and this file (`75ba764f`).
 - core: settings fields, defaults, boot check, MD-UV3x0 shift defaults
-  (`68117242`).
-- rtx: squelch hysteresis, `rtx_squelchUpdate()`, test (`23fbc2f5`).
-- core + ui: S-meter scale, `rssi_sMeterLevel()`, test (`23f293d1`,
-  `31d5774f`).
-- core: long press time, `input_longPressMs()` (`958b2728`).
+  (`1e298430`).
+- rtx: squelch hysteresis, `rtx_squelchUpdate()`, test (`35bc3612`).
+- core + ui: S-meter scale, `rssi_sMeterLevel()`, test (`0e9e1652`,
+  `54f910be`).
+- core: long press time, `input_longPressMs()` (`96168d9f`).
 - rtx: mic gains, TX shifts (Hz), DCS tail choice in rtxStatus/dmrConfig
-  (`758e81da`).
+  (`2172e253`).
 - drivers: MD-UV3x0 reads them (`CONFIG_FM_MIC_GAIN`,
-  `CONFIG_TX_FREQ_SHIFT`) (`a0a718b9`).
-- rtx: YSF preamble from `settings.ysfPreamble` (`2ac35f44`).
-- ui: menu entries (`598cc474`).
+  `CONFIG_TX_FREQ_SHIFT`) (`7e776441`).
+- rtx: YSF preamble from `settings.ysfPreamble` (`ca66b87e`).
+- ui: menu entries (`32676420`).
 - Every commit built alone: linux, mduv3x0p, _mod, mduv3x0, md3x0, 44/44
   tests, rtxctl and size tests. The final tree also builds mduv3x0_mod,
   mod17, gd77, dm1801, md9600, cs7000.
@@ -45,7 +45,7 @@ Baseline (`14eac7aa`): all build, 44/44 tests; `openrtx_mduv3x0p` text
   `-DCONFIG_FM_MIC_GAIN`). The DMR, POCSAG, YSF and DCS tail entries exist
   only on the MD-UV3x0 (not in the emulator).
 
-## Sizes (against `14eac7aa`)
+## Sizes (against `555b0dff`)
 | Image | text | data | bss |
 |---|---|---|---|
 | `openrtx_mduv3x0p` | 425 988 → 427 424 (+1 436) | +32 | +32 |

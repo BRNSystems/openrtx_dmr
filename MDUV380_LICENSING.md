@@ -5,9 +5,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # MD-UV3x0 Branch Licensing Audit
 
-State of the `mduv3x0p` branch on 2026-11-17, at commit `73ff07a4` plus the
-uncommitted work of that day. The tree is GPL-3.0-or-later; this lists what is
-not, or may not be.
+Audit of the `mduv3x0p` branch of 2026-11-17, history cleaned on 2027-01-01.
+The tree is GPL-3.0-or-later; this lists what is not, or may not be.
 
 Two different questions:
 
@@ -15,53 +14,32 @@ Two different questions:
   current tree. A file deleted in a new commit is still in the history.
 - **Distributing firmware** publishes what is compiled into the binary.
 
-## Blocks making the repository public
+## Removed from the history
 
-These files are, or were, under the OpenGD77 licence, which forbids
-commercial use and is not GPL compatible; their headers say they must not be
-distributed. All four entered the history in commit `42017e1a` ("DMR: add a
-DMR voice mode for the MD-UV3x0") and are in every commit since.
+The repository once held files under the OpenGD77 licence, which forbids
+commercial use and is not GPL compatible, or taken from the firmware of TYT:
+an old DMR link layer, the glue and tables for the TYT codec, and a script
+that decrypted the TYT MD-9600 firmware. Nothing had used them since
+2026-11-17. On 2027-01-01 the history was rewritten without them:
 
-| File | What it is | Still needed |
-|---|---|---|
-| `platform/drivers/baseband/dmr_UV3x0.cpp`, up to commit `73ff07a4` | The DMR link layer, derived from the 2026 OpenGD77 MD-UV380 release. **Replaced on 2026-11-17** (uncommitted): the current file is GPL, see [The DMR link layer](#the-dmr-link-layer); the old versions remain in the history | The old versions: no |
-| `platform/drivers/audio/ambe_tyt.c` | Glue that called the TYT codec image in flash. **Removed on 2026-11-17** (uncommitted), still in the history | No |
-| `platform/drivers/audio/ambe_tyt_tables.h` | The TYT codec's initial state images and the frame tables, from OpenGD77 `codec.c`. **Removed on 2026-11-17**, still in the history | No |
-| `scripts/merge_ambe_codec.py` | Decrypted the official TYT MD-9600 firmware and copied its proprietary AMBE codec into our image. Holds the MD-9600 XOR key, copied from OpenGD77's `opengd77_stm32_firmware_loader.py`, whose OpenGD77 changes state no licence. **Removed on 2026-11-17**, still in the history | No |
+- The glue, the tables and the script are in no commit.
+- `dmr_UV3x0.cpp` has its first GPL version in the commits that held the old
+  ones. Commits from before 2026-11-17 may not build for the MD-UV3x0.
+- Commits before the first of these files kept their hashes, so the common
+  history with OpenRTX is the same. All later ones have new hashes; those in
+  the documents here were updated, those in older commit messages too.
 
-Where the history is now:
+A repository or clone with the old history must not be published, and must not
+be merged with this one: that would bring the files back. Before making a
+remote public, all its branches have to be the rewritten ones. A server may
+keep the old commits for a while, reachable by their hash: a new repository
+avoids that.
 
-- `origin`: `gitea@brn.systems:BRNSystems/openrtx_dmr.git`
-- `upstream`: `https://github.com/BRNSystems/openrtx_dmr.git`. On 2026-11-17
-  it returned 404 to an anonymous request, so it is private. Its
-  `mduv3x0p` branch is at `73ff07a4` and contains all four files. Switching
-  it to public would publish them.
-
-To make the repository public, the restricted versions have to be removed
-from the history, not just from the tree:
-
-1. Commit the GPL `dmr_UV3x0.cpp` and the removal of the TYT codec path
-   (the three other files, the `ambe_codec` and `ambe_donor` options and the
-   merge step in `meson.build`, all done on 2026-11-17).
-2. Rewrite the history so that no commit holds a restricted version:
-   `scripts/public_history.sh <new directory>` makes such a copy. It removes
-   the three TYT files, puts the first GPL `dmr_UV3x0.cpp` in the place of the
-   restricted versions, removes a path of the user's PC and links to chat
-   sessions from commit messages, and checks the result. The files of the last
-   commit stay the same.
-3. Push the copy to a **new** public repository. Do not switch an old one to
-   public: both remotes hold the old history, and so do local clones. Those
-   stay private.
-
-Every commit gets another hash, so work goes on in the copy afterwards. The
-commits of the original keep the names and mail addresses of their authors.
+Commits carry the names and mail addresses of their authors.
 
 Not in the history, and not to be added: `platform/drivers/audio/ambe_codec.bin`,
-the decrypted TYT codec (298 KB). It is ignored by `.gitignore` and was never
-committed, and nothing uses it any more. It does travel with a copy of the
-working directory: delete it before sharing one. The build directories held
-images with the codec merged in (`build_cm4_tyt/`, `build_cm4/*_dmr_bin`);
-those were deleted on 2026-11-17.
+the decrypted TYT codec. It is in `.gitignore` and nothing uses it. It does
+travel with a copy of the working directory: delete it before sharing one.
 
 ## The DMR link layer
 
@@ -90,8 +68,8 @@ further restrictions.
 
 ## Blocks distributing firmware
 
-- The old `dmr_UV3x0.cpp` was compiled into every MD-UV3x0 image built up to
-  commit `73ff07a4`: do not distribute those images.
+- The old `dmr_UV3x0.cpp` was compiled into every MD-UV3x0 image built before
+  2026-11-17: do not distribute those images.
 - The TYT codec: in images built before 2026-11-17 with the codec image
   present. Current images contain no TYT code.
 - AMBE+2 is DVSI's technology. Some of its patents may still be in force; the
@@ -146,4 +124,4 @@ generated again.
 
 1. Test the GPL link layer and the open vocoder on air.
 2. Delete the local `ambe_codec.bin`.
-3. To publish: as above, and delete or keep private the two old remotes.
+3. Replace the branches on the remotes, or publish in a new repository.

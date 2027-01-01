@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # M11 stage 1: littlefs, log, host link files
 
-Branch `m11-littlefs`, from `mduv3x0p-features` at `89802ffc`. Specs:
+Branch `m11-littlefs`, from `mduv3x0p-features` at `6de2c449`. Specs:
 [flash-files.md](../specs/flash-files.md) ("Stage 1"), [log.md](../specs/log.md).
 Not part of this stage: the TYT codeplug migration, mass storage, the voice
 recorder, text files on the screen.
@@ -56,7 +56,7 @@ Stage 2, from the user's answers of 2026-12-24 (see "Stage 2" below).
   since the backup; with a fresh backup and `--yes` it writes `/cps`; a
   second run refuses; `restore` unmounts and puts the flash back (5 units
   written).
-- Bisect check of all 30 commits of `89802ffc..m11-littlefs` after the
+- Bisect check of all 30 commits of `6de2c449..m11-littlefs` after the
   stage 2 rewrite (2026-12-24): each builds alone (`openrtx_linux`,
   `openrtx_mduv3x0p_mod`), `meson test` passes at each (37 rising to 42),
   `test_rtxctl.py` passes at each scripts commit (14, 24, 31 tests).
@@ -127,7 +127,7 @@ the session):
 
 ## Bisectability (2026-12-24)
 
-Each commit of `89802ffc..m11-littlefs` checked out alone in a scratch
+Each commit of `6de2c449..m11-littlefs` checked out alone in a scratch
 worktree and built in the devcontainer (`ghcr.io/openrtx/openrtx-devcontainer`):
 `meson compile openrtx_linux` and `meson test` in a Linux build dir,
 `openrtx_mduv3x0p_mod` with `cross_cm4.txt` for each commit touching code,
@@ -137,7 +137,7 @@ was needed.
 
 | Commit | openrtx_linux | meson test | mduv3x0p_mod | test_rtxctl |
 |---|---|---|---|---|
-| `89802ffc` (base) | pass | 37/37 | pass | 14 pass |
+| `6de2c449` (base) | pass | 37/37 | pass | 14 pass |
 | `c6d2f142` docs: specs | pass | 37/37 | n/a | n/a |
 | `66a3ad24` build: littlefs | pass | 37/37 | pass | n/a |
 | `64a5b991` linux: NVM area | pass | 37/37 | pass | n/a |

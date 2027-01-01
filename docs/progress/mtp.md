@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Progress: mtp
 
-Branch `mtp` from `1f6d02ad`. Spec: `docs/specs/mtp.md`.
+Branch `mtp` from `6a4b4d52`. Spec: `docs/specs/mtp.md`.
 
 Size `openrtx_mduv3x0p_mod`: before 494 932 / 2 248 / 75 816; with
 `CONFIG_USB_MTP` 503 772 / 2 392 / 75 888. Heap while shown: state ~1 KB,

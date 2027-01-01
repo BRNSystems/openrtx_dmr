@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # Clean-room review: M2 to M11 and settings-candidates
 
 Reviewed 2026-12-24 in a separate session, on branch
-`clean-room-review-m2-m11` from `mduv3x0p-features` at `f2e8d3d7`. The method
+`clean-room-review-m2-m11` from `mduv3x0p-features` at `ead6c73c`. The method
 and severities are those of [m1-clean-room.md](m1-clean-room.md): **must
 rewrite** (copied, ported or translated), **should reword** (close
 paraphrase, a distinctive name, or a missing citation), **fine**
@@ -21,9 +21,9 @@ OpenGD77-AES256, md-uv390-firmware, Phantom-OpenGD77, OpenGD77-TA2TWC,
 OpenRTX DB2OE, opengd77-rt3s-experiments, OpenDMR, MMDVM_HS, MMDVM_CM.
 
 1. **Lines.** Every C, C++, Python and linker file added or changed between
-   `3482f4d8` and `f2e8d3d7` (255 files): each line of 22 characters or more
+   `5f2c3037` and `ead6c73c` (255 files): each line of 22 characters or more
    that is not trivial was looked up in all the references. Lines that were
-   already in our tree at `3482f4d8` were left out, so code DB2OE shares with
+   already in our tree at `5f2c3037` were left out, so code DB2OE shares with
    upstream OpenRTX does not count.
 2. **Token windows.** The same files, comments removed, cut into windows of
    20 tokens, and of 30 tokens with every identifier replaced by a
@@ -47,21 +47,21 @@ part of the tree.
 
 | Milestone | Merge (second parent) | Result |
 |---|---|---|
-| DCS (before M2, not in the M1 range) | `3fd68055`, `fee58532` | 1 must rewrite, 1 should reword: **fixed** |
-| M2 review fixes | `ac38b037` (`6b56591f`) | fine |
-| M2b messenger fixes | `2029903a` (`f534df71`) | fine |
-| M3 signal, DCS tail | `3292c579` (`2afe7f08`) | fine |
-| M4 scan | `52f10e3d` (`8e430874`) | fine |
-| M5 dual watch | `c6894a14` (`656d2528`), `2d4e3c5f` | fine |
-| M6 scope, fox hunt | `2ce0ac68` (`d95a4f6e`), `239dde60` (`f6fff4bb`) | fine |
-| M7 stock RX tap | `95f06cfd` (`47a4b655`) | fine |
-| M8 HR_C6000 drivers | `f7615f3b` (`679dce02`) | fine, names recorded |
-| M9 digital on stock | `14eac7aa` (`98781687`), `531c06de` (`eb669b92`) | fine |
-| M10 SSTV receive | `de719580` (`fa671300`), `75c1c0f0` (`31124dcc`) | 1 should reword: **fixed**; values recorded; 1 citation added |
-| M11 littlefs, log, file commands | `111780cd` (`d01706aa`) | fine |
-| M11 mass storage | `903fe71b` (`43d44508`) | fine |
-| fix-settings-storage | `3f71b158` (`675020ef`) | fine |
-| settings-candidates | `953f1543` (`40c806b7`) | fine |
+| DCS (before M2, not in the M1 range) | `38ebe9ab`, `d3ca2d08` | 1 must rewrite, 1 should reword: **fixed** |
+| M2 review fixes | `1ef5ecfe` (`ceca138c`) | fine |
+| M2b messenger fixes | `e5afa72d` (`de0e1254`) | fine |
+| M3 signal, DCS tail | `05293a7e` (`151b75e7`) | fine |
+| M4 scan | `dd62c8a4` (`4c387539`) | fine |
+| M5 dual watch | `8a59ba95` (`1fae7f43`), `b2931acc` | fine |
+| M6 scope, fox hunt | `4bd65fdf` (`320503ea`), `ab21092b` (`b79b266f`) | fine |
+| M7 stock RX tap | `8d1d7cbb` (`206d7ed1`) | fine |
+| M8 HR_C6000 drivers | `d7c8e1cc` (`33cc82dc`) | fine, names recorded |
+| M9 digital on stock | `555b0dff` (`cf0ecbd8`), `af9193d8` (`bba546bf`) | fine |
+| M10 SSTV receive | `0cf83568` (`f68a934b`), `dbfad516` (`90317e6b`) | 1 should reword: **fixed**; values recorded; 1 citation added |
+| M11 littlefs, log, file commands | `55f4fa06` (`cba13181`) | fine |
+| M11 mass storage | `cd7d462c` (`82a6f9fe`) | fine |
+| fix-settings-storage | `09fb0eb8` (`034d7204`) | fine |
+| settings-candidates | `d6883810` (`abb4e3c8`) | fine |
 
 One function was ported (the DCS Golay encoder) and has been rewritten. The
 rest of the new code shares nothing with the references beyond generic C,
@@ -70,9 +70,9 @@ spec, and code from our own base.
 
 ## DCS codes and the AT1846S CDCSS registers (before M2)
 
-Commits `3fd68055` "core: add the DCS codes and their Golay words" and
-`fee58532` "drivers: MD-UV3x0: send and detect DCS codes" sit between
-`3482f4d8` and `1aecaf2a`, outside the M1 review range, and M3 builds on
+Commits `38ebe9ab` "core: add the DCS codes and their Golay words" and
+`d3ca2d08` "drivers: MD-UV3x0: send and detect DCS codes" sit between
+`5f2c3037` and `8bbe6387`, outside the M1 review range, and M3 builds on
 them, so they are reviewed here.
 
 Compared: `openrtx/src/core/dcs.c`, `tests/unit/dcs.cpp`,
@@ -92,7 +92,7 @@ Compared: `openrtx/src/core/dcs.c`, `tests/unit/dcs.cpp`,
   named macros. The source was cited, and RadioFoundry is MIT, so there is no
   licence problem, but the clean-room rule forbids porting whatever the
   licence.
-- Action: `ed7d845f` "core: dcs: compute the Golay parity with our own
+- Action: `e969bc22` "core: dcs: compute the Golay parity with our own
   encoder". The parity now comes from a shift-register (systematic cyclic)
   encoder with the generator's taps (`GOLAY_TAPS 0x475`, the generator without
   its x^11 term), with our own names and comment. The citation is kept for the
@@ -114,7 +114,7 @@ Compared: `openrtx/src/core/dcs.c`, `tests/unit/dcs.cpp`,
 - The fact (bit order, and that the datasheet example goes out reversed) is
   cited and listed as code-only, **verify on radio**, in
   [../hardware-facts.md](../hardware-facts.md) section 5.
-- Action: `b086ce64` "drivers: AT1846S: restate the CDCSS bit order comment":
+- Action: `5792804d` "drivers: AT1846S: restate the CDCSS bit order comment":
   stated in our own words, citation kept, verify mark added. The bit-reverse
   loop is a generic idiom: fine.
 
@@ -148,7 +148,7 @@ tail), and the OpenGD77 forks' RSSI and S-meter code.
 
 - DB2OE `OpMode_FM.cpp:272-282` and ours share the end-of-TX block
   (`audioPath_release`, `radio_disableRtx`, "Force squelch to be redetected"):
-  that block is upstream OpenRTX, in our base at `3482f4d8` (moved by M3 into
+  that block is upstream OpenRTX, in our base at `5f2c3037` (moved by M3 into
   `stopTx()`). Fine.
 - The DCS turn-off as a 134.4 Hz tone through the CTCSS select is the
   behaviour of RadioFoundry's `at1846s_tx_tail()`, recorded in
@@ -263,7 +263,7 @@ Compared: `protocols/SSTV/Decoder.cpp/.hpp`, `Discriminator.cpp/.hpp`,
 - The bodies differ (ours: integer mean into a channel line; theirs: float
   mean through `segBuffer()` with a pixel index reset), but the name matches
   exactly.
-- Action: `fb4f02db` "protocols: SSTV: rename flushPixel() to storePixel()".
+- Action: `37feb112` "protocols: SSTV: rename flushPixel() to storePixel()".
 
 ### S2. Values in common with sstvRx.c (fine, recorded)
 
@@ -288,7 +288,7 @@ Compared: `protocols/SSTV/Decoder.cpp/.hpp`, `Discriminator.cpp/.hpp`,
   `zlib.compress(raw, 9)`, RGB565 expansion by bit replication. All three
   are the minimal PNG of the specification: signature, IHDR, one IDAT,
   IEND, CRC-32 per chunk. Nothing beyond that is shared.
-- Action: `de5a7658` "scripts: rtxctl: cite the PNG specification for the
+- Action: `d5a6fb15` "scripts: rtxctl: cite the PNG specification for the
   picture writer".
 
 ## M11 littlefs, log, file commands, codeplug on the file system
@@ -347,10 +347,10 @@ OpenGD77 forks' `menuSoundOptions.c` (mic gain), and DB2OE `settings.h`,
 
 | Commit | Module | Change |
 |---|---|---|
-| `ed7d845f` | core | DCS Golay parity by our own encoder, code list cited (D1) |
-| `b086ce64` | drivers | AT1846S CDCSS bit order comment restated, verify mark (D2) |
-| `fb4f02db` | protocols | SSTV `flushPixel()` renamed `storePixel()` (S1) |
-| `de5a7658` | scripts | PNG specification cited in `rtxctl.py` (S3) |
+| `e969bc22` | core | DCS Golay parity by our own encoder, code list cited (D1) |
+| `5792804d` | drivers | AT1846S CDCSS bit order comment restated, verify mark (D2) |
+| `37feb112` | protocols | SSTV `flushPixel()` renamed `storePixel()` (S1) |
+| `d5a6fb15` | scripts | PNG specification cited in `rtxctl.py` (S3) |
 | this commit | docs | this report, `m1-clean-room.md`, SSTV spec values note (S2) |
 
 Behaviour is unchanged: the Linux build passes all 54 unit tests and

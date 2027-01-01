@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # MD-UV390 Plus: tests waiting on the radio
 
 Compiled 2026-12-26 from `MDUV380_PLAN.md`, `MDUV380_PROGRESS.md` and the
-specs. The radio runs `mduv3x0p` 50abc3dc. Tick an item off (or move it to
+specs. The radio runs `mduv3x0p` e109d9b0. Tick an item off (or move it to
 the plan's Done entry) when it has been run; note the result next to it.
 
 Done today without TX: the Messages menu pages, Settings > FM > Roger beep
@@ -53,7 +53,7 @@ transmit there), receive on "TX/RX"; carrier offset
     Tools > Ping (DMR) to a radio with DMR Extras > Answer pings, or to a PC
     with `rtxctl.py tun`; Packets heard on a third radio.
 14. M17 mesh message: received by a second radio (it went to INVALID before
-    ab24e97b). A file sent from the Files screen in DMR.
+    1da6da65). A file sent from the Files screen in DMR.
 15. IP over M17, DMR ID set, lowest power on 433 MHz ISM: Tools > Ping to a
     second radio with Answer pings on. With the USRP alone: the ping decodes
     with `m17_replay_tool`, and a recorded one is answered.
@@ -76,7 +76,7 @@ transmit there), receive on "TX/RX"; carrier offset
     DMR and in M17: does it arrive in /inbox, and does the receiver stay
     silent?
 18. Weak M17 signals: lower the USRP's level step by step, count the voice
-    frames received; the simulation says about 1 dB better than 7aabb2bc.
+    frames received; the simulation says about 1 dB better than 78e8ec0d.
 
 ## B. Radio only, no TX
 
@@ -108,16 +108,16 @@ transmit there), receive on "TX/RX"; carrier offset
 11. USB sound card: `arecord -l`, record at 48 kHz, PC audio to the
     speaker in RX.
 12. `rtxctl crash` after the earlier freezes (UI recording, playback plus
-    USB plug): nothing recorded since 454606ff is the goal.
+    USB plug): nothing recorded since 84c778bd is the goal.
 13. Power-on PIN with a real power cycle: set one in Settings > Security,
     Save Settings, switch off and on; the lock screen comes up and PTT
     does nothing until the PIN is right (with the USRP: no carrier).
-14. Blackout (f28cbae2): Settings > Security > Blackout. LEDs: FM with
+14. Blackout (7812e7cb): Settings > Security > Blackout. LEDs: FM with
     the squelch open, no green LED; a lit LED goes dark on choosing it.
     LEDs and screen: let the backlight time out, open the squelch, it
     stays dark; a key still wakes it. TX side (no red LED, no backlight
     wake on PTT) with the USRP, needs TX approval.
-15. Voice (848abd5f), by ear: Voice level High, Menu > Help reads the
+15. Voice (2e7512f4), by ear: Voice level High, Menu > Help reads the
     key map; are the words clear, the gaps between them short enough, the
     pauses at line ends right? # held on a setting reads its help. F1
     stops and starts it, Esc and PTT end it. The ordinary prompts
@@ -224,7 +224,7 @@ transmit there), receive on "TX/RX"; carrier offset
   lacks settings added since (roger_beep, volume_lock) until the next
   save. Not a fault; noted so a missing key is not taken for one.
 
-### Later the same day, `mduv3x0p` 96bfcd37
+### Later the same day, `mduv3x0p` 8ddca7a8
 
 - [x] Transmit and receive: DMR2 voice, M17 voice, YSF voice.
 - [x] M17 deviation 0.2 dB from ideal, 30 of 30 frames decoded, end marker.
@@ -279,7 +279,7 @@ Signals of scripts/dv_test.py and scripts/gen_signals.py, 1 mW from the radio.
 
 ### Network services on the radio (2026-12-31)
 
-`mduv3x0p` 62c141d9, Linux PC, USB cable:
+`mduv3x0p` 4015a050, Linux PC, USB cable:
 - [x] Ping 3 ms, time, echo, SNTP, status page; login with the password, wrong
   one refused; channels, files (11 KB in 0.4 s), message board (a forged form
   refused); 40 pages in a row in 1.1 s; `rtxctl.py -p udp`.
@@ -332,7 +332,7 @@ agent of the pager project.
   2.4 kHz; the carrier swings by several kHz for 150 ms at the start; M17 goes
   deaf after a text refused by a TX inhibit (being fixed, `everyday-more`).
 
-### Dark mode, answers alone, RX after TX, `mduv3x0p` 9438fa71 (2026-12-31)
+### Dark mode, answers alone, RX after TX, `mduv3x0p` aeccf2aa (2026-12-31)
 
 433.5 MHz, 1 mW, a confirmed DMR packet of the radio recorded with the USRP
 and played back to it (port B).
@@ -344,7 +344,7 @@ and played back to it (port B).
   own packet refused. On: both sent.
 - Cause found: the check at keying refused what the first check had let
   through. Also hit pings and game packets sent from their own screens (DMR).
-  Fixed in e3b6621d, unit tests now look at the keying. Flashed and repeated
+  Fixed in 27fc42b0, unit tests now look at the keying. Flashed and repeated
   the same day: "Answers" in the dark: 4 of 4 requests answered and keyed, own
   packet refused; two pings from their screen keyed, carrier seen by the USRP;
   a file transfer to nobody keyed its first packet. Game packets: unit test
@@ -357,7 +357,7 @@ and played back to it (port B).
   M17 answers in standby, whether FM and M17 reception after a transmission
   got better too.
 
-### Battery saver and F1, `mduv3x0p` 8d3fdc39 (2026-12-31)
+### Battery saver and F1, `mduv3x0p` acb01815 (2026-12-31)
 
 - F1 short and long both open Messages (keys sent over the host link).
 - Battery save Always, side B, 433.5 MHz, USRP port B, one call per case,
@@ -367,7 +367,7 @@ and played back to it (port B).
 - Not tested: how much current it saves (needs an ammeter), "Knob off" with
   the knob, texts while asleep, the PTT from sleep.
 
-### Standby with the knob off, `mduv3x0p` cf96c94e
+### Standby with the knob off, `mduv3x0p` b37f71d1
 
 - [x] The settings are taken over the host link; the radio runs as before.
 - [ ] By hand, without the USB cable: Settings > Security > Knob off: Stay on.
@@ -376,10 +376,10 @@ and played back to it (port B).
   the text is there. `rtxctl crash` shows `knob: step 1` and `step 2`.
 - [ ] The same with the PTT pressed while the knob is off: nothing is sent.
 - [ ] Knob off set back to Power off: the radio powers down as before.
-- [x] FM with the PC's PTT (`a226ba4f`): the PC's tone on the air, silence without
+- [x] FM with the PC's PTT (`47b795d8`): the PC's tone on the air, silence without
   audio (9 Hz deviation, 199 Hz with the tone), never the microphone.
 
-### Scripts on the radio, `mduv3x0p` 0557a0ba
+### Scripts on the radio, `mduv3x0p` adbaa63f
 
 - [x] Put, check (error with its line), start, stop, log, output, delete.
 - [x] Refused: TX without permission, on a receive-only channel, out of

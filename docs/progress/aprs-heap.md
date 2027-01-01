@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Data mode state on the heap: Progress
 
-Branch `aprs-heap`, from `mduv3x0p-features` at `f2e8d3d7`. Answers open
+Branch `aprs-heap`, from `mduv3x0p-features` at `ead6c73c`. Answers open
 question 4 of [m7-stock-rx-tap.md](m7-stock-rx-tap.md). Built, host tested,
 **not run on a radio**.
 
@@ -23,7 +23,7 @@ question 4 of [m7-stock-rx-tap.md](m7-stock-rx-tap.md). Built, host tested,
   since Linux has no data modes
 - [x] rtx: APRS: `<cstdio>` include, needed for `sniprintf` on Linux
 
-## Size (`scripts/size_report.py --compare`, against `f2e8d3d7`)
+## Size (`scripts/size_report.py --compare`, against `ead6c73c`)
 | Image | flash | smallram (CCM) |
 |---|---|---|
 | `openrtx_mduv3x0p` (stock) | +12 B | 31 448 → 20 560 (-10 888 B) |

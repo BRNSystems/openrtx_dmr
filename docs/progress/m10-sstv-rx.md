@@ -6,45 +6,45 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # M10 SSTV RX: Progress
 
-Branch `m10-sstv-rx`, from `m7-stock-rx-tap` at `47a4b655`. Spec:
+Branch `m10-sstv-rx`, from `m7-stock-rx-tap` at `206d7ed1`. Spec:
 [../specs/sstv-rx.md](../specs/sstv-rx.md). Built and tested on the host;
 nothing run on the radio.
 
 ## Done
 - [x] docs: spec with the mode timings from Barber's Dayton 2000 paper
-  (`2bbe32f8`)
-- [x] protocols: `protocols/SSTV/Modes` (`696e1880`), `Discriminator`
-  (`f2fe1d5e`), `Decoder` (`b72a02a4`)
-- [x] test: `SSTV RX Test` (`969c9461`): pure tones; Martin M1 from
+  (`ff2b9104`)
+- [x] protocols: `protocols/SSTV/Modes` (`9b573168`), `Discriminator`
+  (`7845e48b`), `Decoder` (`6a04e4d2`)
+- [x] test: `SSTV RX Test` (`b683f112`): pure tones; Martin M1 from
   `sstv.c` (plain, 0.1 % clock offset, noise at -6 dB, signal lost);
   Scottie S1, Robot 36, PD 120 from a test generator; unsupported VIS.
   Mean error < 4 (M1, S1), < 5 (R36, PD 120), < 10 in noise, on 0-255
-- [x] rtx: row queue `rtx/sstv_rx` (`cb30ddd5`); RX in `OpMode_SSTV` with a
-  decoder thread, `CONFIG_SSTV_RX` (`77297405`)
-- [x] ui: picture on the main screen, unsupported VIS code (`c60d4ff8`)
-- [x] target: `CONFIG_SSTV_RX` in MD-UV3x0 hwconfig.h (`64210d76`)
+- [x] rtx: row queue `rtx/sstv_rx` (`ef1a6c50`); RX in `OpMode_SSTV` with a
+  decoder thread, `CONFIG_SSTV_RX` (`639d2a0e`)
+- [x] ui: picture on the main screen, unsupported VIS code (`1ebf02cb`)
+- [x] target: `CONFIG_SSTV_RX` in MD-UV3x0 hwconfig.h (`39cef3fc`)
 - [x] user answers of 2026-12-24:
   - drivers: RX speaker and RX tap paths together on MD-UV3x0
-    (`aedf9bf7`)
+    (`7f6b873a`)
   - core: setting `sstv_rx_speaker`, appended to `settings_t`
-    (`b23e5304`); ui: string `sstvSpeaker` appended to `stringsTable_t`,
-    English and Spanish (`56ba31f8`)
+    (`42fee6b5`); ui: string `sstvSpeaker` appended to `stringsTable_t`,
+    English and Spanish (`f316ba11`)
   - rtx: picture sink hook and host link status in `rtx/sstv_rx`
-    (`0a8637e5`); picture end reported (`273607d5`); speaker path opened
-    by the OpMode while receive runs when the setting is on (`cb1e86d3`)
-  - ui: "SSTV Speaker: On/Off" in the messages menu (`ced6acf6`); shown
-    flag for the host link (`5cc502ce`)
+    (`50b4daad`); picture end reported (`ee80b6b7`); speaker path opened
+    by the OpMode while receive runs when the setting is on (`e02ccaf7`)
+  - ui: "SSTV Speaker: On/Off" in the messages menu (`48ddbbd8`); shown
+    flag for the host link (`caf6cecb`)
   - core: host link command 0x64 SSTV (op: status, row readback from the
     framebuffer, settings get/set) and event 0x49 SSTV (picture start and
     end, sent whatever the event mask), codes from MDUV380_HOSTLINK.md
-    3.3a (`6d59d3ee`); scripts: `rtxctl.py sstv-status`, `sstv-save FILE.png [--wait]`,
-    `sstv-settings`, monitor prints the events; tests (`db632f61`)
-  - test: decoder thread stack measurement (`b1d4aa34`)
+    3.3a (`6e47e60a`); scripts: `rtxctl.py sstv-status`, `sstv-save FILE.png [--wait]`,
+    `sstv-settings`, monitor prints the events; tests (`fa93e448`)
+  - test: decoder thread stack measurement (`6a0e09fc`)
 - [x] event 0x49 is sent whatever the mask, like DMR_TX_DONE, so SSTV
   takes no `SET_EVENTS` bit (the mask has three bits left for every
   branch): approved by the user on 2026-12-24
 - [x] rtx: the speaker follows the squelch (user, 2026-12-24): open only
-  while the RF or tone squelch is open, decoding unaffected (`59ee9519`)
+  while the RF or tone squelch is open, decoding unaffected (`824ab337`)
 - [x] rtx: synchronize decoder-thread stop/end flags and release the thread
   attributes after creation
 - [x] every commit builds `openrtx_linux`, `openrtx_mduv3x0p`,
@@ -58,7 +58,7 @@ Nothing.
 2. After M11 lands, in its own branch: save received pictures to the file
    system (see "Picture saver" below).
 3. Host link codes are final (0x64, 0x49, from section 3.3a, copied from
-   `dc8552df`): nothing to renumber at the merge.
+   `471fc292`): nothing to renumber at the merge.
 
 ## Stack of the decoder thread
 Method:
@@ -89,7 +89,7 @@ Results:
   exception frame, and room for a saver's sink calls (which must stay
   small). Confirm with `rtxctl.py stacks` on the radio ("sstv rx").
 
-## Size (against `2bbe32f8`, the branch base)
+## Size (against `ff2b9104`, the branch base)
 | Image | flash | CCM (`.data`+`.bss`) |
 |---|---|---|
 | `openrtx_mduv3x0p` | 419 000 B (+6 020) | 29 136 B (+80) |

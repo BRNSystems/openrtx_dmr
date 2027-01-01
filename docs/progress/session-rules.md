@@ -29,10 +29,10 @@ repository. Start with "Resume here" in
 - **Pushing:** only when the user asks, to both remotes, never with force.
   Others push to `mduv3x0p` too: fetch first, and merge with `--no-ff` if it
   diverged.
-- **Not public:** the history holds files that must not be distributed. Keep
-  the repositories private until
-  [MDUV380_LICENSING.md](../../MDUV380_LICENSING.md) is dealt with. The user
-  wants a public one later: `scripts/public_history.sh` makes the copy for it.
+- **History rewritten on 2027-01-01:** files that must not be distributed were
+  removed from it ([MDUV380_LICENSING.md](../../MDUV380_LICENSING.md)). Never
+  merge or push a branch from before: clone again. The user wants the
+  repository public later.
 - Session transcripts, codeplugs and settings read from the radio stay out of
   git. So do addresses of the user's network.
 

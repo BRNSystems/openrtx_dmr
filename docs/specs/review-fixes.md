@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# Review Fixes (bugs found on `master..3482f4d8`)
+# Review Fixes (bugs found on `master..5f2c3037`)
 
 The list and state are in `MDUV380_PROGRESS.md`, phase 4. Each fix is one
 commit, with the behaviour change stated in its message. The specs of the

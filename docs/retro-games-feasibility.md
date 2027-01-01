@@ -14,7 +14,7 @@ Each value carries its origin:
 
 - **[M]** measured here, **[D]** documented in a source, **[C]** calculated
   from code or documents, **[A]** assumed.
-- File and line references are to the local branch `mduv3x0p` at `96953e6e`.
+- File and line references are to the local branch `mduv3x0p` at `d89d95e5`.
 - **No data mode of this project has been tried between two radios on the
   air.** Every speed and delay over the air below is therefore [C] at best.
 
@@ -93,7 +93,7 @@ radio's own modem. APRS and DMR need no modification.
 ### 2.3 Potential modes
 
 **Update, later on 2026-12-30:** T1 to T3 were built as "IP Speed" of the M17
-mode (`docs/specs/m17-fast.md`, `mduv3x0p` from 7aabb2bc), up to 5 times M17:
+mode (`docs/specs/m17-fast.md`, `mduv3x0p` from 78e8ec0d), up to 5 times M17:
 12000 symbols/s, 8 levels, 126 bytes a frame, 3150 B/s within frames [C]. In a
 simulated FM channel [C], 2.6 times needs about 4 dB more signal than M17 and
 5 times about 13 dB. A packet of 64 B takes 0.21 s one way with the 40 ms

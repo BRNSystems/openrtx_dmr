@@ -24,7 +24,7 @@ burst has to be on frequency from its first symbol.
 | Fact | Where from |
 |---|---|
 | One AT1846S, with one synthesizer, for receiving and sending. It is switched between the two | `radio_UV3x0.cpp` |
-| After each change from RX to TX the carrier slid by **up to 1.2 kHz** during the burst. The inner symbols of DMR are at 648 Hz: too much for a receiver | measured with an SDR, commit 694e93b8 |
+| After each change from RX to TX the carrier slid by **up to 1.2 kHz** during the burst. The inner symbols of DMR are at 648 Hz: too much for a receiver | measured with an SDR, commit 81644090 |
 | 30 ms after the change it was still **250 Hz** off, with bit errors in the first burst. The driver waits two slots, 60 ms | the same; `TX_SETTLE_SLOTS` |
 | Switched for M17, the carrier starts about **6 kHz** high and needs **50 ms** to settle, and 20 ms more after the PA comes on | measured with an SDR, [hardware-facts.md](../hardware-facts.md) |
 | The PA needs about 2.5 ms to rise: the whole gap | the same; `dmr_UV3x0.cpp` |

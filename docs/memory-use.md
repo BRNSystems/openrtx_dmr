@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Memory Use
 
-What is left for new features. Image sizes are of `mduv3x0p` at 85b37035,
+What is left for new features. Image sizes are of `mduv3x0p` at e98b19a8,
 2026-12-30; heap values were read with it from an MD-UV390 Plus, by
 `rtxctl.py memory`, receiving in each mode.
 

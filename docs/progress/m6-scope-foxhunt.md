@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # M6: Band scope and fox hunt (branch `m6-scope-foxhunt`)
 
-Branch from `m3-signal-dcs` at `2afe7f08`. Specs:
+Branch from `m3-signal-dcs` at `151b75e7`. Specs:
 [band-scope](../specs/band-scope.md), [fox-hunt](../specs/fox-hunt.md),
 [rssi-squelch-dbm](../specs/rssi-squelch-dbm.md). No reference repo was
 opened. Separate from M4 scan (`m4-scan`): no shared code.
@@ -36,18 +36,18 @@ opened. Separate from M4 scan (`m4-scan`): no shared code.
   0x48, `core/hostlink_scope.c`, `core/hostlink_foxhunt.c`, test `Host
   Link Scope and Fox Hunt Test`. rtxctl `scope` and `fox` commands, tests
   in `scripts/test_rtxctl.py`. MDUV380_HOSTLINK.md: 3.3a copied from
-  `dc8552df`, operations, layouts, tutorial 2.11b.
+  `471fc292`, operations, layouts, tutorial 2.11b.
 - Checked: meson test 42/42, test_rtxctl 25 OK; openrtx_linux, mduv3x0p_mod,
   mduv3x0p, mduv3x0, md3x0, gd77, mod17, dm1701 build. Emulator: scope
   start/set/read/listen/stop, fox start/set/reset/stop, 15 scope events in
   3 s, 5 fox events in 3 s, screen back to VFO after stop.
-- Sizes against `2afe7f08` (arm-none-eabi-size): mduv3x0p_mod flash +6780,
+- Sizes against `151b75e7` (arm-none-eabi-size): mduv3x0p_mod flash +6780,
   RAM (.data+.bss) +216; mduv3x0p and mduv3x0 flash +6756, RAM +216.
   `size_report.py --compare` prints the region change against
   `size_baseline.json`, not against the compared ELF (+10836 there).
 
 - Round 2 (user: make open choices settings), new commits on top of
-  `d95a4f6e`: scope band wrap (stop/wrap), settle 500/250/1000/2000 us,
+  `320503ea`: scope band wrap (stop/wrap), settle 500/250/1000/2000 us,
   keep or drop the 1st RSSI, peak decay 1/2/4 dB/hold, bar top
   -47/-37/-57/-67 dBm; fox hunt volume speaker/25/50/75/100 %
   (`CONFIG_BEEP_VOLUME`, `platform_setBeepVolume()`), top -40/-30/-50/-60
@@ -62,8 +62,8 @@ opened. Separate from M4 scan (`m4-scan`): no shared code.
   builds (linux, mduv3x0p_mod, mduv3x0); tip builds linux, mduv3x0p_mod,
   mduv3x0p, mduv3x0, md3x0, gd77, mod17, dm1701. Emulator: menu shown,
   values edited; host link SET/GET of every variant; wrapped sweep at
-  173.9 MHz goes 173.9 then 400.0 MHz. Sizes against `d95a4f6e`: flash
-  +2704 (mod) / +2692, RAM +16; against `2afe7f08`: mod flash +9484,
+  173.9 MHz goes 173.9 then 400.0 MHz. Sizes against `320503ea`: flash
+  +2704 (mod) / +2692, RAM +16; against `151b75e7`: mod flash +9484,
   RAM +232.
 
 ## In progress
