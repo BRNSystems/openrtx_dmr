@@ -574,7 +574,7 @@ typedef struct
             volumeLow      : 1,          // Low half of the gains reversed
             msgAllModes    : 1,          // New Message lists every mode
             msgOneLine     : 1,          // Inbox rows of one line
-            _reservedVo1   : 2;
+            fileRetry      : 2;          // enum fileRetry
 }
 __attribute__((packed)) settings_t;
 
@@ -1475,6 +1475,17 @@ enum foxHistorySpan
     FOX_HISTORY_15M,
     FOX_HISTORY_60M,
     FOX_HISTORY_SPANS,
+};
+
+/**
+ * How long a file is offered again when the other radio is not heard.
+ */
+enum fileRetry {
+    FILE_RETRY_OFF = 0, ///< The transfer ends, as it always did.
+    FILE_RETRY_5M,
+    FILE_RETRY_15M,
+    FILE_RETRY_60M,
+    FILE_RETRY_NUM,
 };
 
 /**

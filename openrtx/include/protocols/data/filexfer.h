@@ -32,6 +32,9 @@ extern "C" {
 #define FILEXFER_IDLE_TIMEOUT_MS 60000 ///< No chunk: the receiver gives up.
 #define FILEXFER_RETRIES 5      ///< Times a chunk is sent again.
 #define FILEXFER_ABORT 0xFFFF   ///< NAK chunk: the transfer is over.
+#define FILEXFER_RESUME_BYTES 7 ///< After an ACK of the start: where to go on.
+#define FILEXFER_REPLY_MAX (FILEXFER_HEADER + FILEXFER_RESUME_BYTES)
+#define FILEXFER_CAN_PACK 0x01  ///< Flag of the start and its ACK: packing.
 
 /**
  * Packet types.
@@ -40,6 +43,26 @@ enum filexferType {
     FILEXFER_DATA = 0, ///< Chunk, sender to receiver.
     FILEXFER_ACK,      ///< Chunk received, receiver to sender.
     FILEXFER_NAK,      ///< Chunk to send again, or FILEXFER_ABORT.
+    FILEXFER_PACKED = 4, ///< Chunk packed, core/lzpack.h; 3 is fileshare.h.
+};
+
+/**
+ * What becomes of a file received when it is closed.
+ */
+enum filexferClose {
+    FILEXFER_DROP = 0, ///< Delete it.
+    FILEXFER_KEEP,     ///< It is complete.
+    FILEXFER_PAUSE,    ///< The link broke: keep the part, to go on later.
+};
+
+/**
+ * A file offered to the receiver.
+ */
+struct filexferOffer {
+    const char *name; ///< Cleaned name.
+    uint32_t size;    ///< Its bytes.
+    uint32_t crc;     ///< CRC-32 of all of it.
+    bool whole;       ///< It comes from its first byte on: no part is of use.
 };
 
 /**
@@ -63,10 +86,12 @@ struct filexferIo {
     int (*read)(void *ctx, uint32_t offset, void *buf, size_t len);
 
     /**
-     * Receiver: start a file of the given cleaned name and size.
-     * @return 0, or a negative errno value to refuse it.
+     * Receiver: start a file, or go on with the part of it that is there.
+     * @return bytes there, a multiple of FILEXFER_CHUNK, which read() then
+     * gives; -EEXIST if all of it is there already; another negative errno
+     * value to refuse it.
      */
-    int (*open)(void *ctx, const char *name, uint32_t size);
+    int (*open)(void *ctx, const struct filexferOffer *offer);
 
     /**
      * Receiver: append bytes to the file.
@@ -75,11 +100,12 @@ struct filexferIo {
     int (*write)(void *ctx, const void *buf, size_t len);
 
     /**
-     * Receiver: end the file; it is always ended. keep false drops it, and
-     * a keep that fails drops it too.
+     * Receiver: end the file; it is always ended. A file to keep for which
+     * that fails is dropped.
+     * @param how: enum filexferClose.
      * @return 0, or a negative errno value when keeping it failed.
      */
-    int (*close)(void *ctx, bool keep);
+    int (*close)(void *ctx, const uint8_t how);
 };
 
 /**
@@ -101,6 +127,8 @@ struct filexferTx {
     uint32_t size;                      ///< Bytes of the file.
     uint32_t crc;                       ///< CRC-32 of the file.
     uint32_t sentAt;                    ///< Time the chunk was sent.
+    uint32_t offset;                    ///< Bytes the receiver has.
+    uint8_t *pack;                      ///< Buffer to pack in, or NULL.
     char name[FILEXFER_NAME_MAX + 1];   ///< Name carried.
     uint16_t xfer;                      ///< Transfer id.
     uint16_t count;                     ///< Chunks, the start included.
@@ -108,6 +136,8 @@ struct filexferTx {
     uint8_t retries;                    ///< Times it was sent again.
     uint8_t state;                      ///< enum filexferState.
     bool sent;                          ///< chunk was handed to the link.
+    bool packing;                       ///< The receiver unpacks.
+    uint16_t covers;                    ///< Bytes of the file in the chunk.
     int16_t error;                       ///< Negative errno of a failure.
 };
 
@@ -123,12 +153,15 @@ struct filexferRx {
     uint32_t received;                  ///< Bytes written.
     uint32_t lastAt;                    ///< Time of the last chunk.
     uint32_t peer;                      ///< Sender, as the caller names it.
+    uint8_t *pack;                      ///< Buffer to unpack in, or NULL.
     char name[FILEXFER_NAME_MAX + 1];   ///< Cleaned name.
     uint16_t xfer;                      ///< Transfer id.
     uint16_t count;                     ///< Chunks, the start included.
     uint16_t next;                      ///< Chunk expected.
+    uint16_t known;                     ///< Bytes in pack.
     uint8_t state;                      ///< enum filexferState.
     bool complete;                      ///< The last transfer was received.
+    bool extended;                      ///< The sender knows where to go on.
     int16_t error;                       ///< Negative errno of a failure.
 };
 
@@ -225,8 +258,28 @@ void filexferTx_packet(struct filexferTx *tx, const uint8_t *pkt,
 
 /**
  * Give up a transfer.
+ *
+ * @param tx: engine.
+ * @param err: negative errno value, the reason.
  */
-void filexferTx_cancel(struct filexferTx *tx);
+void filexferTx_fail(struct filexferTx *tx, const int err);
+
+/**
+ * After a transfer failed with -ETIMEDOUT: ask the receiver again, once, and
+ * go on where it says.
+ *
+ * @param tx: engine.
+ * @param now: time in ms.
+ * @param wait: time to wait before, in ms, up to an hour.
+ */
+void filexferTx_again(struct filexferTx *tx, const uint32_t now,
+                      const uint32_t wait);
+
+/**
+ * @param bytes: bytes of the file the other side has.
+ * @return the chunk they are up to, for a progress bar.
+ */
+uint16_t filexfer_progress(const uint32_t bytes);
 
 /**
  * Prepare a receiver, nothing started.
@@ -239,16 +292,16 @@ void filexferRx_init(struct filexferRx *rx, const struct filexferIo *io,
                      void *ctx);
 
 /**
- * A data packet received. A start while idle, done or failed begins a
- * transfer; the chunks that follow are written. The last chunk of a file just
- * received is acknowledged again, for the sender may have missed the ACK.
+ * A data packet received. A start begins a transfer, also of the peer whose
+ * one runs; the chunks that follow are written. Chunks of a file just received
+ * are acknowledged again, for the sender may have missed the ACK.
  *
  * @param rx: engine.
  * @param peer: who sent it; the transfer in progress accepts only that.
  * @param now: time in ms.
  * @param pkt: payload of the data packet.
  * @param len: its bytes.
- * @param reply: destination of the answer, FILEXFER_HEADER bytes at least.
+ * @param reply: destination of the answer, FILEXFER_REPLY_MAX bytes.
  * @param replySize: bytes of reply.
  * @return the bytes of the answer, 0 for none.
  */
@@ -258,7 +311,8 @@ size_t filexferRx_packet(struct filexferRx *rx, const uint32_t peer,
                          const size_t replySize);
 
 /**
- * Drop the transfer when no chunk came for FILEXFER_IDLE_TIMEOUT_MS.
+ * End the transfer when no chunk came for FILEXFER_IDLE_TIMEOUT_MS. Its part
+ * is kept, to go on.
  */
 void filexferRx_tick(struct filexferRx *rx, const uint32_t now);
 

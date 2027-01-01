@@ -377,6 +377,7 @@ Of 204 features 83 can be shown alone, 110 with a second station, 11 have no dem
 | Send a recording | Second | any FM radio: hears `demo_tones.wav` with 5 in the recorder |
 | Record your own FM | Second | any FM radio, to hear how you sound |
 | File transfer | Second | own radio: send `/demo/README.txt` |
+| Going on after a break | Second | send `/screens` or another folder with a picture, switch the receiver off in the middle and on again, send the folder once more |
 | Files to a group | Second | two or more own radios |
 | Share a zone | Alone | Zone to file, delete the zone, Import zone. Over the air with an own radio |
 | Event log, Last heard | Second | any radio: its over is in the list, and in Logs with `demo-overs` |

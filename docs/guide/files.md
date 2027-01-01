@@ -52,7 +52,7 @@ A folder appears when it is first needed.
 the actions, Esc goes up.
 
 Actions: View, Edit, Rename, Delete, New file, New folder, Play, Send (TX) for a
-recording, Send file (TX), Send to group (TX), Import zone, Zone to file. Only
+recording, Send file (TX), Send files (TX) for a folder, Send to group (TX), Import zone, Zone to file. Only
 those that fit the file are shown. In the viewer 1 jumps to the start and 9 to
 the end.
 

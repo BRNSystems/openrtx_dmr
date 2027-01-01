@@ -324,6 +324,8 @@ More in [Files on the radio](files.md) and [Recorder](recorder.md).
 | Send a recording | in FM, M17, DMR, DMR2 | Recorder, 5 | **Tests only** |
 | Record your own FM | through another way to the transmitter | Settings > Recorder > FM TX rec | **Tests only** |
 | File transfer | files up to 64 KB from radio to radio | Files > Send file, `rtxctl xfer-send` | **Tests only** |
+| Going on after a break, packing | a file sent again goes on where it stopped; fewer packets for tables and pictures | by itself; Settings > Radio > File transfer > After a break | **Tests only** |
+| Several files | all files of a folder | Files > `#` on a folder > Send files | **Tests only** |
 | Files to a group | one sender, many receivers | Files > Send to group | **Tests only** |
 | Share a zone | its channels as a file | Files > Zone to file, Import zone | **Tests only** |
 | Event log, Last heard | every over with time and level | Menu > Last heard, `rtxctl events` | **On the radio** |

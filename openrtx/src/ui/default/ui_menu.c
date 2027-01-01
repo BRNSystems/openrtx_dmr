@@ -1110,6 +1110,8 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
             return 0;
         case R_SHARE_SPARE:
             return _ui_settingsListValue(buf, max_len, SETTING_SHARE_SPARE);
+        case R_FILE_RETRY:
+            return _ui_settingsListValue(buf, max_len, SETTING_FILE_RETRY);
 #endif
 #ifdef CONFIG_TX_IN_MENUS
         case R_TX_IN_MENUS:

@@ -29,6 +29,8 @@ extern "C" {
 #define XFER_FREE_MARGIN 16384U  ///< Bytes left free by a received file.
 #define XFER_UDP_PORT 50711      ///< In M17, of the private range, RFC 6335.
 #define XFER_UNIQUE_MAX 99       ///< Highest "-N" given to a name.
+#define XFER_SYNC_BYTES 4096     ///< A part survives a power cut this far.
+#define XFER_AGAIN_MS 30000      ///< After a break, between two questions.
 
 /**
  * Directions of a transfer.
@@ -50,19 +52,27 @@ struct xferStatus {
     uint8_t state;                    ///< enum filexferState.
     uint8_t direction;                ///< enum xferDirection.
     uint8_t retries;                  ///< Times the chunk was sent again.
+    uint8_t file;                     ///< Number of the file, from 1.
+    uint8_t files;                    ///< Files to send, 0 for a single one.
+    uint8_t refused;                  ///< Of them, those the peer refused.
+    bool waiting;                     ///< The link broke: asking again.
     bool group;                       ///< For many radios; sent: peer is a
                                       ///< talkgroup.
     char name[FILEXFER_NAME_MAX + 1]; ///< File sent, or received as.
 };
 
 /**
- * Start sending a file. Only the caller's decision starts a transmission:
- * check the channel, the TX permission and the own ID before.
+ * Start sending a file, or the files of a folder one after the other. Only the
+ * caller's decision starts a transmission: check the channel, the TX permission
+ * and the own ID before. After a break the radio asks again for as long as the
+ * setting file_retry says.
  *
- * @param path: file to send, absolute.
+ * @param path: file or folder to send, absolute. Of a folder: not its folders,
+ * nor files that are too large, hidden or parts.
  * @param dst: DMR ID of the receiving radio.
  * @param now: time in ms.
- * @return 0, -EBUSY while a transfer runs, -ENOENT, -EFBIG for a file above
+ * @return 0, -EBUSY while a transfer runs, -ENOENT, also for a folder without
+ * files to send, -EFBIG for a file above
  * FILEXFER_SIZE_MAX, -EINVAL, -ENOMEM or another file system error.
  */
 int xfer_send(const char *path, const uint32_t dst, const uint32_t now);

@@ -607,6 +607,7 @@ enum settingsRadioItems
 #ifdef CONFIG_FILE_TRANSFER
     R_FILE_RX,
     R_SHARE_SPARE,
+    R_FILE_RETRY,
 #endif
 #ifdef CONFIG_TX_IN_MENUS
     R_TX_IN_MENUS,

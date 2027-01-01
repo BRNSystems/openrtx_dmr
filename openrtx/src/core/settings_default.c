@@ -416,4 +416,5 @@ const settings_t default_settings =
     .volumeLow = 0,
     .msgAllModes = 0,                   // The usual ones, then the others
     .msgOneLine = 0,
+    .fileRetry = FILE_RETRY_OFF,        // It would transmit for so long
 };

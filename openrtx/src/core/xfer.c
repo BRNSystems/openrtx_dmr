@@ -47,8 +47,18 @@ struct xferSession {
     bool sharing;                        ///< It is share.
     bool txFailed;                       ///< The radio could not send.
     int16_t txError;                     ///< Why.
+    uint16_t id;                         ///< Transfer id used last.
+    uint16_t entry;                      ///< Entries of folder gone through.
+    uint8_t percent;                     ///< Spare pieces of share.
+    uint8_t fileNumber;                  ///< File of the folder, from 1.
+    uint8_t fileCount;                   ///< Files to send of the folder.
+    uint8_t refused;                     ///< Of them, those refused.
+    bool broken;                         ///< The link broke, at brokenAt.
+    uint32_t brokenAt;                   ///< Time of it.
+    uint32_t synced;                     ///< Bytes written and not on flash.
+    char folder[FS_PATH_MAX + 1];        ///< Being sent, empty for one file.
     char final[FS_PATH_MAX + 1];         ///< Path of the received file.
-    char part[FS_PATH_MAX + 1 + sizeof(PART_SUFFIX)]; ///< While it arrives.
+    char part[FS_PATH_MAX + 1];          ///< While it arrives.
 };
 
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
@@ -68,15 +78,16 @@ static int sourceRead(void *ctx, uint32_t offset, void *buf, size_t len)
     return (ret < 0) ? ret : fs_read(s->file, buf, len);
 }
 
-static int sinkOpen(void *ctx, const char *name, uint32_t size);
+static int sinkOpen(void *ctx, const struct filexferOffer *offer);
 static int sinkWrite(void *ctx, const void *buf, size_t len);
-static int sinkClose(void *ctx, bool keep);
+static int sinkClose(void *ctx, const uint8_t how);
 
 static const struct filexferIo sourceIo = {
     .read = sourceRead,
 };
 
 static const struct filexferIo sinkIo = {
+    .read = sourceRead,
     .open = sinkOpen,
     .write = sinkWrite,
     .close = sinkClose,
@@ -103,27 +114,122 @@ static int uniquePath(char *path, const size_t size, const char *name)
     return ret;
 }
 
-static int sinkOpen(void *ctx, const char *name, uint32_t size)
+static bool isPart(const char *name)
+{
+    const size_t len = strlen(name);
+    const size_t suffix = strlen(PART_SUFFIX);
+
+    return (len > suffix) && (strcmp(name + len - suffix, PART_SUFFIX) == 0);
+}
+
+/*
+ * Delete the parts of transfers that broke, but one: only the last can go on.
+ */
+static void dropParts(const char *keep)
+{
+    struct fsInfo info;
+    char path[FS_PATH_MAX + 1];
+    struct fsDir *dir;
+    bool found = true;
+
+    // Removing ends a listing: one at a time
+    while (found) {
+        found = false;
+        if (fs_dirOpen(&dir, XFER_INBOX) < 0)
+            return;
+        while (!found && (fs_dirRead(dir, &info) > 0))
+            found = isPart(info.name) && (strcmp(info.name, keep) != 0);
+        fs_dirClose(dir);
+        found = found
+             && (fspath_join(path, sizeof(path), XFER_INBOX, info.name) == 0)
+             && (fs_remove(path) == 0);
+    }
+}
+
+/*
+ * Whether the file offered is there, whole.
+ */
+static bool haveWhole(struct xferSession *s, const struct filexferOffer *offer)
+{
+    struct fsInfo info;
+    uint32_t crc = 0;
+
+    if ((fs_stat(s->final, &info) < 0) || (info.type != FS_TYPE_FILE)
+        || (info.size != offer->size)
+        || (fs_open(&s->file, s->final, FS_O_READ) < 0))
+        return false;
+
+    const int ret = filexfer_fileCrc(&sinkIo, s, offer->size, &crc);
+    fs_close(s->file);
+    s->file = NULL;
+
+    return (ret == 0) && (crc == offer->crc);
+}
+
+/*
+ * Open the part, for what comes after the bytes it has.
+ */
+static int openPart(struct xferSession *s, const struct filexferOffer *offer)
+{
+    uint8_t flags = FS_O_READ | FS_O_WRITE | FS_O_CREATE;
+
+    if (offer->whole)
+        flags |= FS_O_TRUNC;
+    int ret = fs_open(&s->file, s->part, flags);
+    if (ret < 0)
+        return ret;
+
+    const int size = fs_size(s->file);
+    int have = size - (size % FILEXFER_CHUNK);
+    if (have >= (int)offer->size)
+        have = 0;
+    if (have != size)
+        ret = fs_truncate(s->file, (uint32_t)have);
+    if (ret == 0)
+        ret = fs_seek(s->file, (uint32_t)have);
+    if (ret < 0) {
+        fs_close(s->file);
+        s->file = NULL;
+    }
+
+    return (ret < 0) ? ret : have;
+}
+
+static int sinkOpen(void *ctx, const struct filexferOffer *offer)
 {
     struct xferSession *s = ctx;
     uint32_t free = 0;
+    char part[FS_NAME_MAX + 1];
+
+    // The CRC in the name tells of which file it is a part
+    snprintf(part, sizeof(part), "%s.%08lx" PART_SUFFIX, offer->name,
+             (unsigned long)offer->crc);
 
     int ret = fs_isMounted() ? 0 : -ENODEV;
-    if (ret == 0)
-        ret = fbrowser_freeBytes(&free);
-    if ((ret == 0) && (free < (size + XFER_FREE_MARGIN)))
-        ret = -ENOSPC;
     if (ret == 0) {
         ret = fs_mkdir(XFER_INBOX);
         ret = (ret == -EEXIST) ? 0 : ret;
     }
     if (ret == 0)
-        ret = uniquePath(s->final, sizeof(s->final), name);
+        ret = fspath_join(s->final, sizeof(s->final), XFER_INBOX, offer->name);
+    if ((ret == 0) && !offer->whole && haveWhole(s, offer))
+        ret = -EEXIST;
     if (ret < 0)
         return ret;
 
-    snprintf(s->part, sizeof(s->part), "%s" PART_SUFFIX, s->final);
-    return fs_open(&s->file, s->part, FS_O_WRITE | FS_O_CREATE | FS_O_TRUNC);
+    dropParts(part);
+    ret = fbrowser_freeBytes(&free);
+    if ((ret == 0) && (free < (offer->size + XFER_FREE_MARGIN)))
+        ret = -ENOSPC;
+    if (ret == 0)
+        ret = uniquePath(s->final, sizeof(s->final), offer->name);
+    if (ret == 0)
+        ret = fspath_join(s->part, sizeof(s->part), XFER_INBOX, part);
+    if (ret < 0)
+        return ret;
+
+    s->synced = 0;
+    return openPart(s, offer);
 }
 
 static int sinkWrite(void *ctx, const void *buf, size_t len)
@@ -133,19 +239,26 @@ static int sinkWrite(void *ctx, const void *buf, size_t len)
 
     if (ret < 0)
         return ret;
+    if (ret != (int)len)
+        return -ENOSPC;
 
-    return (ret == (int)len) ? 0 : -ENOSPC;
+    s->synced += len;
+    if (s->synced < XFER_SYNC_BYTES)
+        return 0;
+
+    s->synced = 0;
+    return fs_sync(s->file);
 }
 
-static int sinkClose(void *ctx, bool keep)
+static int sinkClose(void *ctx, const uint8_t how)
 {
     struct xferSession *s = ctx;
     int ret = fs_close(s->file);
 
     s->file = NULL;
-    if (keep && (ret == 0))
+    if ((how == FILEXFER_KEEP) && (ret == 0))
         ret = fs_rename(s->part, s->final);
-    if (!keep || (ret < 0))
+    if ((how == FILEXFER_DROP) || (ret < 0))
         fs_remove(s->part);
 
     return ret;
@@ -162,6 +275,10 @@ static void setStatus(const struct xferSession *s, const uint8_t state,
     last.state = state;
     last.error = (int16_t)err;
     last.group = false;
+    last.file = s->sending ? s->fileNumber : 0;
+    last.files = s->sending ? s->fileCount : 0;
+    last.refused = s->sending ? s->refused : 0;
+    last.waiting = s->sending && s->broken;
     if (s->sending && s->sharing) {
         last.direction = XFER_SEND;
         last.group = true;
@@ -173,14 +290,14 @@ static void setStatus(const struct xferSession *s, const uint8_t state,
     } else if (s->sending) {
         last.direction = XFER_SEND;
         last.peer = s->dst;
-        last.chunk = s->tx.chunk;
+        last.chunk = (s->tx.chunk > 0) ? filexfer_progress(s->tx.offset) : 0;
         last.count = s->tx.count;
         last.retries = s->tx.retries;
         strncpy(last.name, s->tx.name, sizeof(last.name) - 1);
     } else {
         last.direction = XFER_RECEIVE;
         last.peer = s->rx.peer;
-        last.chunk = s->rx.next;
+        last.chunk = filexfer_progress(s->rx.received);
         last.count = s->rx.count;
         last.retries = 0;
         strncpy(last.name, s->rx.name, sizeof(last.name) - 1);
@@ -237,21 +354,100 @@ int xfer_share(const char *path, const uint32_t group, const uint8_t percent,
 }
 
 /*
- * The name is kept in tx for the status in both cases.
+ * Begin with a file, whose name is kept in tx for the status in both cases.
  */
-static int beginTx(struct xferSession *s, const char *path, const uint32_t size,
-                   const uint32_t now, const int sparePercent)
+static int beginFile(struct xferSession *s, const char *path,
+                     const uint32_t size)
 {
     const char *name = fspath_name(path);
 
-    if (sparePercent == 0)
-        return filexferTx_begin(&s->tx, &sourceIo, s, name, size,
-                                (uint16_t)now);
+    int ret = fs_open(&s->file, path, FS_O_READ);
+    if (ret < 0) {
+        s->file = NULL;
+        return ret;
+    }
 
-    memset(s->tx.name, 0, sizeof(s->tx.name));
-    strncpy(s->tx.name, name, FILEXFER_NAME_MAX);
-    return fileshareTx_begin(&s->share, &sourceIo, s, name, size, (uint16_t)now,
-                             (uint8_t)sparePercent);
+    s->id++;
+    if (s->percent == 0) {
+        ret = filexferTx_begin(&s->tx, &sourceIo, s, name, size, s->id);
+    } else {
+        memset(s->tx.name, 0, sizeof(s->tx.name));
+        strncpy(s->tx.name, name, FILEXFER_NAME_MAX);
+        ret = fileshareTx_begin(&s->share, &sourceIo, s, name, size, s->id,
+                                s->percent);
+    }
+    if (ret < 0) {
+        fs_close(s->file);
+        s->file = NULL;
+    }
+
+    return ret;
+}
+
+/*
+ * The next file to send of the folder, from entry on.
+ *
+ * @return 0, -ENOENT after the last, or another negative errno value.
+ */
+static int nextEntry(struct xferSession *s, struct fsInfo *info)
+{
+    struct fsDir *dir;
+    uint16_t at = 0;
+
+    int ret = fs_dirOpen(&dir, s->folder);
+    if (ret < 0)
+        return ret;
+
+    do {
+        ret = fs_dirRead(dir, info);
+        at++;
+    } while ((ret > 0)
+             && ((at <= s->entry) || (info->type != FS_TYPE_FILE)
+                 || (info->name[0] == '.') || isPart(info->name)
+                 || (info->size > FILEXFER_SIZE_MAX)));
+    fs_dirClose(dir);
+    s->entry = at;
+    if (ret == 0)
+        return -ENOENT;
+
+    return (ret < 0) ? ret : 0;
+}
+
+static int beginNext(struct xferSession *s)
+{
+    struct fsInfo info;
+    char path[FS_PATH_MAX + 1];
+
+    int ret = nextEntry(s, &info);
+    if (ret == 0)
+        ret = fspath_join(path, sizeof(path), s->folder, info.name);
+    if (ret == 0)
+        ret = beginFile(s, path, info.size);
+    if (ret == 0)
+        s->fileNumber++;
+
+    return ret;
+}
+
+/*
+ * Count the files of a folder and begin with the first.
+ */
+static int beginFolder(struct xferSession *s, const char *path)
+{
+    struct fsInfo info;
+    int ret = 0;
+
+    snprintf(s->folder, sizeof(s->folder), "%s", path);
+    while ((ret == 0) && (s->fileCount < UINT8_MAX)) {
+        ret = nextEntry(s, &info);
+        if (ret == 0)
+            s->fileCount++;
+    }
+    s->entry = 0;
+    if ((ret < 0) && (ret != -ENOENT))
+        return ret;
+
+    return beginNext(s);
 }
 
 static bool receiving(const struct xferSession *s)
@@ -279,9 +475,10 @@ static int sendLocked(const char *path, const uint32_t dst, const uint32_t now,
     ret = fs_stat(path, &info);
     if (ret < 0)
         return ret;
-    if ((info.type != FS_TYPE_FILE) || (dst == 0))
+    const bool folder = (info.type == FS_TYPE_DIR);
+    if (dst == 0)
         return -EINVAL;
-    if (info.size > FILEXFER_SIZE_MAX)
+    if (!folder && (info.size > FILEXFER_SIZE_MAX))
         return -EFBIG;
 
     // The session of the receiver may be there already
@@ -295,13 +492,16 @@ static int sendLocked(const char *path, const uint32_t dst, const uint32_t now,
         return -EBUSY;
     }
 
-    ret = fs_open(&s->file, path, FS_O_READ);
-    if (ret == 0)
-        ret = beginTx(s, path, info.size, now, sparePercent);
+    s->id = (uint16_t)now;
+    s->percent = (uint8_t)sparePercent;
+    s->entry = 0;
+    s->fileNumber = 0;
+    s->fileCount = 0;
+    s->refused = 0;
+    s->broken = false;
+    s->folder[0] = '\0';
+    ret = folder ? beginFolder(s, path) : beginFile(s, path, info.size);
     if (ret < 0) {
-        if (s->file != NULL)
-            fs_close(s->file);
-        s->file = NULL;
         if (xs == NULL)
             free(s);
         return ret;
@@ -368,7 +568,8 @@ static bool takeRx(struct xferSession *s, struct xferPacket *out)
 
 static void endSend(struct xferSession *s, const uint8_t result, const int err)
 {
-    fs_close(s->file);
+    if (s->file != NULL)
+        fs_close(s->file);
     s->file = NULL;
     setStatus(s, result, err);
     pthread_mutex_lock(&mutex);
@@ -377,6 +578,67 @@ static void endSend(struct xferSession *s, const uint8_t result, const int err)
     // A chunk not yet sent is of no use now
     s->txOut.full = false;
     pthread_mutex_unlock(&mutex);
+}
+
+/*
+ * How long the radio asks again after a break, in ms.
+ */
+static uint32_t retryTime(void)
+{
+    static const uint8_t minutes[FILE_RETRY_NUM] = {
+        [FILE_RETRY_OFF] = 0,
+        [FILE_RETRY_5M] = 5,
+        [FILE_RETRY_15M] = 15,
+        [FILE_RETRY_60M] = 60,
+    };
+    const uint8_t choice = state.settings.fileRetry;
+
+    return (choice < FILE_RETRY_NUM) ? (minutes[choice] * 60000UL) : 0;
+}
+
+/*
+ * The receiver does not answer: ask again later, unless that took too long.
+ *
+ * @return true if the transfer goes on.
+ */
+static bool tryAgain(struct xferSession *s, const uint32_t now)
+{
+    if (!s->broken)
+        s->brokenAt = now;
+    if ((now - s->brokenAt) >= retryTime())
+        return false;
+
+    s->broken = true;
+    filexferTx_again(&s->tx, now, XFER_AGAIN_MS);
+    return true;
+}
+
+/*
+ * A file ended: on to the next of the folder, past one that was refused.
+ */
+static void endFile(struct xferSession *s, uint8_t result, int err)
+{
+    const bool refused = (result == FILEXFER_FAILED) && (err == -ECONNABORTED);
+
+    if ((s->folder[0] == '\0') || ((result != FILEXFER_DONE) && !refused)) {
+        endSend(s, result, err);
+        return;
+    }
+
+    if (refused)
+        s->refused++;
+    fs_close(s->file);
+    s->file = NULL;
+    const int ret = beginNext(s);
+    if (ret == 0) {
+        setStatus(s, FILEXFER_ACTIVE, 0);
+        return;
+    }
+
+    // All gone through, or the folder changed or cannot be read
+    const bool all = (ret == -ENOENT) && (s->refused < s->fileNumber);
+    endSend(s, all ? FILEXFER_DONE : FILEXFER_FAILED,
+            all ? 0 : ((ret == -ENOENT) ? -ECONNABORTED : ret));
 }
 
 static void pollSend(struct xferSession *s, const uint32_t now)
@@ -388,10 +650,8 @@ static void pollSend(struct xferSession *s, const uint32_t now)
         filexferTx_packet(&s->tx, in.data, in.len);
 
     pthread_mutex_lock(&mutex);
-    if (s->txFailed && (s->tx.state == FILEXFER_ACTIVE)) {
-        s->tx.state = FILEXFER_FAILED;
-        s->tx.error = s->txError;
-    }
+    if (s->txFailed)
+        filexferTx_fail(&s->tx, s->txError);
     pthread_mutex_unlock(&mutex);
 
     if ((s->tx.state == FILEXFER_ACTIVE) && txFree(s)) {
@@ -400,12 +660,15 @@ static void pollSend(struct xferSession *s, const uint32_t now)
             queueTx(s, s->dst, false, pkt, len);
     }
 
-    if (s->tx.state == FILEXFER_ACTIVE) {
+    if ((s->tx.state == FILEXFER_ACTIVE) && (s->tx.chunk > 0))
+        s->broken = false;
+    if ((s->tx.state == FILEXFER_ACTIVE)
+        || ((s->tx.error == -ETIMEDOUT) && tryAgain(s, now))) {
         setStatus(s, FILEXFER_ACTIVE, 0);
         return;
     }
 
-    endSend(s, s->tx.state, s->tx.error);
+    endFile(s, s->tx.state, s->tx.error);
 }
 
 /*
@@ -432,7 +695,7 @@ static void pollShare(struct xferSession *s)
     if (tx->state == FILEXFER_ACTIVE)
         setStatus(s, FILEXFER_ACTIVE, 0);
     else
-        endSend(s, tx->state, tx->error);
+        endFile(s, tx->state, tx->error);
 }
 
 /*
@@ -495,7 +758,7 @@ static void pollReceive(struct xferSession *s, const uint32_t now,
                         const bool rxEnabled)
 {
     struct xferPacket in;
-    uint8_t reply[FILEXFER_HEADER];
+    uint8_t reply[FILEXFER_REPLY_MAX];
 
     // Packets wait until the answer has room, and are dropped when the
     // setting is off and no file is arriving
@@ -563,7 +826,7 @@ static void pollLocked(const uint32_t now, const bool rxEnabled)
     if (cancel && s->sending && s->sharing)
         fileshareTx_cancel(&s->share);
     else if (cancel && s->sending)
-        filexferTx_cancel(&s->tx);
+        filexferTx_fail(&s->tx, -ECANCELED);
     else if (cancel && sharedArriving(s)) {
         fileshareRx_cancel(s->shareRx);
         showShare(s);

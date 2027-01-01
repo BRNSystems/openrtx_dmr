@@ -119,6 +119,9 @@ void fbrowser_errorText(char *buf, const int err)
         { -EFBIG, "Too large" },
         { -ENOTSUP, "Not supported" },
         { -ENOMEM, "No memory" },
+        { -ETIMEDOUT, "No answer" },
+        { -ECONNABORTED, "Refused" },
+        { -ECANCELED, "Cancelled" },
     };
 
     for (size_t i = 0; i < ARRAY_SIZE(texts); i++) {

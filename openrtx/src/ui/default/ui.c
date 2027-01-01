@@ -607,6 +607,7 @@ const char *const settings_radio_items[] =
 #ifdef CONFIG_FILE_TRANSFER
     "File receive",
     "Group spare",
+    "After a break",
 #endif
 #ifdef CONFIG_TX_IN_MENUS
     "PTT in menus",
@@ -961,6 +962,7 @@ static const uint8_t radioStorageItems[] = {
 static const uint8_t radioTransferItems[] = {
     R_FILE_RX,
     R_SHARE_SPARE,
+    R_FILE_RETRY,
 };
 #endif
 
@@ -8092,13 +8094,17 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                     state.settings.fileRx, 2);
                             break;
                         case R_SHARE_SPARE:
-                            if(msg.keys & (KEY_UP | KNOB_RIGHT))
-                                _ui_settingsListChange(SETTING_SHARE_SPARE,
-                                                       true);
-                            else if(msg.keys & (KEY_DOWN | KNOB_LEFT))
-                                _ui_settingsListChange(SETTING_SHARE_SPARE,
-                                                       false);
+                        case R_FILE_RETRY: {
+                            const uint16_t id =
+                                (item == R_FILE_RETRY) ? SETTING_FILE_RETRY :
+                                                         SETTING_SHARE_SPARE;
+
+                            if (msg.keys & (KEY_UP | KNOB_RIGHT))
+                                _ui_settingsListChange(id, true);
+                            else if (msg.keys & (KEY_DOWN | KNOB_LEFT))
+                                _ui_settingsListChange(id, false);
                             break;
+                        }
 #endif
 #ifdef CONFIG_TX_IN_MENUS
                         case R_TX_IN_MENUS:

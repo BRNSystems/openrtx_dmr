@@ -449,6 +449,7 @@ static const char *const NAMES[] = {
     "volume_low",
     "msg_modes",
     "msg_rows",
+    "file_retry",
 };
 
 static bool isNumber(const struct settingInfo *info)

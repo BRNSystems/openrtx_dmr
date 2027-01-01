@@ -34,7 +34,7 @@
 #define FILES_ROWS_MAX 8     ///< Rows of a directory page, at most.
 #define FILES_TEXT_CHUNK 320 ///< Bytes of a file read for one page.
 #define FILES_PAGES_BACK 32  ///< Page offsets kept for going back.
-#define FILES_ACTIONS_MAX 7  ///< Actions of an entry, at most.
+#define FILES_ACTIONS_MAX 8  ///< Actions of an entry, at most.
 #define PERCENT 100U
 
 /**
@@ -62,7 +62,7 @@ enum filesAction {
     FILES_ACTION_NEW_DIR,  ///< Create a directory in the directory.
     FILES_ACTION_PLAY,     ///< Play a recording to the speaker.
     FILES_ACTION_SEND,     ///< Send a recording over the air.
-    FILES_ACTION_XFER,     ///< Send a file to another radio.
+    FILES_ACTION_XFER,     ///< Send a file, or those of a folder.
     FILES_ACTION_SHARE,    ///< Send a file to a talkgroup.
     FILES_ACTION_ZONE_IN,  ///< Import a zone file into the codeplug.
     FILES_ACTION_ZONE_OUT, ///< Write the current zone to /share.
@@ -373,6 +373,8 @@ static void openActions(struct fileBrowser *fb)
 #endif
     } else {
 #ifdef CONFIG_FILE_TRANSFER
+        fb->actions[fb->actionCount++] = FILES_ACTION_XFER;
+        fb->actions[fb->actionCount++] = FILES_ACTION_SHARE;
         fb->actions[fb->actionCount++] = FILES_ACTION_ZONE_OUT;
 #endif
     }
@@ -1215,6 +1217,17 @@ static void drawList(const struct fileBrowser *fb)
     drawBottom(fb);
 }
 
+/*
+ * The name of an action for an entry.
+ */
+static const char *actionName(const struct fsInfo *row, const uint8_t action)
+{
+    if ((action == FILES_ACTION_XFER) && (row->type == FS_TYPE_DIR))
+        return "Send files (TX)";
+
+    return actionNames[action];
+}
+
 static void drawActions(const struct fileBrowser *fb)
 {
     const struct fsInfo *row = selectedRow(fb);
@@ -1232,7 +1245,7 @@ static void drawActions(const struct fileBrowser *fb)
             color = theme_color(THEME_BACKGROUND);
         }
         gfx_print(pos, layout.menu_font, TEXT_ALIGN_LEFT, color, "%s",
-                  actionNames[fb->actions[i]]);
+                  actionName(row, fb->actions[i]));
         pos.y += layout.menu_h;
     }
 }
@@ -1242,7 +1255,8 @@ static void drawConfirm(const struct fileBrowser *fb)
     const struct fsInfo *row = selectedRow(fb);
 
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-              theme_color(THEME_TEXT), "%s", actionNames[fb->confirmFor]);
+              theme_color(THEME_TEXT), "%s",
+              actionName(row, fb->confirmFor));
     _ui_printFitted(layout.line2_pos, layout.menu_font, TEXT_ALIGN_CENTER,
                     theme_color(THEME_TEXT), _ui_lineWidth(), "%s?", row->name);
 #ifdef CONFIG_FILE_TRANSFER

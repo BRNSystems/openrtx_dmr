@@ -16,6 +16,8 @@
 #include "core/crc.h"
 #include "protocols/data/filexfer.h"
 
+#include "filexfer_v1.hpp"
+
 /*
  * Files in memory: the sender reads one, the receiver builds one.
  */
@@ -25,6 +27,9 @@ struct memFile {
     bool open = false;
     bool kept = false;
     bool failWrite = false;
+    bool part = false;    ///< The file is the part of a transfer that broke.
+    uint32_t crc = 0;     ///< Of the whole file offered last.
+    size_t written = 0;   ///< Bytes written in all transfers.
 };
 
 static int memRead(void *ctx, uint32_t off, void *buf, size_t len)
@@ -37,14 +42,22 @@ static int memRead(void *ctx, uint32_t off, void *buf, size_t len)
     return static_cast<int>(n);
 }
 
-static int memOpen(void *ctx, const char *name, uint32_t)
+static int memOpen(void *ctx, const filexferOffer *offer)
 {
     auto *f = static_cast<memFile *>(ctx);
-    f->data.clear();
-    f->name = name;
+    const bool same = (f->name == offer->name) && (f->crc == offer->crc);
+
+    if (same && f->kept && (f->data.size() == offer->size))
+        return -EEXIST;
+    if (!same || !f->part)
+        f->data.clear();
+    f->data.resize(f->data.size() - (f->data.size() % FILEXFER_CHUNK));
+    f->name = offer->name;
+    f->crc = offer->crc;
     f->open = true;
     f->kept = false;
-    return 0;
+    f->part = false;
+    return static_cast<int>(f->data.size());
 }
 
 static int memWrite(void *ctx, const void *buf, size_t len)
@@ -54,14 +67,16 @@ static int memWrite(void *ctx, const void *buf, size_t len)
         return -ENOSPC;
     const uint8_t *p = static_cast<const uint8_t *>(buf);
     f->data.insert(f->data.end(), p, p + len);
+    f->written += len;
     return 0;
 }
 
-static int memClose(void *ctx, bool keep)
+static int memClose(void *ctx, const uint8_t how)
 {
     auto *f = static_cast<memFile *>(ctx);
     f->open = false;
-    f->kept = keep;
+    f->kept = (how == FILEXFER_KEEP);
+    f->part = (how == FILEXFER_PAUSE);
     return 0;
 }
 
@@ -97,7 +112,8 @@ struct link {
  * Run a transfer to its end; the clock advances 1 s a step, the sender
  * hears an answer in the same step.
  */
-static void run(filexferTx &tx, filexferRx &rx, link &lk, uint32_t &now,
+template <typename Tx, typename Rx>
+static void run(Tx &tx, Rx &rx, link &lk, uint32_t &now,
                 int maxSteps = 5000)
 {
     uint8_t pkt[FILEXFER_PACKET_MAX];
@@ -329,9 +345,10 @@ TEST_CASE("File transfer receiver refusals", "[filexfer]")
     SECTION("A write error aborts")
     {
         dst.failWrite = true;
-        REQUIRE(filexferRx_packet(&rx, 1, 0, pkt, len, reply, sizeof(reply))
-                > 0);
-        filexferTx_packet(&tx, reply, FILEXFER_HEADER);
+        const size_t first = filexferRx_packet(&rx, 1, 0, pkt, len, reply,
+                                               sizeof(reply));
+        REQUIRE(first > 0);
+        filexferTx_packet(&tx, reply, first);
         len = filexferTx_next(&tx, 0, pkt, sizeof(pkt));
         size_t rlen = filexferRx_packet(&rx, 1, 0, pkt, len, reply,
                                         sizeof(reply));
@@ -362,7 +379,7 @@ TEST_CASE("File transfer receiver refusals", "[filexfer]")
         REQUIRE(rx.state == FILEXFER_IDLE);
     }
 
-    SECTION("An idle transfer is dropped and its file deleted")
+    SECTION("An idle transfer ends and its part is kept")
     {
         REQUIRE(filexferRx_packet(&rx, 1, 0, pkt, len, reply, sizeof(reply))
                 > 0);
@@ -374,6 +391,7 @@ TEST_CASE("File transfer receiver refusals", "[filexfer]")
         REQUIRE(rx.error == -ETIMEDOUT);
         REQUIRE_FALSE(dst.open);
         REQUIRE_FALSE(dst.kept);
+        REQUIRE(dst.part);
     }
 
     SECTION("A size above the limit")
@@ -387,6 +405,9 @@ TEST_CASE("File transfer receiver refusals", "[filexfer]")
         REQUIRE(rx.state == FILEXFER_FAILED);
         REQUIRE_FALSE(dst.open);
     }
+
+    filexferTx_fail(&tx, -ECANCELED);
+    filexferRx_cancel(&rx);
 }
 
 TEST_CASE("File transfer refuses a file above the limit", "[filexfer]")
@@ -476,14 +497,263 @@ TEST_CASE("File transfer confirms the last chunk again", "[filexfer]")
         src.data = pattern(500);
         const auto sent = transfer(rx, src, now);
         REQUIRE(again(sent[0]) > 0);
-        REQUIRE(rx.state == FILEXFER_ACTIVE);
+        REQUIRE(rx.state == FILEXFER_DONE);
+        REQUIRE(dst.written == 500);
     }
     SECTION("A transfer that failed is not confirmed")
     {
         src.data = pattern(500);
         const auto sent = transfer(rx, src, now);
+        now += FILEXFER_IDLE_TIMEOUT_MS;
+        dst.name = "";
         REQUIRE(again(sent[0]) > 0);
+        REQUIRE(rx.state == FILEXFER_ACTIVE);
         filexferRx_cancel(&rx);
         REQUIRE(again(sent.back()) == 0);
     }
+}
+
+/*
+ * A table as the radio exports them: it packs well.
+ */
+static std::vector<uint8_t> table(const size_t n)
+{
+    std::string t = "number,name,mode,rx,tx,power\n";
+
+    for (int i = 1; t.size() < n; i++)
+        t += std::to_string(i) + ",Channel " + std::to_string(i) + ",FM,145."
+           + std::to_string(200 + (i * 7) % 800) + ",145.600,High\n";
+    t.resize(n);
+    return std::vector<uint8_t>(t.begin(), t.end());
+}
+
+static constexpr int BREAK = 1000; ///< Packets lost at once: the link is gone.
+
+TEST_CASE("File transfer packs what gets smaller", "[filexfer]")
+{
+    memFile src, dst;
+    filexferRx rx;
+    uint32_t now = 0;
+    filexferRx_init(&rx, &IO, &dst);
+
+    SECTION("a table in less than half the packets")
+    {
+        src.data = table(20000);
+        REQUIRE(transfer(rx, src, now).size()
+                < filexfer_chunkCount(20000) / 2U);
+    }
+    SECTION("noise in as many as ever")
+    {
+        src.data = pattern(20000);
+        REQUIRE(transfer(rx, src, now).size() == filexfer_chunkCount(20000));
+    }
+    SECTION("both in one file, to the largest")
+    {
+        src.data = pattern(3000);
+        const std::vector<uint8_t> text = table(FILEXFER_SIZE_MAX - 6000);
+        src.data.insert(src.data.end(), text.begin(), text.end());
+        src.data.resize(FILEXFER_SIZE_MAX, 0xFF);
+        transfer(rx, src, now);
+    }
+    REQUIRE(dst.kept);
+    REQUIRE(dst.data == src.data);
+}
+
+TEST_CASE("File transfer survives a bad link when packing", "[filexfer]")
+{
+    memFile src, dst;
+    src.data = table(9000);
+    filexferTx tx;
+    filexferRx rx;
+    uint32_t now = 0;
+    link lk;
+
+    for (int i = 0; i < 200; i++)
+        lk.plan.push_back((i % 5 == 1) ? Fate::Drop :
+                          (i % 7 == 3) ? Fate::Corrupt :
+                          (i % 4 == 2) ? Fate::Twice :
+                                         Fate::Pass);
+    REQUIRE(filexferTx_begin(&tx, &IO, &src, "t.csv", 9000, 3) == 0);
+    filexferRx_init(&rx, &IO, &dst);
+    run(tx, rx, lk, now);
+    REQUIRE(tx.state == FILEXFER_DONE);
+    REQUIRE(dst.data == src.data);
+}
+
+TEST_CASE("File transfer goes on after a break", "[filexfer]")
+{
+    const bool packs = GENERATE(false, true);
+    memFile src, dst;
+    src.data = packs ? table(12000) : pattern(6000);
+    const uint32_t size = (uint32_t)src.data.size();
+    filexferTx tx;
+    filexferRx rx;
+    uint32_t now = 0;
+    link lk;
+
+    // Ten good exchanges, then nothing more
+    REQUIRE(filexferTx_begin(&tx, &IO, &src, "a.bin", size, 3) == 0);
+    filexferRx_init(&rx, &IO, &dst);
+    run(tx, rx, lk, now, 10);
+    filexferTx_fail(&tx, -ETIMEDOUT);
+    const size_t before = dst.written;
+    REQUIRE(before >= 9 * FILEXFER_CHUNK);
+
+    SECTION("asking again at once: the receiver still waits")
+    {
+        REQUIRE(rx.state == FILEXFER_ACTIVE);
+        filexferTx_again(&tx, now, 30000);
+        uint8_t pkt[FILEXFER_PACKET_MAX];
+        REQUIRE(filexferTx_next(&tx, now + 29999, pkt, sizeof(pkt)) == 0);
+        run(tx, rx, lk, now);
+    }
+    SECTION("asking again after the receiver gave up")
+    {
+        now += FILEXFER_IDLE_TIMEOUT_MS;
+        filexferRx_tick(&rx, now);
+        REQUIRE(dst.part);
+        filexferTx_again(&tx, now, 30000);
+        run(tx, rx, lk, now);
+    }
+    SECTION("begun anew by the user, the receiver still waiting")
+    {
+        REQUIRE(filexferTx_begin(&tx, &IO, &src, "a.bin", size, 4) == 0);
+        run(tx, rx, lk, now);
+    }
+    SECTION("the ACK of the end was lost, then asked again")
+    {
+        filexferTx_again(&tx, now, 30000);
+        run(tx, rx, lk, now);
+        REQUIRE(filexferTx_begin(&tx, &IO, &src, "a.bin", size, 5) == 0);
+        run(tx, rx, lk, now);
+        REQUIRE(tx.chunk == 1); // There already: nothing but the start
+    }
+
+    REQUIRE(tx.state == FILEXFER_DONE);
+    REQUIRE(rx.state == FILEXFER_DONE);
+    REQUIRE(dst.kept);
+    REQUIRE(dst.data == src.data);
+    // At most the bytes of a part that are no whole chunk came twice
+    REQUIRE(dst.written < size + FILEXFER_CHUNK);
+}
+
+TEST_CASE("File transfer asks once and ends again", "[filexfer]")
+{
+    memFile src, dst;
+    src.data = pattern(1000);
+    filexferTx tx;
+    filexferRx rx;
+    uint32_t now = 0;
+    link lk;
+
+    lk.plan.assign(BREAK, Fate::Drop);
+    REQUIRE(filexferTx_begin(&tx, &IO, &src, "a.bin", 1000, 3) == 0);
+    filexferRx_init(&rx, &IO, &dst);
+    run(tx, rx, lk, now);
+    const size_t packets = lk.used;
+    REQUIRE(packets == 1 + FILEXFER_RETRIES);
+    filexferTx_again(&tx, now, 30000);
+    run(tx, rx, lk, now);
+    REQUIRE(tx.state == FILEXFER_FAILED);
+    REQUIRE(lk.used == packets + 1);
+}
+
+/*
+ * The first version, and its files.
+ */
+static int oldOpen(void *ctx, const char *name, uint32_t)
+{
+    auto *f = static_cast<memFile *>(ctx);
+    f->name = name;
+    f->data.clear();
+    return 0;
+}
+
+static int oldClose(void *ctx, bool keep)
+{
+    static_cast<memFile *>(ctx)->kept = keep;
+    return 0;
+}
+
+static const v1::filexferIo OLD_IO = { memRead, oldOpen, memWrite, oldClose };
+
+static void exchange(v1::filexferTx &tx, filexferRx &rx, link &lk,
+                     uint32_t &now)
+{
+    uint8_t pkt[FILEXFER_PACKET_MAX];
+    uint8_t reply[FILEXFER_PACKET_MAX];
+
+    while (tx.state == v1::FILEXFER_ACTIVE) {
+        now += 1000;
+        filexferRx_tick(&rx, now);
+        const size_t len = v1::filexferTx_next(&tx, now, pkt, sizeof(pkt));
+        if ((len == 0) || (lk.next() == Fate::Drop))
+            continue;
+        const size_t rlen = filexferRx_packet(&rx, 7, now, pkt, len, reply,
+                                              sizeof(reply));
+        if (rlen > 0)
+            v1::filexferTx_packet(&tx, reply, rlen);
+    }
+}
+
+TEST_CASE("File transfer with a radio of the first version", "[filexfer]")
+{
+    memFile src, dst;
+    src.data = table(5000);
+    uint32_t now = 0;
+    link lk;
+
+    SECTION("it receives")
+    {
+        filexferTx tx;
+        v1::filexferRx rx;
+        uint8_t pkt[FILEXFER_PACKET_MAX];
+        uint8_t reply[FILEXFER_HEADER];
+
+        REQUIRE(filexferTx_begin(&tx, &IO, &src, "t.csv", 5000, 3) == 0);
+        v1::filexferRx_init(&rx, &OLD_IO, &dst);
+        while (tx.state == FILEXFER_ACTIVE) {
+            now += 1000;
+            const size_t len = filexferTx_next(&tx, now, pkt, sizeof(pkt));
+            const size_t rlen = v1::filexferRx_packet(&rx, 7, now, pkt, len,
+                                                      reply, sizeof(reply));
+            filexferTx_packet(&tx, reply, rlen);
+        }
+        REQUIRE(tx.state == FILEXFER_DONE);
+        REQUIRE(rx.state == v1::FILEXFER_DONE);
+        REQUIRE(dst.name == "t.csv");
+    }
+    SECTION("it sends, and begins again after a break")
+    {
+        v1::filexferTx tx;
+        filexferRx rx;
+        filexferRx_init(&rx, &IO, &dst);
+
+        lk.plan.assign(8, Fate::Pass);
+        lk.plan.insert(lk.plan.end(), 6, Fate::Drop);
+        REQUIRE(v1::filexferTx_begin(&tx, &OLD_IO, &src, "t.csv", 5000, 3)
+                == 0);
+        exchange(tx, rx, lk, now);
+        REQUIRE(tx.state == v1::FILEXFER_FAILED);
+
+        const uint32_t pause = GENERATE(1000, 100000);
+        now += pause;
+        REQUIRE(v1::filexferTx_begin(&tx, &OLD_IO, &src, "t.csv", 5000, 4)
+                == 0);
+        exchange(tx, rx, lk, now);
+        REQUIRE(tx.state == v1::FILEXFER_DONE);
+        REQUIRE(rx.state == FILEXFER_DONE);
+        REQUIRE(dst.written == 5000); // Nothing twice
+
+        // And a file that is there
+        now += 100000;
+        REQUIRE(v1::filexferTx_begin(&tx, &OLD_IO, &src, "t.csv", 5000, 5)
+                == 0);
+        exchange(tx, rx, lk, now);
+        REQUIRE(tx.state == v1::FILEXFER_DONE);
+        REQUIRE(dst.written == 5000);
+    }
+
+    REQUIRE(dst.kept);
+    REQUIRE(dst.data == src.data);
 }

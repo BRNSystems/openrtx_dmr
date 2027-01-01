@@ -45,7 +45,7 @@ static int send(const uint8_t *arg, const size_t len, const bool share)
                    xfer_send(path, getLe32(arg), now);
 }
 
-static void status(uint8_t *resp, size_t *respLen)
+static void status(const bool files, uint8_t *resp, size_t *respLen)
 {
     struct xferStatus st;
     xfer_status(&st);
@@ -61,6 +61,16 @@ static void status(uint8_t *resp, size_t *respLen)
     putLe32(resp + 13, st.generation);
     memcpy(resp + HOSTLINK_XFER_STATUS_BYTES, st.name, nameLen);
     *respLen = HOSTLINK_XFER_STATUS_BYTES + nameLen;
+    if (files == false)
+        return;
+
+    uint8_t *more = resp + *respLen;
+    more[0] = '\0';
+    more[1] = st.file;
+    more[2] = st.files;
+    more[3] = st.refused;
+    more[4] = st.waiting ? 1 : 0;
+    *respLen += HOSTLINK_XFER_FILES_BYTES;
 }
 
 static int zoneOut(const uint8_t *arg, const size_t len, uint8_t *resp,
@@ -116,7 +126,7 @@ int hostlink_xferCommand(const uint8_t *arg, const size_t len, uint8_t *resp,
         case HOSTLINK_XFER_SHARE:
             return send(arg + 1, len - 1, true);
         case HOSTLINK_XFER_STATUS:
-            status(resp, respLen);
+            status((len > 1) && (arg[1] == 1), resp, respLen);
             return 0;
         case HOSTLINK_XFER_CANCEL:
             xfer_cancel();

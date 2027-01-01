@@ -199,7 +199,7 @@ static void rxFail(struct fileshareRx *rx, const int err)
 {
     // The file is open once its name is known, in the first block
     if ((rx->state == FILEXFER_ACTIVE) && (rx->name[0] != '\0'))
-        rx->io->close(rx->ctx, false);
+        rx->io->close(rx->ctx, FILEXFER_DROP);
 
     rx->state = FILEXFER_FAILED;
     rx->error = (int16_t)err;
@@ -236,7 +236,13 @@ static int openFile(struct fileshareRx *rx)
     if (filexfer_cleanName(name, raw, nameLen) == 0)
         return -EINVAL;
 
-    const int ret = rx->io->open(rx->ctx, name, rx->size);
+    const struct filexferOffer offer = {
+        .name = name,
+        .size = rx->size,
+        .crc = rx->expect,
+        .whole = true,
+    };
+    const int ret = rx->io->open(rx->ctx, &offer);
     if (ret < 0)
         return ret;
 
@@ -284,7 +290,7 @@ static void takeBlock(struct fileshareRx *rx)
         return;
     }
 
-    const int ret = rx->io->close(rx->ctx, true);
+    const int ret = rx->io->close(rx->ctx, FILEXFER_KEEP);
     rx->state = (ret < 0) ? FILEXFER_FAILED : FILEXFER_DONE;
     rx->error = (int16_t)ret;
 }
