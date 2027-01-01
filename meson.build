@@ -683,6 +683,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/protocols/data/dmr_icmp.c',
              'openrtx/src/core/zone_share.c',
              'openrtx/src/protocols/data/filexfer.c',
+             'openrtx/src/core/lzpack.c',
              'openrtx/src/protocols/data/fileshare.c',
              'openrtx/src/core/erasure.c',
              'openrtx/src/core/bmp.c',
@@ -968,6 +969,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/xfer.c',
                'openrtx/src/core/zone_share.c',
                'openrtx/src/protocols/data/filexfer.c',
+               'openrtx/src/core/lzpack.c',
                'openrtx/src/protocols/data/fileshare.c',
                'openrtx/src/core/erasure.c',
                'openrtx/src/core/bmp.c',
@@ -3064,6 +3066,10 @@ fileshare_test = executable('fileshare_test',
                                       + ['tests/unit/fileshare.cpp'],
                             kwargs  : unit_test_opts)
 
+lzpack_test = executable('lzpack_test',
+                         sources : unit_test_src + ['tests/unit/lzpack.cpp'],
+                         kwargs  : unit_test_opts)
+
 filexfer_test = executable('filexfer_test',
                            sources : unit_test_src + ['tests/unit/filexfer.cpp'],
                            kwargs  : unit_test_opts)
@@ -3428,6 +3434,7 @@ test('Settings Profile Test', profile_test)
 test('Shortcut Test', shortcut_test)
 test('Zone Place Test', zone_place_test)
 test('Codeplug CSV Test', codeplug_csv_test)
+test('Packing Test', lzpack_test)
 test('File Transfer Test', filexfer_test)
 test('Spare pieces', erasure_test)
 test('Files for many radios', fileshare_test)
