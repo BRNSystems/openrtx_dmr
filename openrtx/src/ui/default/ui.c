@@ -446,6 +446,9 @@ const char *const settings_items[] =
 #ifdef CONFIG_DSTAR
     "D-STAR",
 #endif
+#ifdef CONFIG_RX_ALL
+    "All modes",
+#endif
 #ifdef CONFIG_RTTY
     "RTTY",
 #endif
@@ -3374,6 +3377,9 @@ static const struct menuRow menuRows[] = {
 #endif
 #ifdef CONFIG_DSTAR
     { MENU_SETTINGS, SETTINGS_DSTAR, S_DSTAR },
+#endif
+#ifdef CONFIG_RX_ALL
+    { MENU_SETTINGS, SETTINGS_RX_ALL, S_RX_ALL },
 #endif
 #ifdef CONFIG_DMR
     { MENU_SETTINGS, SETTINGS_DMR, S_DMR },
@@ -7121,6 +7127,11 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             state.ui_screen = SETTINGS_DSTAR;
                             break;
 #endif
+#ifdef CONFIG_RX_ALL
+                        case S_RX_ALL:
+                            state.ui_screen = SETTINGS_RX_ALL;
+                            break;
+#endif
 #ifdef CONFIG_SELCALL
                         case S_SELCALL:
                             state.ui_screen = SETTINGS_SELCALL;
@@ -8849,6 +8860,12 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                   ui_dstarSettingsNum, 0, true);
                 break;
 #endif
+#ifdef CONFIG_RX_ALL
+            case SETTINGS_RX_ALL:
+                _ui_digitsListKey(msg, sync_rtx, ui_rxAllSettings,
+                                  ui_rxAllSettingsNum, 0, false);
+                break;
+#endif
 #ifdef CONFIG_SELCALL
             case SETTINGS_SELCALL:
                 _ui_digitsListKey(msg, sync_rtx, ui_selcallSettings,
@@ -9800,6 +9817,12 @@ bool ui_updateGUI()
         case SETTINGS_DSTAR:
             _ui_drawSettingsList(&ui_state, "D-STAR", ui_dstarSettings,
                                  ui_dstarSettingsNum);
+            break;
+#endif
+#ifdef CONFIG_RX_ALL
+        case SETTINGS_RX_ALL:
+            _ui_drawSettingsList(&ui_state, "All modes", ui_rxAllSettings,
+                                 ui_rxAllSettingsNum);
             break;
 #endif
 #ifdef CONFIG_SELCALL

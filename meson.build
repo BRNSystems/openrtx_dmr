@@ -325,6 +325,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_nxdn.c',
                   'openrtx/src/ui/default/ui_dstar.c',
                   'openrtx/src/ui/default/ui_p25.c',
+                  'openrtx/src/ui/default/ui_rx_all.c',
                   'openrtx/src/ui/default/ui_ysf.c',
                   'openrtx/src/ui/default/ui_strings.c']
 

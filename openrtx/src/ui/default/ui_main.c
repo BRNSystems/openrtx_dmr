@@ -277,8 +277,14 @@ bool _ui_drawSquelch(const ui_state_t *ui_state, point_t pos,
 void _ui_drawModeInfo(ui_state_t* ui_state)
 {
     char bw_str[8] = { 0 };
+    uint8_t mode = last_state.channel.mode;
 
-    switch(last_state.channel.mode)
+#ifdef CONFIG_RX_ALL
+    if (_ui_drawRxAllInfo(ui_state, &mode))
+        return;
+#endif
+
+    switch(mode)
     {
         case OPMODE_FM:
 
@@ -352,7 +358,7 @@ void _ui_drawModeInfo(ui_state_t* ui_state)
         {
             #ifdef CONFIG_DMR
             rtxStatus_t rtxStatus = rtx_getCurrentStatus();
-            const char *modeName = (last_state.channel.mode == OPMODE_DMR2)
+            const char *modeName = (mode == OPMODE_DMR2)
                                  ? "DMR2" : "DMR";
 
             if(rtxStatus.dmrRxActive && (rtxStatus.dmrRxSrc != 0))

@@ -124,6 +124,9 @@ enum uiScreen
 #ifdef CONFIG_DSTAR
     SETTINGS_DSTAR,
 #endif
+#ifdef CONFIG_RX_ALL
+    SETTINGS_RX_ALL,
+#endif
 #ifdef CONFIG_SELCALL
     SETTINGS_SELCALL,
 #endif
@@ -344,6 +347,9 @@ enum settingsItems
 #endif
 #ifdef CONFIG_DSTAR
     S_DSTAR,
+#endif
+#ifdef CONFIG_RX_ALL
+    S_RX_ALL,
 #endif
 #ifdef CONFIG_RTTY
     S_RTTY,
@@ -2196,6 +2202,31 @@ extern const uint8_t ui_dstarSettingsNum;
  * being received.
  */
 void _ui_drawDstarInfo(void);
+
+/**
+ * Short name of a mode, as the macro menu and the main screen show it.
+ *
+ * @param mode: enum opmode.
+ * @return its name, "" for a mode without one.
+ */
+const char *_ui_modeName(const uint8_t mode);
+
+/**
+ * Settings > All modes, ui_rx_all.c, drawn by ui_settings_list.c.
+ */
+extern const uint16_t ui_rxAllSettings[];
+extern const uint8_t ui_rxAllSettingsNum;
+
+/**
+ * The line of the main screen while the radio is not in the mode of the
+ * channel, setting rx_all.
+ *
+ * @param ui_state: UI state, for the squelch being set.
+ * @param mode: set to the mode of the call received, whose own line is to be
+ * drawn; left as it is without one.
+ * @return true if the line was drawn.
+ */
+bool _ui_drawRxAllInfo(const ui_state_t *ui_state, uint8_t *mode);
 
 /**
  * Draw the P25 line of the main screen: the call being received.
