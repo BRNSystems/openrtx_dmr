@@ -45,6 +45,13 @@ public:
     void start(const Header &header, const char *text);
 
     /**
+     * Start a transmission whose frames are not made here.
+     *
+     * @param header: as sent, the check included.
+     */
+    void start(const header_t &header);
+
+    /**
      * @param place: 0 to START_BITS - 1.
      * @return a bit of the start.
      */

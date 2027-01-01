@@ -29,12 +29,18 @@ void FrameEncoder::start(const Header &header, const char *text)
 {
     header_t bytes;
     header.build(bytes);
-    Coding::encodeHeader(bytes, headerBits);
+    start(bytes);
 
     const size_t length = strnlen(text, TEXT_LENGTH);
     memset(message, ' ', sizeof(message));
     memcpy(message, text, length);
     hasText = (length != 0);
+}
+
+void FrameEncoder::start(const header_t &header)
+{
+    Coding::encodeHeader(header, headerBits);
+    hasText = false;
     place = 0;
 }
 
