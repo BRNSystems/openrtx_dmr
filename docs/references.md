@@ -8,8 +8,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 The projects studied for the MD-UV390 Plus 10 W work, what each was used for,
 and the rules for using them. Paths are under
-`/home/user/Documents/Programming/others_project/`. Commits are those
-checked out on 2026-12-23.
+`others_project/`, a folder on the user's PC that is not in git. Commits are
+those checked out on 2026-12-23.
 
 ## Rules (clean room)
 

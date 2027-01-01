@@ -12,6 +12,17 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
+- **Handoff (2027-01-01, for a session on another PC):** the rules agreed with
+  the user are in [session-rules.md](docs/progress/session-rules.md). The code
+  is that of 545f5de1; the entry below still holds, with these changes:
+  - The three `TMPDBG` lines are on the branch `dmr-text-debug`, which is not
+    to be merged. The radio runs that build.
+  - `dmrdec.py` and `cmp2.py` are back as `scripts/dmr_iq_decode.py` and
+    `scripts/dmr_spy_compare.py`.
+  - Only with the user's PCs: the radio, the USRP with its recordings and the
+    scripts for replaying (`txrxiq.py`, `b210-run`), the reference projects and
+    the session logs. Without them the DMR fault can only be studied in the
+    code; plan 11c (P, Q, X) and the full check need no radio.
 - **Newest (02:20 on 2027-01-01): stopped in the middle of a fault in DMR text
   reception.** `mduv3x0p` at 545f5de1 + this note, nothing pushed, no helper
   running, no branch or worktree open. The session was shut down at 02:15 during
