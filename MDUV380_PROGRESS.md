@@ -12,7 +12,66 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
 
 ## Resume here
 
-- **Newest (23:35 on 2026-12-31): `mduv3x0p` with digital-modes, settings-save,
+- **Newest (02:20 on 2027-01-01): stopped in the middle of a fault in DMR text
+  reception.** `mduv3x0p` at 545f5de1 + this note, nothing pushed, no helper
+  running, no branch or worktree open. The session was shut down at 02:15 during
+  a test; its hourly report and loop ended with it.
+  - **Uncommitted on purpose: three `trace_event` lines marked `TMPDBG`** in
+    `OpMode_DMR.cpp` and `dmr_UV3x0.cpp`. The radio runs this build. Remove
+    them before the next commit of code, then flash.
+  - **The open fault:** an encrypted DMR text (header + 9 blocks, replayed from
+    the USRP at 433.5 MHz) is never shown. The 6th burst of the packet, 300 ms
+    after the header, comes out of the HR_C6000 with 28 to 49 wrong bits, other
+    ones each time, yet the chip reports its CRC as good (`rxCrcOk`).
+    - Not the signal: the SDR decodes the same recording without errors, and a
+      shift of -900 to +900 Hz changes nothing.
+    - Not the content: with bursts 6 and 8 swapped, or all 9 blocks the same, it
+      is still the 6th burst that breaks.
+    - Not our decoder: `dmr_data.c` and `dmr_sms.c` on the PC read the text from
+      the right bytes. Not the replay protection (`/keys/state.csv` removed).
+    - `msg_notice=0 msg_sound=0` does not help.
+    - A file transfer (`xf`) replayed in the same build did arrive whole.
+    - Not known: whether it is new since the merges of tonight, whether the
+      own ID matters (the test that was cut off; no result), whether plain text
+      of the same length breaks too.
+    - Next: replay `en` with `dmr_id=2310001` and with 2319999 while
+      `rtxctl.py spy` runs, compare with `xf`; then look for what the firmware
+      does to the chip about 300 ms after a header; then try 7d62be05.
+    - Recordings: `openrtx-usrp/` on the USRP PC, `en.npy` (the text),
+      `en_sw`, `en_all5`, `en_all7`, `xf.npy`; `shift.py` is there too.
+  - **The full check has to run again.** After the last three merges the
+    recorder test failed under load; 545f5de1 fixes that and `recorder_send`
+    passes, but the whole check has not run since.
+  - Merged since 23:35: reports-profiles, flash-diet (77.7 KB freed),
+    aprs-twist, comfort, leftovers, message-notice, mesh-air, large-modes (ALL
+    mode, hotspot), color-code, packet-map, safety-transfer. All are in git log.
+  - On the air OK: tone search (100 Hz), private DMR calls, talker alias with
+    position, TX timer, all roger beeps, tone tail (120 and 180 degrees), APRS
+    message with acknowledgement, FX.25 and IL2P, call alert and radio check
+    with answers, file transfer by DMR, a mesh message received, KISS both ways,
+    any colour code in simplex, ALL mode for DMR, M17 and Fusion.
+  - Encrypted DMR text: sent encrypted (no clear text in it); receiving is the
+    fault above. Sending a recording: not tried yet.
+  - Channel "TEST ISM" is receive-only: use the VFO for tests that answer.
+  - Still to try on the air: DG-ID, repeater, sending a recording, parrot,
+    remote status, `tx_own` when dark, converter, roaming, missed calls,
+    standby, browser by radio, noise squelch, FleetSync RX, OOK send, DCS tone
+    search, NXDN 9600 TX, and the new batches: safe power on, power off when
+    idle, night theme, boot picture, satellite page outdoors, offline map,
+    scope, direction tone, packet map, 4800 baud packet, hotspot, transfer that
+    goes on after a break, Fusion recordings, receive-only lock.
+  - After that, plan 11c: P, Q, X; then the last step (outdated places).
+  - **Restore the radio when the tests are over:** `net_air=0 dmr_ping_reply=0
+    net_shell=0 net_air_share=2 gateway=0 parrot=0 aprs_ack=0 same_rx=0
+    usb_sound=1 dmr_radio_check_reply=0 dmr_call_alert_ack=0 tx_own=0
+    tx_in_menus=0 ui.display_timer=6`, tones of side B off; then `mode fm;
+    freq 430; bandwidth 25; power 1000; dual a`. Side A has to show FM
+    157.525 MHz, 12.5 kHz, 1 mW. Keep `dmr_id=2319999 script_tx_share=2`.
+  - The test scripts `S/...` named below were in /tmp and are **lost** (`play.sh`,
+    `dmrdec.py`, `quick.sh`, `home.sh`, `cmp2.py`, ...). Their text is in the
+    session log `c34f8ecd-0dca-4162-a2fa-f510e2e390f3.jsonl` of
+    `~/.claude/projects/`. Put the ones needed again into `scripts/`.
+- **Before (23:35 on 2026-12-31): `mduv3x0p` with digital-modes, settings-save,
   companion-update, fixed-position, demo-files, more-receivers**, flashed;
   nothing pushed.
   - The voice encoder of DMR and Fusion had a wrong table: fixed, DMR measured.
