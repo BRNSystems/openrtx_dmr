@@ -1792,8 +1792,8 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
           "2 lines|1 line"),
     [SETTING_FILE_RETRY] =
         H(XF "After a break",
-          "When the other radio is no longer heard while a file is sent, ask it "
-          "again twice a minute for this long, and go on where it stopped. "
+          "When the other radio is no longer heard while a file is sent, ask "
+          "it again every 40 s for this long, and go on where it stopped. "
           "TRANSMITS by itself meanwhile.",
           "Stop|5 min|15 min|60 min"),
     [SETTING_NET_SHELL] =

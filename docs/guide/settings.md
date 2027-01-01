@@ -459,7 +459,7 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 |---|---|---|---|---|---|
 | File receive | `file_rx` | radio | 0 = Off<br>1 = On | 0 = Off | On: files sent to this radio's DMR ID are saved in /inbox, and the radio answers each chunk, which transmits. Files sent to a talkgroup are saved too, without an answer. Off: it never answers. |
 | Group spare | `share_spare` | radio | 0 = 25 %<br>1 = 50 %<br>2 = 100 % | 1 = 50 % | How much more is sent with a file for a talkgroup, for the radios to replace what they miss, as none can ask for it again. More takes longer. |
-| After a break | `file_retry` | radio | 0 = Stop<br>1 = 5 min<br>2 = 15 min<br>3 = 60 min | 0 = Stop | When the other radio is no longer heard while a file is sent, ask it again twice a minute for this long, and go on where it stopped. TRANSMITS by itself meanwhile. |
+| After a break | `file_retry` | radio | 0 = Stop<br>1 = 5 min<br>2 = 15 min<br>3 = 60 min | 0 = Stop | When the other radio is no longer heard while a file is sent, ask it again every 40 s for this long, and go on where it stopped. TRANSMITS by itself meanwhile. |
 
 ## Tools > Scripts > Settings
 
