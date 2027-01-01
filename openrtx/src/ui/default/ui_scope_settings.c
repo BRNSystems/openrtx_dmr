@@ -31,6 +31,9 @@ static const char *items[] = {
 #ifdef CONFIG_FOX_HUNT
     "Fox beep",   "Fox pitch",  "Fox volume", "Fox top",   "Fox period",
 #endif
+#ifdef CONFIG_FOX_EAR
+    "Fox direction",
+#endif
 #ifdef CONFIG_FOX_HISTORY
     "Fox history", "Fox log",
 #endif
@@ -117,6 +120,10 @@ static uint8_t valueOf(const settings_t *s, const uint8_t item)
         case SC_FOX_PERIOD:
             return s->foxPeriod;
 #endif
+#ifdef CONFIG_FOX_EAR
+        case SC_FOX_EAR:
+            return s->foxEar;
+#endif
 #ifdef CONFIG_FOX_HISTORY
         case SC_FOX_HISTORY:
             return s->foxHistory;
@@ -178,6 +185,11 @@ static void setValue(settings_t *s, const uint8_t item, const uint8_t value)
             break;
         case SC_FOX_PERIOD:
             s->foxPeriod = value;
+            break;
+#endif
+#ifdef CONFIG_FOX_EAR
+        case SC_FOX_EAR:
+            s->foxEar = value;
             break;
 #endif
 #ifdef CONFIG_FOX_HISTORY
@@ -281,6 +293,9 @@ static void printFox(char *buf, const uint8_t max_len, const uint8_t item,
     uint16_t high;
 
     switch (item) {
+#ifdef CONFIG_FOX_EAR
+        case SC_FOX_EAR:
+#endif
         case SC_FOX_BEEP:
             printOnOff(buf, max_len, value, "Off", "On");
             break;

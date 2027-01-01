@@ -450,6 +450,14 @@ static const char *const NAMES[] = {
     "rx_all_hold",
     "rx_all_fm",
     "hotspot_tx",
+    "tx_lock",
+    "auto_tx_minute",
+    "auto_tx_hour",
+    "pocsag_copies",
+    "aprs_4800",
+    "sat_picture",
+    "fox_ear",
+    "net_edit",
 };
 
 static bool isNumber(const struct settingInfo *info)

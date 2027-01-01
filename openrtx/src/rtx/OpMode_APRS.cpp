@@ -14,6 +14,7 @@
 #include <cstring>
 #include <new>
 
+#include "core/auto_tx.h"
 #include "core/game_link.h"
 #include "core/hostlink_kiss.h"
 #include "core/gps.h"
@@ -24,6 +25,30 @@
 #include "protocols/data/aprs.h"
 #include "protocols/data/fx25.h"
 #include "protocols/data/il2p.h"
+
+#ifdef CONFIG_PACKET_FAST
+#ifndef CONFIG_POCSAG_TX_AMPLITUDE
+#define CONFIG_POCSAG_TX_AMPLITUDE 12000
+#endif
+
+#ifndef CONFIG_POCSAG_TX_INVERTED
+#define CONFIG_POCSAG_TX_INVERTED 0
+#endif
+
+#ifndef CONFIG_POCSAG_TX_COMP_GAIN
+#define CONFIG_POCSAG_TX_COMP_GAIN 0
+#endif
+
+#ifndef CONFIG_POCSAG_TX_COMP_TAU_US
+#define CONFIG_POCSAG_TX_COMP_TAU_US 0
+#endif
+
+static constexpr uint16_t FAST_BAUD = Il2pReceiver::BAUD;
+static constexpr size_t FAST_PREAMBLE = 150U;    ///< Bytes, 250 ms.
+static constexpr uint8_t FAST_EDGE_SAMPLES = 6U; ///< Of the 10 of a bit.
+/// The POCSAG one gives 4400 Hz of deviation, this 2400 Hz.
+static constexpr int16_t FAST_AMPLITUDE = CONFIG_POCSAG_TX_AMPLITUDE * 6 / 11;
+#endif
 
 OpMode_APRS::OpMode_APRS()
     : frameBits(0U)
@@ -65,8 +90,7 @@ void OpMode_APRS::enable()
     aprsAuto_enter(&automatic, (uint32_t)getTick());
 #endif
 #ifdef CONFIG_DATA_RX
-    // Held for the whole mode session; without it the mode only transmits
-    decoder.reset(new (std::nothrow) struct ax25_afsk_decoder);
+    newDecoder();
 #endif
 }
 
@@ -77,7 +101,7 @@ void OpMode_APRS::disable()
     msgDelivery_stop(&delivery);
 #ifdef CONFIG_DATA_RX
     stopRx();
-    decoder.reset();
+    dropDecoder();
 #endif
     radio_disableRtx();
     rtx_ledOff(RED);
@@ -269,6 +293,67 @@ void OpMode_APRS::wrapIl2p()
     frameBits = total * 8U;
 }
 
+#ifdef CONFIG_PACKET_FAST
+bool OpMode_APRS::startFast()
+{
+    constexpr size_t CAPACITY = FAST_PREAMBLE + IL2P_PACKET_MAX + 1U;
+    constexpr size_t BODY_CAPACITY = AX25_MAX_BODY + AX25_FCS_BYTES;
+
+    auto body = std::make_unique<uint8_t[]>(BODY_CAPACITY);
+    const size_t bodyLength = ax25_unpack(
+        frame.get() + TX_PREAMBLE_FLAGS,
+        AX25_FRAME_CAPACITY - TX_PREAMBLE_FLAGS,
+        frameBits - (TX_PREAMBLE_FLAGS * 8U), body.get(), BODY_CAPACITY);
+
+    // Alternating bits before the packet and for a byte after it
+    frame = std::make_unique<uint8_t[]>(CAPACITY);
+    memset(frame.get(), 0xaa, CAPACITY);
+    const int length = il2p_encode(body.get(), bodyLength,
+                                   frame.get() + FAST_PREAMBLE,
+                                   IL2P_PACKET_MAX);
+    if (length < 0)
+        return false;
+
+    // A 1 is the higher frequency, in the POCSAG modulator the lower one
+    fastModulator.reset(new (std::nothrow) struct pocsag_modulator);
+    if (!fastModulator
+        || !pocsag_modulator_init(fastModulator.get(), frame.get(),
+                                  FAST_PREAMBLE + (size_t)length + 1U,
+                                  TX_SAMPLE_RATE, FAST_BAUD, FAST_AMPLITUDE,
+                                  !CONFIG_POCSAG_TX_INVERTED))
+        return false;
+
+    pocsag_modulator_setSlope(fastModulator.get(), FAST_EDGE_SAMPLES);
+    pocsag_modulator_set_compensation(fastModulator.get(),
+                                      CONFIG_POCSAG_TX_COMP_GAIN,
+                                      CONFIG_POCSAG_TX_COMP_TAU_US);
+    return true;
+}
+#endif
+
+bool OpMode_APRS::startModulator()
+{
+#ifdef CONFIG_PACKET_FAST
+    fastModulator.reset();
+    if (state.settings.aprs4800)
+        return startFast();
+#endif
+    addErrorCorrection();
+
+    return ax25_modulator_init(&modulator, frame.get(), AX25_FRAME_CAPACITY,
+                               frameBits, TX_SAMPLE_RATE, 10000U);
+}
+
+size_t OpMode_APRS::modulate(stream_sample_t *output)
+{
+#ifdef CONFIG_PACKET_FAST
+    if (fastModulator)
+        return pocsag_modulator_generate(fastModulator.get(), output,
+                                         TX_BLOCK_SAMPLES);
+#endif
+    return ax25_modulator_generate(&modulator, output, TX_BLOCK_SAMPLES);
+}
+
 void OpMode_APRS::addErrorCorrection()
 {
     switch (state.settings.aprsFec) {
@@ -288,10 +373,7 @@ bool OpMode_APRS::transmitFrame()
 #ifdef CONFIG_DATA_RX
     stopRx();
 #endif
-    addErrorCorrection();
-
-    if (!ax25_modulator_init(&modulator, frame.get(), AX25_FRAME_CAPACITY,
-                             frameBits, TX_SAMPLE_RATE, 10000U)) {
+    if (!startModulator()) {
         frame.reset();
         return false;
     }
@@ -347,8 +429,7 @@ void OpMode_APRS::updateTx(rtxStatus_t *const status)
         return;
     }
 
-    const size_t generated = ax25_modulator_generate(&modulator, idleBuffer,
-                                                     TX_BLOCK_SAMPLES);
+    const size_t generated = modulate(idleBuffer);
     if (generated < TX_BLOCK_SAMPLES) {
         memset(idleBuffer + generated, 0,
                (TX_BLOCK_SAMPLES - generated) * sizeof(stream_sample_t));
@@ -442,9 +523,11 @@ void OpMode_APRS::sendAutomatic(rtxStatus_t *const status)
     struct aprsAutoWant want = {};
     aprsBeacon_settings(&s, &want.plan, &want.text);
     aprsBeacon_fix(&state.gps_data, &s, &want.fix);
-    if (blocked)
+    const bool mayAgain = autoTx_left(now);
+    if (blocked || !mayAgain)
         want.plan = {};
-    want.ack = (s.aprsAck != 0) && !rtx_replyDisabled(status, false);
+    want.ack = (s.aprsAck != 0) && mayAgain
+            && !rtx_replyDisabled(status, false);
     want.sos = state.aprsSos && !blocked;
     want.away = (status->aprsAway != 0);
     const enum aprsAutoTask task = aprsAuto_next(&automatic, &want,
@@ -460,6 +543,8 @@ void OpMode_APRS::sendAutomatic(rtxStatus_t *const status)
     if (startInformation(&path, information, length)) {
         replyTx = (task == APRS_AUTO_ACK);
         beaconTx = (task == APRS_AUTO_BEACON);
+        if (task != APRS_AUTO_SOS)
+            autoTx_count(now);
         status->opStatus = TX;
     }
 }
@@ -563,6 +648,9 @@ void OpMode_APRS::stopTx()
         radio_disableRtx();
 
     sampleBuffer.reset();
+#ifdef CONFIG_PACKET_FAST
+    fastModulator.reset();
+#endif
     frame.reset();
     frameBits = 0U;
     txRunning = false;
@@ -574,12 +662,62 @@ void OpMode_APRS::stopTx()
 }
 
 #ifdef CONFIG_DATA_RX
+/*
+ * Memory of the decoder for the speed set, held for the whole mode session.
+ * Without it the mode only transmits.
+ */
+void OpMode_APRS::newDecoder()
+{
+    dropDecoder();
+#ifdef CONFIG_PACKET_FAST
+    rxFast = state.settings.aprs4800;
+    if (rxFast) {
+        fastReceiver.reset(new (std::nothrow) Il2pReceiver);
+        return;
+    }
+#endif
+    decoder.reset(new (std::nothrow) struct ax25_afsk_decoder);
+}
+
+void OpMode_APRS::dropDecoder()
+{
+    decoder.reset();
+#ifdef CONFIG_PACKET_FAST
+    fastReceiver.reset();
+#endif
+}
+
+bool OpMode_APRS::startDecoder()
+{
+#ifdef CONFIG_PACKET_FAST
+    if (rxFast)
+        return fastReceiver != nullptr;
+#endif
+    return decoder && ax25_afsk_decoder_init(decoder.get(), 24000U);
+}
+
+bool OpMode_APRS::decode(const dataBlock_t &block,
+                         struct ax25_address *destination,
+                         struct ax25_address *source, struct ax25_path *path,
+                         uint8_t *information, const size_t capacity,
+                         size_t *length)
+{
+#ifdef CONFIG_PACKET_FAST
+    if (rxFast)
+        return fastReceiver->update(block.data, block.len)
+            && ax25_parse_ui(fastReceiver->data(), fastReceiver->length(),
+                             destination, source, path, information, capacity,
+                             length);
+#endif
+    return ax25_afsk_decoder_process(decoder.get(), block.data, block.len,
+                                     destination, source, path, information,
+                                     capacity, length);
+}
+
 bool OpMode_APRS::startRx()
 {
     if (rxStream >= 0)
         return true;
-    if (!decoder)
-        return false;
 
     constexpr size_t RX_BLOCK_SAMPLES = 480U;
     rxPath = audioPath_request(SOURCE_RTX, SINK_MCU, PRIO_RX);
@@ -588,7 +726,7 @@ bool OpMode_APRS::startRx()
 
     rxBuffer = std::make_unique<stream_sample_t[]>(2U * RX_BLOCK_SAMPLES);
     memset(rxBuffer.get(), 0, 2U * RX_BLOCK_SAMPLES * sizeof(stream_sample_t));
-    if (!ax25_afsk_decoder_init(decoder.get(), 24000U)) {
+    if (!startDecoder()) {
         audioPath_release(rxPath);
         rxPath = -1;
         rxBuffer.reset();
@@ -644,11 +782,18 @@ static bool __attribute__((noinline)) isOwnCall(const char *addressee)
 static bool __attribute__((noinline)) mayDigipeat(const rtxStatus_t *status)
 {
     return !rtx_ownTxDisabled(status, false) && !status->pttLocked
-        && (state.settings.aprsDigi != APRS_DIGI_OFF);
+        && (state.settings.aprsDigi != APRS_DIGI_OFF)
+        && autoTx_left((uint32_t)getTick());
 }
 
 void OpMode_APRS::updateRx(rtxStatus_t *const status)
 {
+#ifdef CONFIG_PACKET_FAST
+    if (rxFast != (state.settings.aprs4800 != 0)) {
+        stopRx();
+        newDecoder();
+    }
+#endif
     if ((rxStream < 0) && !startRx())
         return;
 
@@ -661,9 +806,8 @@ void OpMode_APRS::updateRx(rtxStatus_t *const status)
     struct ax25_path path = {};
     uint8_t information[APRS_POSITION_MAX_LENGTH + 1U];
     size_t informationLength = 0U;
-    if (!ax25_afsk_decoder_process(decoder.get(), block.data, block.len,
-                                   &destination, &source, &path, information,
-                                   sizeof(information), &informationLength))
+    if (!decode(block, &destination, &source, &path, information,
+                sizeof(information), &informationLength))
         return;
 
     hostlink_kissRx(&destination, &source, &path, information,
@@ -768,8 +912,10 @@ void OpMode_APRS::digipeat(rtxStatus_t *const status,
     }
 
     frameBits += TX_PREAMBLE_FLAGS * 8U;
-    if (transmitFrame())
+    if (transmitFrame()) {
+        autoTx_count(now);
         status->opStatus = TX;
+    }
 }
 
 bool OpMode_APRS::receiveAck(rtxStatus_t *const status,

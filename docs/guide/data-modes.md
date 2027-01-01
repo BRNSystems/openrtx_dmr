@@ -70,6 +70,10 @@ Frequencies differ by region, for example 144.800 MHz in Europe.
 - Packets with error correction, FX.25 and IL2P, are always received. **Settings >
   APRS > Error correction** sends them: *For all* is FX.25, which old receivers
   read as plain packets; *Short* is IL2P, only for receivers that have it.
+- **Settings > APRS > Speed**, with the audio modification: *4800 baud* is four
+  times as fast, always with error correction (IL2P as FSK). All stations of the
+  link have to use it, and normal APRS is not heard meanwhile. Choose a free
+  channel of 12.5 kHz, not the APRS frequency.
 - **Settings > APRS > Digipeater**: Off, Fill-in or WIDE. A digipeater
   transmits by itself for others. Ask the operators in your area first.
 - APRS programs on a PC can use the radio as a modem. See
@@ -144,11 +148,14 @@ Pager messages at 512, 1200 or 2400 baud.
 | Pagers | which pagers to receive: POCSAG, FLEX or both |
 | RIC filter | show all pages, or only those of listed numbers |
 | Save pages | keep received pages in `/pocsag/pages.csv` |
+| Merge copies | a page sent again within this time is one page |
 | TX shift | correction of the transmit frequency. Leave it as delivered |
 
 The list is the file `/pocsag/rics.csv` with the columns `ric,name`, up to 32
 lines. The names are then shown instead of the numbers. **Received** shows the
-last pages. Reading pages that are not for you is restricted in many countries.
+last pages, and `x3` behind the time says that one was heard three times: of the
+copies the best is kept, and it is a message once, or again when a later copy
+completes the text. Reading pages that are not for you is restricted in many countries.
 
 With the modification the mode also receives **FLEX**, the later pager system, at
 all of its speeds, which it finds by itself. Set the channel to 25 kHz. Each page is

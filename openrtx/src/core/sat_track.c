@@ -67,8 +67,17 @@ bool satTrack_getStatus(struct satTrackStatus *status)
     return true;
 }
 
+int32_t satTrack_pictureStep(const uint8_t picture)
+{
+    static const int32_t steps[SAT_PICTURE_NUM] = { SAT_DOPPLER_STEP_HZ, 1000,
+                                                    2000, INT32_MAX };
+
+    return steps[picture % SAT_PICTURE_NUM];
+}
+
 bool satTrack_update(const uint32_t now, const struct satObserver *observer,
-                     const uint32_t frequency, const uint8_t mode)
+                     const uint32_t frequency, const uint8_t mode,
+                     const int32_t step)
 {
     if ((track == NULL) || (now == track->time))
         return false;
@@ -89,7 +98,7 @@ bool satTrack_update(const uint32_t now, const struct satObserver *observer,
     const bool wanted = (mode != SAT_DOPPLER_OFF) && (look->elevation >= 0.0f);
     const float rate = wanted ? look->rate : 0.0f;
     const int32_t change = satPass_doppler(frequency, rate - track->rate);
-    if ((mode == track->mode) && (abs(change) < SAT_DOPPLER_STEP_HZ))
+    if ((mode == track->mode) && (abs(change) < step))
         return false;
 
     track->mode = mode;

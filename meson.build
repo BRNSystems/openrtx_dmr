@@ -175,6 +175,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/data/flex.c',
                'openrtx/src/protocols/data/FlexReceiver.cpp',
                'openrtx/src/protocols/data/Rs41Demodulator.cpp',
+               'openrtx/src/protocols/data/Il2pReceiver.cpp',
                'openrtx/src/core/reed_solomon.c',
                'openrtx/src/protocols/data/aprs.c',
                'openrtx/src/protocols/data/cw.c',
@@ -286,6 +287,7 @@ ui_src_default = ['openrtx/src/ui/default/ui.c',
                   'openrtx/src/ui/default/ui_field.c',
                   'openrtx/src/ui/default/ui_satellites.c',
                   'openrtx/src/ui/default/ui_radar.c',
+                  'openrtx/src/ui/default/ui_map.c',
                   'openrtx/src/ui/default/ui_place.c',
                   'openrtx/src/ui/default/ui_spectrum.c',
                   'openrtx/src/ui/default/ui_qr.c',
@@ -650,6 +652,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/net_action.c',
              'openrtx/src/core/http_pages.c',
              'openrtx/src/core/http_script.c',
+             'openrtx/src/core/http_edit.c',
              'openrtx/src/core/http_guests.c',
              'openrtx/src/core/http_heard.c',
              'openrtx/src/core/http_signal.c',
@@ -739,6 +742,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/sat_list.c',
              'openrtx/src/core/sat_track.c',
              'openrtx/src/core/radar.c',
+             'openrtx/src/core/map.c',
              'openrtx/src/core/audio_spectrum.c',
              'openrtx/src/core/qr.c',
              'openrtx/src/core/fox_history.c',
@@ -755,6 +759,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/parrot.c',
              'openrtx/src/core/relay_tx.c',
              'openrtx/src/core/hotspot.c',
+             'openrtx/src/core/auto_tx.c',
              'openrtx/src/core/sha1.c',
              'openrtx/src/core/totp.c',
              'openrtx/src/core/tune_target.c',
@@ -903,6 +908,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/net_action.c',
                'openrtx/src/core/http_pages.c',
                'openrtx/src/core/http_script.c',
+               'openrtx/src/core/http_edit.c',
                'openrtx/src/core/http_guests.c',
                'openrtx/src/core/http_heard.c',
                'openrtx/src/core/http_signal.c',
@@ -1019,6 +1025,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/sat_list.c',
                'openrtx/src/core/sat_track.c',
                'openrtx/src/core/radar.c',
+               'openrtx/src/core/map.c',
                'openrtx/src/core/audio_spectrum.c',
                'openrtx/src/core/qr.c',
                'openrtx/src/core/fox_history.c',
@@ -1035,6 +1042,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/parrot.c',
                'openrtx/src/core/relay_tx.c',
                'openrtx/src/core/hotspot.c',
+               'openrtx/src/core/auto_tx.c',
                'openrtx/src/core/sha1.c',
                'openrtx/src/core/totp.c',
                'openrtx/src/core/tune_target.c',
@@ -2174,6 +2182,10 @@ aprs_fec_test = executable('aprs_fec_test',
                            sources : unit_test_src + ['tests/unit/aprs_fec.cpp'],
                            kwargs  : unit_test_opts)
 
+il2p_receiver_test = executable('il2p_receiver_test',
+                                sources : unit_test_src + ['tests/unit/il2p_receiver.cpp'],
+                                kwargs  : unit_test_opts)
+
 rs41_test = executable('rs41_test',
                        sources : unit_test_src + ['tests/unit/rs41.cpp'],
                        kwargs  : unit_test_opts)
@@ -2222,6 +2234,10 @@ aprs_digi_test = executable('aprs_digi_test',
 tone_tail_test = executable('tone_tail_test',
                             sources : unit_test_src + ['tests/unit/tone_tail.cpp'],
                             kwargs  : unit_test_opts)
+
+auto_tx_test = executable('auto_tx_test',
+                          sources : unit_test_src + ['tests/unit/auto_tx.cpp'],
+                          kwargs  : unit_test_opts)
 
 lone_worker_test = executable('lone_worker_test',
                               sources : unit_test_src + ['tests/unit/lone_worker.cpp'],
@@ -2324,7 +2340,8 @@ m17_net_test = executable('m17_net_test',
 
 # Data modes are off on Linux: this test builds the tree with APRS RX on
 opmode_heap_def = ['-DCONFIG_APRS', '-DCONFIG_APRS_AUTO', '-DCONFIG_DATA_RX',
-                   '-DCONFIG_RTTY', '-DCONFIG_POCSAG', '-DCONFIG_SONDE']
+                   '-DCONFIG_RTTY', '-DCONFIG_POCSAG', '-DCONFIG_SONDE',
+                   '-DCONFIG_PACKET_FAST']
 opmode_heap_test = executable('opmode_heap_test',
                               sources             : unit_test_core_src + ['tests/unit/opmode_heap.cpp'],
                               c_args              : linux_c_args + opmode_heap_def,
@@ -2392,6 +2409,10 @@ satellites_test = executable('satellites_test',
                              sources : unit_test_src + ['tests/unit/satellites.cpp'],
                              kwargs  : unit_test_opts)
 
+map_test = executable('map_test',
+                      sources : unit_test_src + ['tests/unit/map.cpp'],
+                      kwargs  : unit_test_opts)
+
 radar_test = executable('radar_test',
                         sources : unit_test_src + ['tests/unit/radar.cpp'],
                         kwargs  : unit_test_opts)
@@ -2438,6 +2459,7 @@ missed_calls_test = executable('missed_calls_test',
 
 # What relays by itself, with the radio of tests/unit/relay_radio.hpp and DMR
 relay_test_src = ['openrtx/src/core/relay_tx.c',
+                  'openrtx/src/core/auto_tx.c',
                   'openrtx/src/core/script_guard.c',
                   'openrtx/src/core/settings_default.c',
                   'openrtx/src/core/settings_table.c',
@@ -3343,6 +3365,7 @@ test('DMR Voice Golay Test', ambe_golay_test)
 test('AMBE voice', ambe_voice_test)
 test('Reed-Solomon Test', reed_solomon_test)
 test('FX.25 and IL2P Test', aprs_fec_test)
+test('Packet at 4800 baud', il2p_receiver_test)
 test('Radiosonde RS41 Test', rs41_test)
 test('Marine DSC and ATIS Test', dsc_test)
 test('406 MHz Beacon Test', beacon406_test, timeout : 120) # ~27 s
@@ -3360,6 +3383,7 @@ test('UI Menu Help', ui_menu_help_test)
 test('Crash Event', crash_event_test)
 test('Data heard', data_heard_test)
 test('Lone worker timer', lone_worker_test)
+test('Automatic TX limit', auto_tx_test)
 test('Tone tail',            tone_tail_test)
 test('DMR roaming',          dmr_roam_test)
 test('Message delivery',     msg_delivery_test)
@@ -3466,6 +3490,7 @@ test('OOK Presets Test', ook_presets_test)
 test('Waypoints Test', waypoints_test)
 test('Decimal Number Test', parse_decimal_test)
 test('Satellites Test', satellites_test)
+test('Map Test', map_test)
 test('Radar Test', radar_test)
 test('Audio Spectrum Test', audio_spectrum_test)
 test('QR Code Test', qr_test)

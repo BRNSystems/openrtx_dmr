@@ -131,7 +131,7 @@ void http_putUrl(struct httpText *t, const char *text)
  * Reading
  */
 
-static int hexValue(const char ch)
+int http_hexDigit(const char ch)
 {
     if ((ch >= '0') && (ch <= '9'))
         return ch - '0';
@@ -154,8 +154,8 @@ int http_decode(char *out, const size_t size, const char *in, const size_t len,
         if (ch == '%') {
             if ((len - i) < 3)
                 return -EINVAL;
-            const int high = hexValue(in[i + 1]);
-            const int low = hexValue(in[i + 2]);
+            const int high = http_hexDigit(in[i + 1]);
+            const int low = http_hexDigit(in[i + 2]);
             if ((high < 0) || (low < 0))
                 return -EINVAL;
             ch = (high << 4) | low;

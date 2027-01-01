@@ -74,6 +74,8 @@ static const char *const harmless[] = {
     "gpx_log",
     "utc_offset",
     "pocsag_save",
+    "pocsag_copies",
+    "aprs_4800",
     "pocsag_ric_filter",
     "sstv_speaker",
     "sstv_save",
@@ -85,6 +87,7 @@ static const char *const harmless[] = {
     "rec_",
     "audio_rate",
     "radar_",
+    "sat_picture",
     "schedule_alert",
     "cw_train_",
     "over_report",
@@ -109,9 +112,9 @@ static const char *const notHarmless[] = { "_tx", "ptt" };
 
 /// Limits, and who transmits: the value as delivered may be the looser one.
 static const char *const limits[] = {
-    "tx_",           "lock_ptt",  "fm_admit", "dmr_admit",
+    "tx_",           "auto_tx_",  "lock_ptt",  "fm_admit", "dmr_admit",
     "m17_busy_wait", "parrot_id", "relay_",   "script_tx",
-    "net_write",     "net_air_",  "callsign", "dmr_id",
+    "net_write",     "net_edit",  "net_air_",  "callsign", "dmr_id",
 };
 
 static const char head[] =

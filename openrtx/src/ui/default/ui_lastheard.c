@@ -256,7 +256,7 @@ static void runAction(ui_state_t *ui_state, bool *sync_rtx)
             return;
 #ifdef CONFIG_DMR
         case STATION_ALERT:
-            if (state.channel.rx_only) {
+            if (state_rxOnly()) {
                 act.message = "Channel is RX only";
                 return;
             }

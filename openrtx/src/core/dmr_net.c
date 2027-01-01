@@ -5,6 +5,7 @@
  */
 
 #include "hwconfig.h"
+#include "core/auto_tx.h"
 #include "core/dmr_net.h"
 #include "core/converter.h"
 #include "core/net_air.h"
@@ -138,7 +139,7 @@ int dmrNet_check(void)
     if ((state.settings.dmr_id == 0) || (state.settings.dmr_id > STATION_MAX))
         return -EADDRNOTAVAIL;
 
-    return (state.channel.rx_only || state.txDisable
+    return (state_rxOnly() || state.txDisable
             || converter_txBlocked(&state.settings)) ?
                -EPERM :
                0;
@@ -297,7 +298,9 @@ bool dmrNet_takeTx(struct dmrDataPacket *pkt, const uint32_t ownId,
         taken = false;
     } else if (reply != NULL) {
         // The time on the air is limited: then there is no answer
-        taken = REPLY_ALLOWED(now);
+        taken = autoTx_left(now) && REPLY_ALLOWED(now);
+        if (taken)
+            autoTx_count(now);
         *pkt = reply->pkt;
         pkt->reply = true;
         free(reply);

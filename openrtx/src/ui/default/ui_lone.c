@@ -80,7 +80,7 @@ static const char *problem(void)
 
     if (s->loneAlarm == LONE_ALARM_SOUND)
         return NULL;
-    if (state.channel.rx_only)
+    if (state_rxOnly())
         return "Receive only";
 
     if (s->loneAlarm == LONE_ALARM_DMR) {

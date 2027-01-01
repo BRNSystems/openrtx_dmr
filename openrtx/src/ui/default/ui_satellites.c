@@ -18,6 +18,9 @@
 #include "interfaces/delays.h"
 #include "interfaces/platform.h"
 #include "rtx/rtx.h"
+#ifdef CONFIG_SSTV_RX
+#include "rtx/sstv_rx.h"
+#endif
 #include "ui/ui_default.h"
 #include "ui/ui_field.h"
 #include <errno.h>
@@ -319,6 +322,22 @@ static bool key(const kbd_msg_t msg, bool *home)
     return true;
 }
 
+/*
+ * Smallest change of the frequency now.
+ */
+static int32_t dopplerStep(void)
+{
+#ifdef CONFIG_SSTV_RX
+    struct sstvRxStatus sstv;
+
+    sstvRx_getStatus(&sstv);
+    if ((state.channel.mode == OPMODE_SSTV) && sstv.receiving)
+        return satTrack_pictureStep(state.settings.satPicture);
+#endif
+
+    return SAT_DOPPLER_STEP_HZ;
+}
+
 void _ui_satellitesFollow(bool *sync_rtx)
 {
     struct satObserver observer;
@@ -338,7 +357,7 @@ void _ui_satellitesFollow(bool *sync_rtx)
                                  ch->rx_frequency :
                                  ch->tx_frequency;
     if (satTrack_update(_ui_fieldClock(&state.time), known ? &observer : NULL,
-                        highest, state.settings.satDoppler))
+                        highest, state.settings.satDoppler, dopplerStep()))
         *sync_rtx = true;
 }
 

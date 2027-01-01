@@ -308,6 +308,15 @@ void state_task();
 uint8_t state_volume(const uint8_t knob, const uint8_t previous);
 
 /**
+ * Whether the user forbids to transmit: on this channel, or with the setting
+ * tx_lock (docs/specs/tx-lock.md).
+ */
+static inline bool state_rxOnly(void)
+{
+    return state.channel.rx_only || (state.settings.txLock != 0);
+}
+
+/**
  * Whether the screen shown, or a lock, keeps the PTT from transmitting.
  */
 static inline bool state_uiBlocksPtt(void)

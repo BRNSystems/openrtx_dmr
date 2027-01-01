@@ -1004,7 +1004,7 @@ static void sendPicture(ui_state_t *ui_state, bool *sync_rtx)
     struct msgView *v = ui_state->msg;
     const struct msgPicture *p = &v->pictures[ui_state->menu_selected];
 
-    if (state.channel.rx_only) {
+    if (state_rxOnly()) {
         v->notice = currentLanguage->msgNotSent;
         state.ui_screen = MSG_PICTURES;
         return;

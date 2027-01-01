@@ -33,6 +33,9 @@ struct audioSpectrum {
     int8_t level[SPECTRUM_BINS]; ///< Of the last block.
     int8_t peak[SPECTRUM_BINS];  ///< Highest ones, they fall slowly.
     uint16_t strongest;          ///< Hz, 0 without any audio yet.
+    int16_t wave[SPECTRUM_SAMPLES]; ///< The block itself.
+    /// Frequency of the tone in the last second, tenths of Hz; 0 for none.
+    uint32_t tone;
 };
 
 /**
@@ -64,7 +67,7 @@ void audioSpectrum_feed(const int16_t *samples, const size_t count,
                         const uint32_t rate);
 
 /**
- * Compute the spectrum when a block is complete. Only the thread that opens
+ * Compute the spectrum when a block is complete, and take the tone counted. Only the thread that opens
  * and closes it may call this.
  *
  * @param spectrum: updated; all zero before the first call.

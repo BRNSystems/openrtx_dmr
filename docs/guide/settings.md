@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 385 settings in use.
+There are 393 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -207,6 +207,9 @@ Only in the `_mod` builds, for modified radios.
 | PIN | `pin` | ui | 4 to 8 digits | empty | Asked at power-on, 4 to 8 digits; empty for none. Not security: settings.ini holds it, and the host link clears it. |
 | Blackout | `blackout` | ui | 0 = Off<br>1 = LEDs<br>2 = LEDs and screen<br>3 = Everything | 0 = Off | Keeps the TX and RX LEDs dark; with Screen, receiving and transmitting no longer light the backlight either. Keys still do. Everything: 30 s after the last key the radio is dark, silent and without keys, but on. Hold the menu key 2 s to use it again. |
 | Auto key lock | `auto_lock` | ui | 0 = Off<br>1 = 10 s<br>2 = 30 s<br>3 = 1 min<br>4 = 5 min | 0 = Off | Locks the keys on the main screens this long after the last key or PTT. The side key and 9 unlock them. |
+| Receive only | `tx_lock` | radio | 0 = Off<br>1 = On | 0 = Off | On: the radio transmits nothing, whatever asks for it: PTT, answers, beacons, PC, scripts, network. Only the keys of the radio switch it off again. |
+| Auto TX, minute | `auto_tx_minute` | radio | 0 = No limit<br>1 = 2<br>2 = 5<br>3 = 10<br>4 = 20<br>5 = 30 | 3 = 10 | How often in a minute the radio transmits by itself at most, all functions together: beacons, acknowledgements, answers to a ping, digipeater, mesh, parrot, gateway. More is not sent. |
+| Auto TX, hour | `auto_tx_hour` | radio | 0 = No limit<br>1 = 10<br>2 = 30<br>3 = 60<br>4 = 120<br>5 = 300 | 4 = 120 | The same for an hour. Not counted: what you, the PC or a script send, the SOS beacon, and file transfers and network services, which have limits of their own. |
 | Lock PTT | `lock_ptt` | ui | 0 = Off<br>1 = On | 0 = Off | On: while the keys are locked the radio does not transmit, beacons and answers included, if TX without PTT is Main screen. Off: the PTT works with locked keys. |
 | Knob off | `standby` | radio | 0 = Power off<br>1 = Stay on | 0 = Power off | With the volume knob off the radio is off, or stays on: dark, silent and without keys, while receive, scan and recording go on. The battery level is not shown then. |
 | Stay on for | `standby_time` | radio | 0 = 1 h<br>1 = 4 h<br>2 = 12 h<br>3 = 24 h | 1 = 4 h | The radio goes off after this long with the knob off. |
@@ -247,6 +250,7 @@ Only in the `_mod` builds, for modified radios.
 | SSID | `aprs_ssid` | aprs | 0 = In callsign<br>1 = 0<br>2 = 1<br>3 = 2<br>4 = 3<br>5 = 4<br>6 = 5<br>7 = 6<br>8 = 7<br>9 = 8<br>10 = 9<br>11 = 10<br>12 = 11<br>13 = 12<br>14 = 13<br>15 = 14<br>16 = 15 | 0 = In callsign | Number after your callsign in APRS. In callsign: as you wrote it there, none if you did not. |
 | Digipeater | `aprs_digi` | aprs | 0 = Off<br>1 = Fill-in<br>2 = WIDE | 0 = Off | APRS mode: repeat received frames whose path asks for it. Fill-in repeats WIDE1-1, WIDE also WIDE2-N. Transmits without PTT. |
 | Error correction | `aprs_fec` | aprs | 0 = Off<br>1 = For all<br>2 = Short | 0 = Off | Send APRS with error correction. For all: every receiver can read it. Short: only receivers that know this correction can. Both are always received. |
+| Speed | `aprs_4800` | aprs | 0 = 1200 baud<br>1 = 4800 baud | 0 = 1200 baud | Fast is 4800 baud FSK with error correction (IL2P), for links between stations set to it. Nothing else is then heard or sent in the APRS mode. Needs the audio modification. |
 | KISS TX | `kiss_tx` | radio | 0 = Off<br>1 = On | 0 = Off | Transmit the AX.25 frames a PC program (Direwolf, Xastir, APRSdroid) sends through rtxctl.py kiss, or straight with KISS serial. Received frames reach the PC whatever this says. Needs the APRS mode. |
 | KISS serial | `kiss_serial` | radio | 0 = Off<br>1 = On | 0 = Off | A KISS program (Direwolf, Xastir) may open the USB serial port of the radio itself. rtxctl.py works as before. |
 
@@ -346,6 +350,7 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | TX shift | `pocsag_tx_shift_100hz` | pocsag | -99 to 99 | 60 | Frequency correction of POCSAG TX, 100 Hz units. |
 | RIC filter | `pocsag_ric_filter` | pocsag | 0 = All<br>1 = Listed | 0 = All | Pages kept: All takes the own RIC, or every RIC without one; Listed also the RICs of /pocsag/rics.csv. |
 | Pagers | `pager_rx` | radio | 0 = Both<br>1 = POCSAG<br>2 = FLEX | 0 = Both | Pages received: POCSAG at the baud rate set, FLEX at any of its speeds. FLEX needs the modified radio. |
+| Merge copies | `pocsag_copies` | pocsag | 0 = Off<br>1 = 30 s<br>2 = 2 min<br>3 = 5 min<br>4 = 15 min | 2 = 2 min | Networks send a page several times. For so long after the last copy the same text to the same RIC is one page, and the best copy is kept. |
 | Save pages | `pocsag_save` | pocsag | 0 = Off<br>1 = On | 1 = On | Each page kept is also added to /pocsag/pages.csv (date, time UTC, RIC, name, function, text), so pages stay after the list's 10 and after power off. |
 
 ## Settings > CW
@@ -396,6 +401,7 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Fox period | `fox_period` | fox | 0 = 600 ms<br>1 = 300 ms<br>2 = 1000 ms<br>3 = 1500 ms | 0 = 600 ms | Time between beeps. |
 | Peaks | `scope_peaks_off` | scope | 0 = Shown<br>1 = Off | 0 = Shown | Peak hold markers on the scope bars; Peak fall sets how they drop. |
 | Auto listen | `scope_capture` | scope | 0 = Off<br>1 = 10 dB<br>2 = 15 dB<br>3 = 20 dB | 0 = Off | The scope stops and listens on a signal this far above the noise, and moves on after the scan hang time. |
+| Fox direction | `fox_ear` | fox | 0 = Off<br>1 = On | 0 = Off | On: a tone without pauses in place of the beeps, for turning with an antenna. It uses the whole pitch range for the strongest and the weakest signal of the last seconds, so small changes are heard too. 2 on the fox hunt screen switches it. |
 | Fox history | `fox_history` | fox | 0 = 1 min<br>1 = 5 min<br>2 = 15 min<br>3 = 60 min | 1 = 5 min | Time the history of the level shows; \* on the fox hunt screen opens it. A change starts it again. |
 | Fox log | `fox_log` | fox | 0 = Off<br>1 = On | 0 = Off | During a fox hunt a line per second in /log/foxhunt.csv: time, frequency, level and, with a GPS fix, the position. |
 
@@ -473,6 +479,7 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Entry | Key | Section | Values | Default | Meaning |
 |---|---|---|---|---|---|
 | Track shift | `sat_doppler` | gps | 0 = Off<br>1 = RX<br>2 = RX+TX | 0 = Off | Frequency correction for the speed of a station in space, while the radio keeps track of it: when it receives, or also when it transmits. |
+| Track pictures | `sat_picture` | gps | 0 = 500 Hz<br>1 = 1000 Hz<br>2 = 2000 Hz<br>3 = Never | 2 = 2000 Hz | Each change of the frequency leaves a gap in an SSTV picture being received. While there is one the frequency is changed only when it is off by this much. |
 | Lowest track | `sat_min_elevation` | gps | 0 = 0<br>1 = 5<br>2 = 10<br>3 = 15<br>4 = 20<br>5 = 25<br>6 = 30<br>7 = 35<br>8 = 40<br>9 = 45 | 2 = 10 | A station in space that rises less high than this is not listed. |
 | Top of map | `radar_course_up` | gps | 0 = N<br>1 = Direction | 0 = N | What is at the top of the map of APRS stations: N, or the direction the radio goes in. |
 | Own position | `gps_fixed` | gps | 0 = Off<br>1 = On | 0 = Off | Without GPS, use the position stored in the radio, for what the screen shows. Send own position decides if it is sent. |
@@ -641,6 +648,7 @@ says, in the file, or with `rtxctl.py config set`.
 | USB Network > Web pages > Games | `net_page_games` | storage | 0 = Off<br>1 = On | 0 = Off | Two little games on the web page. |
 | USB Network > Web pages > About | `net_page_about` | storage | 0 = Off<br>1 = On | 0 = Off | Show the model, the firmware, the callsign and the number of guests on the web page. |
 | USB Network > Writing | `net_write` | storage | 0 = Nobody<br>1 = Password<br>2 = Everyone | 1 = Password | In the chat room and on the board of the web page. Password: who knows it. Everyone: EVERYONE ON THE NETWORK reads and writes there without the password. Nobody can transmit or change the radio with it. |
+| USB Network > Edit files | `net_edit` | storage | 0 = Off<br>1 = On | 0 = Off | Edit text files up to 8000 bytes on the web page, at the cable only. It needs the password, Page may change, and All files in Web pages. |
 | USB Network > By radio > Writing | `net_air_write` | storage | 0 = Nobody<br>1 = Password<br>2 = Everyone | 0 = Nobody | As Writing of USB Network, for stations that open the web page by radio. Each page they open is transmitted. |
 | USB Network > Read password | `net_read_password` | storage | text, up to 20 characters | empty | A second password for others, 6 to 20 characters: who logs in with it sees what the password shows, and changes nothing. It counts only while Password is set. Empty: there is none. |
 | USB Network > Command line | `net_shell` | storage | 0 = Off<br>1 = Safe<br>2 = Password | 0 = Off | Take commands as text from the network, on port 23. It needs the password. Safe: the password itself is never sent. Password: it may also be sent as text, and EVERYONE WHO LISTENS CAN READ IT. By radio it only reads, and only with Answer on. |

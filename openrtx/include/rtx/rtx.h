@@ -78,7 +78,8 @@ typedef struct
             txHeld     : 1, /**< Just powered on: the PTT key only */
             rxAllAway  : 1, /**< Setting rx_all: a mode found is received,
                               *   not that of the channel. Nothing is sent */
-            _padding4  : 2; /**< Padding to 8 bits             */
+            aprs4800   : 1, /**< APRS mode sends baseband, not tones */
+            _padding4  : 1; /**< Padding to 8 bits             */
     uint8_t rxAllHome;      /**< Setting rx_all in use: the mode of the
                               *   channel, enum opmode; or 0. Set by the rtx
                               *   thread only */

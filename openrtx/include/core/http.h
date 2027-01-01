@@ -79,6 +79,12 @@ void http_putJson(struct httpText *t, const char *text);
 void http_putUrl(struct httpText *t, const char *text);
 
 /**
+ * @param ch: a character.
+ * @return its value as a hexadecimal digit, or -1.
+ */
+int http_hexDigit(const char ch);
+
+/**
  * Undo the percent encoding.
  *
  * @param out: the text, NUL terminated; may be the input.

@@ -412,6 +412,9 @@ enum scopeSettingsItems {
     SC_FOX_TOP,
     SC_FOX_PERIOD,
 #endif
+#ifdef CONFIG_FOX_EAR
+    SC_FOX_EAR,
+#endif
 #ifdef CONFIG_FOX_HISTORY
     SC_FOX_HISTORY,
     SC_FOX_LOG,
@@ -650,6 +653,7 @@ enum settingsPOCSAGItems
     POCSAG_RIC_FILTER,
     POCSAG_RECEIVED,
     POCSAG_SAVE,
+    POCSAG_COMBINE,
 #endif
 #ifdef CONFIG_TX_FREQ_SHIFT
     POCSAG_TX_SHIFT,
@@ -1534,6 +1538,7 @@ enum usbNetItem {
     USB_NET_ITEM_SHELL,
     USB_NET_ITEM_CHAT,
     USB_NET_ITEM_WRITE,
+    USB_NET_ITEM_EDIT,
     USB_NET_ITEM_LIST,
 #endif
     USB_NET_ITEM_COUNT,

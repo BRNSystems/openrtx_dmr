@@ -132,7 +132,7 @@ TEST_CASE("POCSAG page log keeps the newest pages", "[pocsag]")
     for (uint32_t i = 0; i < POCSAG_RX_LOG_SIZE + 3U; i++) {
         page.ric = i;
         page.function = (uint8_t)(i % 4U);
-        pocsagRx_logPage(&page);
+        pocsagRx_logPage(&page, POCSAG_COPIES_ALL);
     }
     REQUIRE(pocsagRx_pageCount() == POCSAG_RX_LOG_SIZE);
     REQUIRE(pocsagRx_getPage(0, &page));
@@ -159,13 +159,13 @@ TEST_CASE("POCSAG pages go to their file once", "[pocsag]")
     page.time.minute = 5;
     page.time.second = 7;
     strcpy(page.text, "Call, \"now\"");
-    pocsagRx_logPage(&page);
+    pocsagRx_logPage(&page, POCSAG_COPIES_ALL);
     REQUIRE(pocsagRx_savePages() == 0);
     REQUIRE(pocsagRx_savePages() == 0); // Nothing new: nothing written
 
     page.ric = 2000U;
     strcpy(page.text, "Two");
-    pocsagRx_logPage(&page);
+    pocsagRx_logPage(&page, POCSAG_COPIES_ALL);
     REQUIRE(pocsagRx_savePages() == 0);
 
     struct fsFile *file;
@@ -177,4 +177,88 @@ TEST_CASE("POCSAG pages go to their file once", "[pocsag]")
             == "date,time,ric,name,function,text\n"
                "2026-12-26,09:05:07,4242,,3,\"Call, \"\"now\"\"\"\n"
                "2026-12-26,09:05:07,2000,,3,Two\n");
+}
+
+static uint8_t hear(const uint32_t at, const char *text, const uint8_t wrong,
+                    const bool cut, const uint8_t copies = POCSAG_COPIES_2M)
+{
+    struct pocsagPage page = {};
+
+    page.ric = 777U;
+    page.function = 3U;
+    page.heardAt = at;
+    page.wrong = wrong;
+    page.cut = cut;
+    strcpy(page.text, text);
+    return pocsagRx_logPage(&page, copies);
+}
+
+TEST_CASE("POCSAG copies of a page are one page, the best", "[pocsag]")
+{
+    struct pocsagPage page;
+
+    REQUIRE(pocsagRx_init() == 0);
+    REQUIRE(hear(1000U, "Pump 3 has no pres", 1, true) == POCSAG_COPY_NEW);
+    // Whole, but two letters taken for others
+    REQUIRE(hear(9000U, "Pump 3 has no pressXre in haXl 4", 4, false)
+            == POCSAG_COPY_BETTER);
+    REQUIRE(hear(17000U, "Pump 3 has no pressure in hall 4", 0, false)
+            == POCSAG_COPY_BETTER);
+    REQUIRE(hear(25000U, "Pump 3 has no pressuYe in hall 4", 2, false)
+            == POCSAG_COPY_AGAIN);
+    REQUIRE(hear(33000U, "Pump 3 has", 0, true) == POCSAG_COPY_AGAIN);
+
+    REQUIRE(pocsagRx_pageCount() == 1U);
+    REQUIRE(pocsagRx_getPage(0, &page));
+    REQUIRE(strcmp(page.text, "Pump 3 has no pressure in hall 4") == 0);
+    REQUIRE(page.copies == 5U);
+
+    // The time runs from the last copy, not from the first page
+    REQUIRE(hear(152000U, "Pump 3 has no pressure in hall 4", 0, false)
+            == POCSAG_COPY_AGAIN);
+    REQUIRE(hear(272000U, "Pump 3 has no pressure in hall 4", 0, false)
+            == POCSAG_COPY_NEW);
+}
+
+TEST_CASE("POCSAG pages that differ stay apart", "[pocsag]")
+{
+    REQUIRE(pocsagRx_init() == 0);
+    REQUIRE(hear(0U, "Call 5551234", 0, false) == POCSAG_COPY_NEW);
+    // Both right to the bit: another number
+    REQUIRE(hear(1U, "Call 5551235", 0, false) == POCSAG_COPY_NEW);
+    // Longer, though the first one was whole
+    REQUIRE(hear(2U, "Call 5551234 now", 0, false) == POCSAG_COPY_NEW);
+    REQUIRE(hear(3U, "Fire", 2, false) == POCSAG_COPY_NEW);
+    REQUIRE(hear(4U, "Dire", 2, false) == POCSAG_COPY_NEW); // Too short
+    // Switched off
+    REQUIRE(hear(5U, "Call 5551234", 0, false, POCSAG_COPIES_ALL)
+            == POCSAG_COPY_NEW);
+
+    struct pocsagPage other = {};
+    other.ric = 778U;
+    other.function = 3U;
+    strcpy(other.text, "Call 5551234");
+    REQUIRE(pocsagRx_logPage(&other, POCSAG_COPIES_2M) == POCSAG_COPY_NEW);
+}
+
+TEST_CASE("POCSAG better copy after saving is one more line", "[pocsag]")
+{
+    freshVolume();
+    REQUIRE(pocsagRx_init() == 0);
+    REQUIRE(hear(0U, "Hello wor", 0, true) == POCSAG_COPY_NEW);
+    REQUIRE(pocsagRx_savePages() == 0);
+    REQUIRE(hear(10U, "Hello world", 0, false) == POCSAG_COPY_BETTER);
+    REQUIRE(hear(20U, "Hello world", 0, false) == POCSAG_COPY_AGAIN);
+    REQUIRE(pocsagRx_savePages() == 0);
+    REQUIRE(pocsagRx_savePages() == 0);
+
+    struct fsFile *file;
+    char buf[256] = {};
+    REQUIRE(fs_open(&file, POCSAG_PAGES_FILE, FS_O_READ) == 0);
+    REQUIRE(fs_read(file, buf, sizeof(buf) - 1) > 0);
+    REQUIRE(fs_close(file) == 0);
+    REQUIRE(std::string(buf)
+            == "date,time,ric,name,function,text\n"
+               "2000-00-00,00:00:00,777,,3,Hello wor\n"
+               "2000-00-00,00:00:00,777,,3,Hello world\n");
 }

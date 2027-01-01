@@ -211,6 +211,7 @@ Everything is **off** as delivered. In **USB Network**:
 | Password | 6 to 20 characters. Press Enter, type, press Enter. Empty removes it |
 | Read password | a second one to give to others: they see what your password shows and change nothing. It needs *Password* to be set |
 | Web pages | one switch for each thing the page may show |
+| Edit files | change text files on the page, see below. Off as delivered |
 | Writing | who may write in the chat and on the board: nobody, who knows the password, or everyone |
 
 Then open `http://10.184.255.1/` on the PC. Without any switch it shows the
@@ -240,6 +241,12 @@ fit a narrow screen.
   A name proves nothing; notes written with the password are marked "owner".
 - **Signal**: the last 4 minutes as a line, and the band scope while it is open on the
   radio. **Satellites** needs files in `/sat`, the clock and a position.
+- **Edit files**: with this switch, *Page may change* and the page *All files* on, and
+  the password, each text file up to 8000 bytes has an *edit* link in the list of
+  files, and the first page a link to open one by its name, or a new one. Settings
+  and keys stay closed. It works at the cable only, and over plain HTTP: who
+  listens on the PC's side sees the text. Whoever has the password can then also
+  change your scripts.
 - **Games**: noughts and crosses, and a number all visitors guess together.
 - **About** counts how often the first page was opened.
 - Nothing on the page transmits, presses the PTT or writes the codeplug.

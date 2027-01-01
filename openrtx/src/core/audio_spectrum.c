@@ -9,6 +9,7 @@
 #include <math.h>
 #include <pthread.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define TWO_PI 6.28318531f
 #define PEAK_FALL 1  ///< dB per block.
@@ -16,10 +17,31 @@
 /// Of a bin for a sine of full scale: half the samples, half by the window.
 #define FULL_SCALE (32768.0f * (SPECTRUM_SAMPLES / 4))
 
+#define GATE_SAMPLES SPECTRUM_RATE ///< The tone is counted this long.
+#define TONE_LEVEL_MIN 300         ///< Peak below which nothing is counted.
+#define TONE_SWING 4 ///< Part of the peak a period has to pass below 0.
+
+/**
+ * Counts the periods of a tone between the first and the last rise through
+ * zero within a gate.
+ */
+struct toneCounter {
+    float first;      ///< Time of the first rise, samples.
+    float last;       ///< Time of the last one.
+    uint32_t tone;    ///< Result of the last gate, tenths of Hz.
+    uint16_t at;      ///< Samples of this gate.
+    uint16_t rises;   ///< Found in it.
+    int16_t before;   ///< Sample before this one.
+    int16_t peak;     ///< Highest of this gate.
+    int16_t lastPeak; ///< Of the gate before.
+    bool armed;       ///< It was low enough: the next rise counts.
+};
+
 /**
  * The work, on the heap while it is open.
  */
 struct spectrumWork {
+    struct toneCounter counter;
     float re[SPECTRUM_SAMPLES];
     float im[SPECTRUM_SAMPLES];
     float cosine[SPECTRUM_BINS]; ///< Of half a turn.
@@ -38,6 +60,7 @@ int audioSpectrum_open(void)
         return -ENOMEM;
 
     w->count = 0;
+    memset(&w->counter, 0, sizeof(w->counter));
     for (size_t i = 0; i < SPECTRUM_BINS; i++) {
         const float angle = (TWO_PI * (float)i) / SPECTRUM_SAMPLES;
         w->cosine[i] = cosf(angle);
@@ -81,16 +104,57 @@ static int16_t meanOf(const int16_t *samples, const size_t count)
     return (int16_t)(sum / (int32_t)count);
 }
 
+static void endGate(struct toneCounter *t)
+{
+    t->tone = 0;
+    if ((t->rises >= 2) && (t->peak >= TONE_LEVEL_MIN))
+        t->tone = (uint32_t)((((float)(t->rises - 1) * 10 * SPECTRUM_RATE)
+                              / (t->last - t->first))
+                             + 0.5f);
+    t->lastPeak = t->peak;
+    t->peak = 0;
+    t->rises = 0;
+    t->at = 0;
+}
+
+/*
+ * Count a sample. Small wiggles around zero are no periods: the signal has
+ * to go well below it first.
+ */
+static void countTone(struct toneCounter *t, const int16_t sample)
+{
+    if (sample > t->peak)
+        t->peak = sample;
+    if (sample < -(t->lastPeak / TONE_SWING))
+        t->armed = true;
+
+    if (t->armed && (t->before < 0) && (sample >= 0)) {
+        // Where between the two samples it went through zero
+        const float part = (float)-t->before / (float)(sample - t->before);
+        t->last = (float)t->at + part;
+        if (t->rises == 0)
+            t->first = t->last;
+        t->rises++;
+        t->armed = false;
+    }
+
+    t->before = sample;
+    if (++t->at >= GATE_SAMPLES)
+        endGate(t);
+}
+
 void audioSpectrum_feed(const int16_t *samples, const size_t count,
                         const uint32_t rate)
 {
     const size_t step = rate / SPECTRUM_RATE;
 
     pthread_mutex_lock(&mutex);
-    for (size_t i = 0; (work != NULL) && ((i + step) <= count)
-                       && (work->count < SPECTRUM_SAMPLES);
-         i += step)
-        work->samples[work->count++] = meanOf(samples + i, step);
+    for (size_t i = 0; (work != NULL) && ((i + step) <= count); i += step) {
+        const int16_t sample = meanOf(samples + i, step);
+        countTone(&work->counter, sample);
+        if (work->count < SPECTRUM_SAMPLES)
+            work->samples[work->count++] = sample;
+    }
     pthread_mutex_unlock(&mutex);
 }
 
@@ -193,7 +257,9 @@ bool audioSpectrum_update(struct audioSpectrum *spectrum)
 
     const bool first = (spectrum->strongest == 0);
     loadBlock(w);
+    memcpy(spectrum->wave, w->samples, sizeof(spectrum->wave));
     pthread_mutex_lock(&mutex);
+    spectrum->tone = w->counter.tone;
     w->count = 0;
     pthread_mutex_unlock(&mutex);
 

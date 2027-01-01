@@ -657,6 +657,14 @@ void hostlink_spy(const struct hostlinkSpy *spy);
  */
 bool hostlink_ptt(void);
 
+/**
+ * Whether keys came from the PC or the network just now: what only the user
+ * at the radio may do has to wait then.
+ *
+ * @return true for some seconds after the last one.
+ */
+bool hostlink_keysActive(void);
+
 /*
  * Functions below are called from the codec threads.
  */

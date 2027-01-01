@@ -73,6 +73,7 @@ extern const struct Adc adc1;
 #define CONFIG_P25     /* P25 phase 1, who calls: receive only */
 #define CONFIG_RX_ALL  /* Any mode on a channel: docs/specs/all-modes.md */
 #define CONFIG_HOTSPOT /* Modem of a PC: docs/specs/mmdvm.md, CONFIG_PARROT */
+#define CONFIG_PACKET_FAST /* APRS mode at 4800 baud, FSK      */
 #define CONFIG_SONDE   /* Weather balloons, needs CONFIG_APRS    */
 #define CONFIG_OOK_RX  /* Keyed remotes and sensors, CONFIG_OOK  */
 #define CONFIG_DATA_RX /* Software demodulation of data modes    */
@@ -265,6 +266,10 @@ extern const struct Adc adc1;
 #define CONFIG_ZONE_PLACES /* docs/specs/zone-places.md */
 #define CONFIG_EMCOM /* PACE, schedules, net control: docs/specs/emcom.md */
 #define CONFIG_LONE_WORKER /* Timer: docs/specs/lone-worker.md */
+#define CONFIG_TX_LOCK    /* Receive only: docs/specs/tx-lock.md */
+#define CONFIG_AUTO_TX /* Limit: docs/specs/auto-tx.md */
+#define CONFIG_MAP        /* Offline map from a file: docs/specs/map.md */
+#define CONFIG_FOX_EAR    /* Fox hunt tone for turning: docs/specs/fox-hunt.md */
 #define CONFIG_CONVERTER  /* Shown offset: docs/specs/converter.md */
 #define CONFIG_TX_IN_MENUS /* docs/specs/tx-everywhere.md */
 #define CONFIG_RX_FILTER  /* Equalizer, notch: docs/specs/rx-filter.md */

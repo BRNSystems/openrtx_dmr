@@ -528,7 +528,8 @@ typedef struct
     char dstarText[21];                  // D-STAR: message sent along
     uint8_t marineRx       : 2,          // enum marineRx, protocols/data/dsc.h
             pagerRx        : 2,          // enum pagerRx, protocols/data/flex.h
-            _reservedMr1   : 4;
+            pocsagCopies   : 3,          // enum pocsagCopies, pocsag_rx.h
+            _reservedMr1   : 1;
     uint8_t overReport     : 2,          // enum overReport, over_report.h
             rollQuiet      : 3,          // enum rollQuiet, roll_call.h
             dualRound      : 1,          // enum dualRound, dualwatch.h
@@ -576,6 +577,14 @@ typedef struct
             rxAllFm        : 2,          // enum rxAllFm
             hotspotTx      : 1,          // Transmit what a hotspot program sends
             _reservedRa1   : 2;
+    uint8_t txLock         : 1,          // Receive only until lifted by hand
+            autoTxMinute   : 3,          // enum autoTxMinute, core/auto_tx.h
+            autoTxHour     : 3,          // enum autoTxHour
+            aprs4800       : 1;          // Packet at 4800 baud, IL2P
+    uint8_t satPicture     : 2,          // enum satPicture, sat_track.h
+            foxEar         : 1,          // Fox hunt: a tone to turn by
+            netEdit        : 1,          // The web page edits text files
+            _reservedSp1   : 4;
 }
 __attribute__((packed)) settings_t;
 

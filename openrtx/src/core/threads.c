@@ -493,6 +493,9 @@ void *ui_threadFunc(void *arg)
 #ifdef CONFIG_FM_TX_MCU
             rtx_cfg.fmTxMcu     = state.settings.recFmTx;
 #endif
+#ifdef CONFIG_PACKET_FAST
+            rtx_cfg.aprs4800    = state.settings.aprs4800;
+#endif
 #ifdef CONFIG_TONE_TAIL
             rtx_cfg.toneTailMs     = toneTailMs(&state.settings);
             rtx_cfg.toneTailNoCode = (state.settings.toneTailDcs

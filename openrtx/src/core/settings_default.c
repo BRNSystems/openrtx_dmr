@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+#include "core/auto_tx.h"
 #include "core/morse_trainer.h"
 #include "core/channel_digits.h"
 #include "core/dmr_roam.h"
@@ -12,6 +13,8 @@
 #include "core/lone_worker.h"
 #include "core/msg_delivery.h"
 #include "core/dmr_call.h"
+#include "core/pocsag_rx.h"
+#include "core/sat_track.h"
 #include "core/usb_sound.h"
 #include "core/code_squelch.h"
 #include "core/settings.h"
@@ -386,6 +389,11 @@ const settings_t default_settings =
     .dstarText = "",                    // No message
     .marineRx = 0,                      // No calls of the marine band
     .pagerRx = 0,                       // POCSAG and FLEX
+    .netEdit = false,                   // Writing files is a choice
+    .foxEar = false,                    // Fox hunt beeps by the whole range
+    .satPicture = SAT_PICTURE_2K,       // Few gaps in pictures from space
+    .aprs4800 = false,                  // Packet at 1200 baud
+    .pocsagCopies = POCSAG_COPIES_2M,   // One entry for repeated pages
     .overReport = OVER_REPORT_5S,       // A line after each over
     .rollQuiet = ROLL_QUIET_30M,        // Of a net, marked in the list
     .dualList = 0,                      // No list
@@ -418,4 +426,7 @@ const settings_t default_settings =
     .rxAllHold = RX_ALL_HOLD_3S,
     .rxAllFm = RX_ALL_FM_1S,
     .hotspotTx = 0,                     // A hotspot program only receives
+    .txLock = 0,                        // The radio may transmit
+    .autoTxMinute = AUTO_TX_MINUTE_10,  // By itself, all functions together
+    .autoTxHour = AUTO_TX_HOUR_120,
 };

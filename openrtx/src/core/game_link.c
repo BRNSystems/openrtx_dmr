@@ -67,7 +67,7 @@ int gameLink_check(void)
 
     if (!modeCarries(mode))
         return -ENOTSUP;
-    if ((state.settings.gamesRadio == 0) || state.channel.rx_only
+    if ((state.settings.gamesRadio == 0) || state_rxOnly()
         || state.txDisable || converter_txBlocked(&state.settings))
         return -EPERM;
     if (mode == OPMODE_DMR)

@@ -17,6 +17,7 @@
 #include "core/log.h"
 #include "core/lone_worker.h"
 #include "core/mesh.h"
+#include "core/auto_tx.h"
 #include "core/mic_vox.h"
 #include "core/mic_comp.h"
 #include "core/msg_delivery.h"
@@ -607,6 +608,14 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_RX_ALL_HOLD] = NUM("rx_all_hold", 0, RX_ALL_HOLDS - 1),
     [SETTING_RX_ALL_FM] = NUM("rx_all_fm", 0, RX_ALL_FMS - 1),
     [SETTING_HOTSPOT_TX] = FLAG("hotspot_tx"),
+    [SETTING_TX_LOCK] = FLAG("tx_lock"),
+    [SETTING_AUTO_TX_MINUTE] = NUM("auto_tx_minute", 0, AUTO_TX_MINUTES - 1),
+    [SETTING_AUTO_TX_HOUR] = NUM("auto_tx_hour", 0, AUTO_TX_HOURS - 1),
+    [SETTING_POCSAG_COPIES] = NUM("pocsag_copies", 0, POCSAG_COPIES_NUM - 1),
+    [SETTING_APRS_4800] = FLAG("aprs_4800"),
+    [SETTING_SAT_PICTURE] = NUM("sat_picture", 0, SAT_PICTURE_NUM - 1),
+    [SETTING_FOX_EAR] = FLAG("fox_ear"),
+    [SETTING_NET_EDIT] = FLAG("net_edit"),
 };
 // clang-format on
 
@@ -1063,6 +1072,14 @@ static const struct settingField fields[SETTING_COUNT] = {
     [SETTING_RX_ALL_HOLD] = BITS(rxAllHold),
     [SETTING_RX_ALL_FM] = BITS(rxAllFm),
     [SETTING_HOTSPOT_TX] = BITS(hotspotTx),
+    [SETTING_TX_LOCK] = BITS(txLock),
+    [SETTING_AUTO_TX_MINUTE] = BITS(autoTxMinute),
+    [SETTING_AUTO_TX_HOUR] = BITS(autoTxHour),
+    [SETTING_POCSAG_COPIES] = BITS(pocsagCopies),
+    [SETTING_APRS_4800] = BITS(aprs4800),
+    [SETTING_SAT_PICTURE] = BITS(satPicture),
+    [SETTING_FOX_EAR] = BITS(foxEar),
+    [SETTING_NET_EDIT] = BITS(netEdit),
 };
 // clang-format on
 
@@ -1226,6 +1243,8 @@ int settings_setNumber(settings_t *s, const uint16_t id, const int64_t value)
         return -EPERM;
     if ((inRange(info, value) == false) || (valueOk(id, value) == false))
         return -ERANGE;
+    if ((id == SETTING_TX_LOCK) && (value == 0) && (s->txLock != 0))
+        return -EPERM;
 
     setField(s, id, value);
     return 0;

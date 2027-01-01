@@ -40,6 +40,8 @@ extern "C" {
 struct pocsag_address {
     uint32_t ric;     ///< 21 bit capcode.
     uint8_t function; ///< Function bits of the address codeword, 0 to 3.
+    uint8_t wrong;    ///< Wrong bits corrected in the page.
+    bool cut;         ///< Its end is lost: a codeword was not readable.
 };
 
 /**

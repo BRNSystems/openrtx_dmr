@@ -29,6 +29,8 @@ struct pocsag_modulator {
     uint16_t comp_gain;   ///< Compensation gain, Q8; 0 when disabled.
     uint16_t comp_beta;   ///< Compensation low-pass coefficient, Q16.
     int16_t amplitude;
+    int16_t slew;  ///< Largest step between samples, 0 for no limit.
+    int16_t level; ///< Last sample before the compensation.
     bool inverted;
 };
 
@@ -89,6 +91,15 @@ bool pocsag_modulator_init(struct pocsag_modulator *modulator,
 void pocsag_modulator_set_compensation(struct pocsag_modulator *modulator,
                                        uint16_t gain_q8,
                                        uint32_t time_constant_us);
+
+/**
+ * Round the edges between the bits, for a narrower signal. Call after
+ * pocsag_modulator_init().
+ *
+ * @param samples: samples of an edge, at most those of a bit.
+ */
+void pocsag_modulator_setSlope(struct pocsag_modulator *modulator,
+                               const uint8_t samples);
 
 /**
  * Generate up to `capacity` samples into a caller-owned buffer.

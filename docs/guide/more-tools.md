@@ -47,6 +47,9 @@ again to stop; at the end of the pass it stops by itself.
 On a pass of the ISS `#` tunes the VFO to 145.800 MHz for its SSTV pictures and
 `*` for its voice in FM, and follows it. The VFO then only receives, until you
 type another frequency. The ISS sends pictures on a few announced days a year.
+With Track shift on, the frequency is corrected during a picture too, but in
+steps of 2 kHz, as each step leaves a small gap in it: **Settings > Track
+pictures** in More tools changes that.
 
 Get new elements every week or two. The radio reads 24 satellites at most.
 Very high ones, such as QO-100, are left out.
@@ -67,6 +70,37 @@ station out of range. The direction needs you to move at 3 km/h or more; when
 you stand still, north is up and it says "Standing".
 
 The stations are those of **Menu > APRS**: the last 12 heard since power on.
+
+## Map
+
+A map of your area, with you (large square), the APRS stations heard (small
+squares) and your waypoints (open squares). North is up.
+
+| Key | What it does |
+|---|---|
+| Up, Down | closer, further away |
+| 2, 4, 6, 8 | move the map |
+| Left, Right, knob | select a point: its name, distance and direction |
+| Enter | go to that point |
+| 0 | back to you; the map then follows you |
+
+The map is a file you make once on the computer, for the area you want. Then the
+radio needs no network:
+
+```
+scripts/make_map.py 50.0875,14.4213 20
+scripts/rtxctl.py mkdir /gps
+scripts/rtxctl.py put area.map /gps/area.map
+```
+
+The numbers are the middle of the area and how many km it goes to each side. The
+computer downloads the data of that area from OpenStreetMap. If you have an export
+of openstreetmap.org, use `--osm map.osm` instead. `--all` adds paths, tracks and
+streams. A large city with 6 km to each side takes 160 KB.
+
+Without the file the page shows the points alone. The data is (c) OpenStreetMap
+contributors, under the [ODbL](https://www.openstreetmap.org/copyright): keep that
+note when you give a map file to others.
 
 ## Locator, sun
 
@@ -427,3 +461,11 @@ The tones in what the receiver gives, from 0 to 4 kHz, in FM only. The top line
 is the strongest frequency and its level below full scale. Enter holds the
 picture, `*` shows or hides the peaks. With the squelch closed there may be
 nothing to see.
+
+**Audio scope** shows the same audio as a wave, with a line every 4 ms. Up and
+Down change the time shown, Enter holds the picture. The top line says how loud
+it is: near 100 % it is clipped.
+
+**Tone counter** gives the frequency of one tone to 0.1 Hz, new every second: a
+CTCSS tone, a 1750 Hz call, a beacon. The sound filters of the radio may take a
+CTCSS tone away before it gets here.

@@ -1409,6 +1409,8 @@ static int _ui_getPOCSAGValueName(char *buf, uint8_t max_len, uint8_t index)
             sniprintf(buf, max_len, "%s",
                       last_state.settings.pocsagSave ? "On" : "Off");
             break;
+        case POCSAG_COMBINE:
+            return _ui_settingsListValue(buf, max_len, SETTING_POCSAG_COPIES);
 #endif
 #ifdef CONFIG_TX_FREQ_SHIFT
         case POCSAG_TX_SHIFT:
@@ -1465,9 +1467,9 @@ void _ui_drawPOCSAGLog(ui_state_t *ui_state)
     gfx_print(layout.line1_pos, layout.line1_font, TEXT_ALIGN_LEFT,
               theme_color(THEME_TEXT), "%lu %s", (unsigned long)page.ric, name);
     gfx_print(layout.line2_pos, layout.line2_font, TEXT_ALIGN_LEFT,
-              theme_color(THEME_TEXT), "%s%u %02d:%02d %02d/%02d",
+              theme_color(THEME_TEXT), "%s%u %02d:%02d %02d/%02d x%u",
               page.flex ? "FLEX " : "F", page.function, local.hour,
-              local.minute, local.date, local.month);
+              local.minute, local.date, local.month, page.copies);
     gfx_printBuffer(layout.line3_pos, layout.line3_font, TEXT_ALIGN_LEFT,
                     theme_color(THEME_TEXT), page.text);
 }
@@ -3498,6 +3500,7 @@ uint16_t _ui_usbNetSetting(const uint8_t item)
         [USB_NET_ITEM_SHELL] = SETTING_NET_SHELL,
         [USB_NET_ITEM_CHAT] = SETTING_NET_CHAT,
         [USB_NET_ITEM_WRITE] = SETTING_NET_WRITE,
+        [USB_NET_ITEM_EDIT] = SETTING_NET_EDIT,
         [USB_NET_ITEM_LIST] = SETTING_COUNT,
 #endif
     };
@@ -3531,6 +3534,7 @@ static int usbNetName(char *buf, uint8_t max_len, uint8_t index)
         [USB_NET_ITEM_SHELL] = "Command line",
         [USB_NET_ITEM_CHAT] = "Group messages",
         [USB_NET_ITEM_WRITE] = "Writing",
+        [USB_NET_ITEM_EDIT] = "Edit files",
         [USB_NET_ITEM_LIST] = "All addresses",
 #endif
     };

@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "core/graphics.h"
+#include "core/hostlink.h"
 #include "core/settings_help.h"
 #include "core/settings_table.h"
 #include "core/state.h"
@@ -125,6 +126,11 @@ void _ui_settingsListChange(const uint16_t id, const bool up)
     else if (value < info->min)
         value = info->max - ((info->max - info->min) % step);
 
+#ifdef CONFIG_TX_LOCK
+    // By hand at the radio, not by the keys of a PC
+    if ((id == SETTING_TX_LOCK) && !hostlink_keysActive())
+        settings_liftTxLock(&state.settings);
+#endif
     settings_setNumber(&state.settings, id, value);
 }
 

@@ -130,3 +130,40 @@ TEST_CASE("Fox hunt variant tables", "[foxhunt]")
     REQUIRE_FALSE(foxhunt_beepDue(&fox, 1499, 1500));
     REQUIRE(foxhunt_beepDue(&fox, 1500, 1500));
 }
+
+static uint16_t hear(struct foxhuntEar &ear, const rssi_t level)
+{
+    // A few levels with some noise between two tones
+    foxhunt_earAdd(&ear, level - 1);
+    foxhunt_earAdd(&ear, level);
+    foxhunt_earAdd(&ear, level + 1);
+    return foxhunt_earPitch(&ear, -110, 0);
+}
+
+TEST_CASE("Fox hunt tone follows small changes", "[foxhunt]")
+{
+    struct foxhuntEar ear = {};
+
+    REQUIRE(foxhunt_earPitch(&ear, -110, 0) == 0); // No level yet
+    REQUIRE(hear(ear, -80) == 1000);               // The middle
+
+    // Once around: 12 dB between front and back use the whole range
+    REQUIRE(hear(ear, -74) == 1600);
+    REQUIRE(hear(ear, -86) == 400);
+    const uint16_t side = hear(ear, -80);
+    REQUIRE(side > 950);
+    REQUIRE(side < 1050);
+    REQUIRE(hear(ear, -79) > side + 80);
+
+    // A pause of the transmitter is silent and changes nothing
+    REQUIRE(hear(ear, -120) == 0);
+    REQUIRE(hear(ear, -86) < 410);
+
+    // Nearer now: the range follows within half a minute
+    for (int i = 0; i < 240; i++)
+        hear(ear, -40);
+    REQUIRE(hear(ear, -46) < 1250);
+    for (int i = 0; i < 1000; i++)
+        hear(ear, -40);
+    REQUIRE(hear(ear, -46) < 420);
+}

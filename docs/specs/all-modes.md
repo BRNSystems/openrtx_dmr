@@ -62,7 +62,7 @@ with the frame, one missing allowed. A sync word of M17 that also comes half a
 frame apart, as in the silence of D-STAR, or on the frames of NXDN at 9600
 bit/s, does not count.
 
-In two simulated hours of plain noise it was wrong 6 times. Each costs 2 s of
+In two simulated hours of plain noise it was wrong 6 times. Each costs 3 s of
 search, and no sound, as the receiver of the mode checks its own codes.
 
 Cost: 6.5 kB of heap while searching, none when the setting is off. About a

@@ -392,6 +392,24 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
                             "after the last key or PTT. The side key and 9 "
                             "unlock them.",
                             "Off|10 s|30 s|1 min|5 min"),
+    [SETTING_TX_LOCK] =
+        H("Settings > Security > Receive only",
+          "On: the radio transmits nothing, whatever asks for it: PTT, "
+          "answers, beacons, PC, scripts, network. Only the keys of the radio "
+          "switch it off again.",
+          OFF_ON),
+    [SETTING_AUTO_TX_MINUTE] =
+        H("Settings > Security > Auto TX, minute",
+          "How often in a minute the radio transmits by itself at most, all "
+          "functions together: beacons, acknowledgements, answers to a ping, "
+          "digipeater, mesh, parrot, gateway. More is not sent.",
+          "No limit|2|5|10|20|30"),
+    [SETTING_AUTO_TX_HOUR] =
+        H("Settings > Security > Auto TX, hour",
+          "The same for an hour. Not counted: what you, the PC or a script "
+          "send, the SOS beacon, and file transfers and network services, "
+          "which have limits of their own.",
+          "No limit|10|30|60|120|300"),
     [SETTING_LOCK_PTT] = H("Settings > Security > Lock PTT",
                            "On: while the keys are locked the radio does not "
                            "transmit, beacons and answers included, if "
@@ -793,6 +811,12 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
                            "are always received.",
                            "Off|For all|Short"),
 
+    [SETTING_APRS_4800] =
+        H("Settings > APRS > Speed",
+          "Fast is 4800 baud FSK with error correction (IL2P), for links "
+          "between stations set to it. Nothing else is then heard or sent "
+          "in the APRS mode. Needs the audio modification.",
+          "1200 baud|4800 baud"),
     [SETTING_KISS_TX] = H("Settings > APRS > KISS TX",
                           "Transmit the AX.25 frames a PC program (Direwolf, "
                           "Xastir, APRSdroid) sends through "
@@ -1087,6 +1111,12 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
                            "FLEX at any of its speeds. FLEX needs the "
                            "modified radio.",
                            "Both|POCSAG|FLEX"),
+    [SETTING_POCSAG_COPIES] =
+        H(PG "Merge copies",
+          "Networks send a page several times. For so long after the last "
+          "copy the same text to the same RIC is one page, and the best copy "
+          "is kept.",
+          "Off|30 s|2 min|5 min|15 min"),
     [SETTING_POCSAG_SAVE] = H(PG "Save pages",
                               "Each page kept is also added to "
                               POCSAG_PAGES_FILE " (date, time UTC, RIC, "
@@ -1436,6 +1466,12 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
                               "of it: when it receives, or also when it "
                               "transmits.",
                               "Off|RX|RX+TX"),
+    [SETTING_SAT_PICTURE] =
+        H(MT "Track pictures",
+          "Each change of the frequency leaves a gap in an SSTV picture being "
+          "received. While there is one the frequency is changed only when it "
+          "is off by this much.",
+          "500 Hz|1000 Hz|2000 Hz|Never"),
     [SETTING_SAT_MIN_ELEVATION] = H(MT "Lowest track",
                                     "A station in space that rises less high "
                                     "than this is not listed.",
@@ -1687,6 +1723,12 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
           "without the password. Nobody can transmit or change the radio "
           "with it.",
           "Nobody|Password|Everyone"),
+    [SETTING_NET_EDIT] =
+        H(NW "Edit files",
+          "Edit text files up to 8000 bytes on the web page, at the cable "
+          "only. It needs the password, Page may change, and All files in Web "
+          "pages.",
+          OFF_ON),
     [SETTING_NET_AIR_WRITE] =
         H(NWA "Writing",
           "As Writing of USB Network, for stations that open the web "
@@ -1925,6 +1967,13 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
     [SETTING_IDLE_OFF_RX] =
         H("Settings > Security > Signals count",
           "A signal received keeps the radio on too, as a key does.",
+          OFF_ON),
+    [SETTING_FOX_EAR] =
+        H(SF "Fox direction",
+          "On: a tone without pauses in place of the beeps, for turning with "
+          "an antenna. It uses the whole pitch range for the strongest and "
+          "the weakest signal of the last seconds, so small changes are heard "
+          "too. 2 on the fox hunt screen switches it.",
           OFF_ON),
     [SETTING_FOX_HISTORY] =
         H(SF "Fox history",

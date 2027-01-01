@@ -470,6 +470,12 @@ static bool fileRow(struct httpPage *page, const uint32_t index,
     http_printf(t, "%s</a><td>", slash);
     if (info.type == FS_TYPE_FILE)
         http_printf(t, "%lu", (unsigned long)info.size);
+    if ((info.type == FS_TYPE_FILE) && (info.size <= HTTP_EDIT_TEXT)
+        && httpEdit_allowed(page)) {
+        http_put(t, "<td><a href=\"/radio/edit?p=");
+        http_putUrl(t, path);
+        http_put(t, "\">edit</a>");
+    }
     return true;
 }
 
@@ -723,6 +729,8 @@ int httpPages_post(const struct httpPage *page, const char *form,
             return httpGuests_postLine(page, form, len);
         case NET_PAGE_BOARD:
             return httpGuests_postNote(page, form, len);
+        case NET_PAGE_FILES:
+            return httpEdit_post(page, form, len);
         default:
             return postConfig(form, len);
     }
@@ -806,6 +814,9 @@ static const struct httpRoute routes[] = {
       .isTable = true },
     { .path = "files/", .title = "All files", .root = "", .row = fileRow,
       .item = NET_PAGE_FILES, .isPrivate = true, .isTable = true },
+    { .path = "edit", .title = "Edit a file", .row = httpEdit_row,
+      .item = NET_PAGE_FILES, .isPrivate = true, .posts = true,
+      .ownQuery = true, .edits = true },
     { .path = "games", .title = "Games", .row = httpAbout_gameRow,
       .item = NET_PAGE_GAMES, .script = HTTP_SCRIPT_GAME },
     { .path = "about", .title = "About", .row = httpAbout_row,
@@ -885,7 +896,8 @@ static bool statusRow(struct httpPage *page, const uint32_t index,
     if (link < ARRAY_SIZE(routes)) {
         const struct httpRoute *route = &routes[link];
         if ((route->title != NULL) && httpPages_allowed(route->item)
-            && (password || (route->isPrivate == false)))
+            && (password || (route->isPrivate == false))
+            && ((route->edits == false) || httpEdit_allowed(page)))
             http_printf(t, " <a href=\"/radio/%s\">%s</a>%s", route->path,
                         route->title, page->air ? "<br>" : "");
         return true;

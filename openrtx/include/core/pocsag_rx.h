@@ -52,6 +52,27 @@ enum pocsagRicFilter {
 };
 
 /**
+ * For how long the same page is taken as a copy, setting pocsag_copies.
+ */
+enum pocsagCopies {
+    POCSAG_COPIES_ALL = 0, ///< Every copy is a page of its own.
+    POCSAG_COPIES_30S,
+    POCSAG_COPIES_2M,
+    POCSAG_COPIES_5M,
+    POCSAG_COPIES_15M,
+    POCSAG_COPIES_NUM, ///< Number of choices, not a choice.
+};
+
+/**
+ * What a received page is, pocsagRx_logPage().
+ */
+enum pocsagCopy {
+    POCSAG_COPY_NEW = 0, ///< Not heard before.
+    POCSAG_COPY_BETTER,  ///< Heard before, now with a better text.
+    POCSAG_COPY_AGAIN,   ///< Heard before, as good or better.
+};
+
+/**
  * A RIC of the file.
  */
 struct pocsagRic {
@@ -64,9 +85,14 @@ struct pocsagRic {
  */
 struct pocsagPage {
     uint32_t ric;                              ///< Capcode it went to.
+    uint32_t heardAt;                          ///< Tick of the last copy, ms.
     datetime_t time;                           ///< When, UTC.
     uint8_t function;                          ///< Function bits, 0 to 3, or
                                                ///< the enum flexType.
+    uint8_t wrong;                             ///< Wrong bits corrected.
+    uint8_t copies;                            ///< How often it was heard.
+    bool cut;                                  ///< Its end is missing.
+    bool unsaved;                              ///< Not in the file yet.
     bool flex;                                 ///< Page of a FLEX pager.
     char text[POCSAG_MAX_MESSAGE_LENGTH + 1U]; ///< Text, NUL terminated.
 };
@@ -128,11 +154,15 @@ bool pocsagRx_filter(const uint8_t filter, const uint32_t ownRic,
 void pocsagRx_ricName(const uint32_t ric, char *name, const size_t size);
 
 /**
- * Keep a received page, the oldest dropped when the log is full.
+ * Keep a received page, the oldest dropped when the log is full. A copy of
+ * one in the log takes no place of its own: the better text stays, with the
+ * time of the first (docs/specs/pocsag-copies.md).
  *
- * @param page: copied.
+ * @param page: copied. All but copies and unsaved filled in.
+ * @param copies: enum pocsagCopies, of the setting.
+ * @return enum pocsagCopy.
  */
-void pocsagRx_logPage(const struct pocsagPage *page);
+uint8_t pocsagRx_logPage(const struct pocsagPage *page, const uint8_t copies);
 
 /**
  * @return number of pages kept.
@@ -151,7 +181,7 @@ bool pocsagRx_getPage(const size_t index, struct pocsagPage *page);
 /**
  * Append the pages received since the last call to POCSAG_PAGES_FILE, a
  * header first in a new file: date,time,ric,name,function,text, UTC. A
- * page that left the log before it was saved is lost. Quick when there is
+ * better copy of a page saved before is one more line. A page that left the log before it was saved is lost. Quick when there is
  * nothing to save; not from the rtx thread, it writes flash.
  *
  * @return 0, -ENODEV without a volume, or the file system's error (the

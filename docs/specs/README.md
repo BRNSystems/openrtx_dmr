@@ -46,6 +46,8 @@ right.
 | [repeater-shift.md](repeater-shift.md) | repeater shift and band plan | M12 |
 | [tx-status.md](tx-status.md) | line shown while transmitting, TX timer | M12 |
 | [freq-trim.md](freq-trim.md) | correction of the reference oscillator | later |
+| [tx-lock.md](tx-lock.md) | receive only, whatever asks to transmit | later |
+| [auto-tx.md](auto-tx.md) | most automatic transmissions in a minute and an hour | later |
 | [tx-power-low.md](tx-power-low.md) | power below 50 mW | later |
 
 ## Digital modes
@@ -72,6 +74,7 @@ right.
 | Spec | About | Milestone |
 |---|---|---|
 | [aprs-mice.md](aprs-mice.md) | APRS Mic-E and telemetry | later |
+| [packet-4800.md](packet-4800.md) | packet at 4800 baud, IL2P over FSK | later |
 | [aprs-fec.md](aprs-fec.md) | APRS with error correction: FX.25, IL2P | later |
 | [radiosonde.md](radiosonde.md) | Weather balloons, RS41 and DFM, receive | later |
 | [ook-rx.md](ook-rx.md) | Keyed remotes and sensors, 433 MHz, receive | 10f |
@@ -117,6 +120,7 @@ right.
 | [fox-hunt.md](fox-hunt.md) | fox hunt | M6 |
 | [satellites.md](satellites.md) | satellite passes, Doppler | later |
 | [comfort.md](comfort.md) | battery time, day and night theme, satellites, safe power-on, idle power-off, QR codes, audio spectrum | later |
+| [map.md](map.md) | offline map from a file | later |
 | [radar.md](radar.md) | APRS stations around the own position | later |
 | [position.md](position.md) | fixed position, locator, sunrise and sunset | later |
 | [missed-calls.md](missed-calls.md) | list and recordings of calls nobody answered | later |
@@ -162,6 +166,7 @@ right.
 | [key-lock.md](key-lock.md) | key lock | later |
 | [tx-everywhere.md](tx-everywhere.md) | transmitting from any screen | later |
 | [pin-lock.md](pin-lock.md) | PIN | later |
+| [pocsag-copies.md](pocsag-copies.md) | copies of a page shown once | later |
 | [blackout.md](blackout.md) | dark LEDs and screen | later |
 
 ## PC side, build, faults

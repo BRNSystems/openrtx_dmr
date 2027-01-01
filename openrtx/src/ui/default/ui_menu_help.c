@@ -189,6 +189,7 @@ static const struct entryHelp entries[] = {
     { TOOLS, "Missed calls", "Private calls that nobody answered." },
     { TOOLS, "Satellites", "Next passes and frequencies." },
     { TOOLS, "Radar", "The APRS stations around you." },
+    { TOOLS, "Map", "A map from a file, with you, the stations and waypoints." },
     { TOOLS, "Locator, sun", "Locator, distances, sunrise and sunset." },
     { TOOLS, "Fixed position", "Your place when the GPS has none." },
     { TOOLS, "Converter", "Shift the frequency shown." },
@@ -206,6 +207,8 @@ static const struct entryHelp entries[] = {
     { TOOLS, "Battery", "Voltage, time left and the last 24 hours." },
     { TOOLS, "QR code", "Position, callsign or channel for a phone." },
     { TOOLS, "Audio spectrum", "The tones in the FM audio received." },
+    { TOOLS, "Audio scope", "The FM audio received as a wave." },
+    { TOOLS, "Tone counter", "Counts the frequency of one tone in FM audio." },
     { TOOLS, "Settings", "The settings of these tools." },
 #endif
 

@@ -54,6 +54,9 @@ static const struct fieldTool *const tools[] = {
 #ifdef CONFIG_RADAR
     &ui_radarTool,
 #endif
+#ifdef CONFIG_MAP
+    &ui_mapTool,
+#endif
     &ui_placeTool,      &ui_fixedTool,
 #ifdef CONFIG_BATTERY_LOG
     &ui_batteryTool,
@@ -62,7 +65,7 @@ static const struct fieldTool *const tools[] = {
     &ui_qrTool,
 #endif
 #ifdef CONFIG_AUDIO_SPECTRUM
-    &ui_spectrumTool,
+    &ui_spectrumTool,   &ui_audioScopeTool, &ui_toneTool,
 #endif
 #ifdef CONFIG_CONVERTER
     &ui_converterTool,
@@ -113,6 +116,7 @@ static const uint16_t options[] = {
 #endif
 #ifdef CONFIG_SATELLITES
     SETTING_SAT_DOPPLER,     SETTING_SAT_MIN_ELEVATION,
+    SETTING_SAT_PICTURE,
 #endif
 #ifdef CONFIG_RADAR
     SETTING_RADAR_COURSE_UP,

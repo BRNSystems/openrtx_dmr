@@ -493,6 +493,14 @@ enum settingId {
     SETTING_RX_ALL_HOLD,
     SETTING_RX_ALL_FM,
     SETTING_HOTSPOT_TX,
+    SETTING_TX_LOCK,
+    SETTING_AUTO_TX_MINUTE,
+    SETTING_AUTO_TX_HOUR,
+    SETTING_POCSAG_COPIES,
+    SETTING_APRS_4800,
+    SETTING_SAT_PICTURE,
+    SETTING_FOX_EAR,
+    SETTING_NET_EDIT,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 
@@ -550,9 +558,21 @@ int settings_getNumber(const settings_t *s, const uint16_t id, int64_t *value);
  * @param id: setting id.
  * @param value: new value.
  * @return 0, -ENOENT for an unknown id, -EINVAL for a string or bytes,
- * -EPERM for a read-only setting, -ERANGE out of range or off the step.
+ * -EPERM for a read-only setting and to lift tx_lock, which only
+ * settings_liftTxLock() does, -ERANGE out of range or off the step.
  */
 int settings_setNumber(settings_t *s, const uint16_t id, const int64_t value);
+
+/**
+ * Let the radio transmit again (setting tx_lock). Only for the keys of the
+ * radio itself: no file, PC, script or profile may do it.
+ *
+ * @param s: settings to change.
+ */
+static inline void settings_liftTxLock(settings_t *s)
+{
+    s->txLock = 0;
+}
 
 /**
  * Where a string or bytes setting is stored.

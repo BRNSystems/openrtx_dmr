@@ -114,7 +114,7 @@ TEST_CASE("FM with another tone is not tried again and again", "[rxall]")
     r.in.carrier = true;
     r.run(1100);
     REQUIRE(r.mode == OPMODE_FM);
-    r.run(2100);
+    r.run(3100);
     REQUIRE(r.mode == OPMODE_DETECT);
     r.run(60000);
     REQUIRE(r.mode == OPMODE_DETECT);
@@ -133,7 +133,7 @@ TEST_CASE("A repeater without a call", "[rxall]")
 
     r.in.carrier = true;
     r.find(OPMODE_DMR);
-    r.run(2100);
+    r.run(3100);
     REQUIRE(r.mode == OPMODE_DETECT);
     r.find(OPMODE_DMR);
     r.run(60000);
@@ -150,7 +150,7 @@ TEST_CASE("Chance found in noise does not last", "[rxall]")
 
     r.find(OPMODE_P25);
     REQUIRE(r.mode == OPMODE_P25);
-    r.run(2100);
+    r.run(3100);
     REQUIRE(r.mode == OPMODE_DETECT);
 }
 

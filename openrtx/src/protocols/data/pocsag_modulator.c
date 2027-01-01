@@ -6,6 +6,7 @@
 
 #include "protocols/data/pocsag_modulator.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 bool pocsag_modulator_init(struct pocsag_modulator *modulator,
@@ -15,7 +16,8 @@ bool pocsag_modulator_init(struct pocsag_modulator *modulator,
 {
     if ((modulator == NULL) || (frame == NULL) || (frame_size == 0U)
         || (frame_size > SIZE_MAX / 8U) || (sample_rate == 0U)
-        || ((baud != 512U) && (baud != 1200U) && (baud != 2400U))
+        || ((baud != 512U) && (baud != 1200U) && (baud != 2400U)
+            && (baud != 4800U))
         || ((uint32_t)baud >= sample_rate) || (amplitude <= 0))
         return false;
 
@@ -43,6 +45,27 @@ void pocsag_modulator_set_compensation(struct pocsag_modulator *modulator,
     const uint64_t n_x1e6 = (uint64_t)time_constant_us * modulator->sample_rate;
     uint64_t beta = (65536ULL * 1000000ULL) / (n_x1e6 + 500000ULL);
     modulator->comp_beta = (beta > 65535U) ? 65535U : (uint16_t)beta;
+}
+
+void pocsag_modulator_setSlope(struct pocsag_modulator *modulator,
+                               const uint8_t samples)
+{
+    modulator->slew = (int16_t)((2 * modulator->amplitude) / samples);
+}
+
+/*
+ * The next sample on the way to a level, with the slope limited.
+ */
+static int16_t follow(struct pocsag_modulator *modulator, const int16_t level)
+{
+    const int32_t step = (int32_t)level - modulator->level;
+
+    if ((modulator->slew == 0) || (abs(step) <= modulator->slew))
+        modulator->level = level;
+    else
+        modulator->level += (step > 0) ? modulator->slew : -modulator->slew;
+
+    return modulator->level;
 }
 
 /*
@@ -86,7 +109,8 @@ size_t pocsag_modulator_generate(struct pocsag_modulator *modulator,
         const int16_t sample = lower_frequency ?
                                    (int16_t)-modulator->amplitude :
                                    modulator->amplitude;
-        output[generated++] = compensate(modulator, sample);
+        output[generated++] = compensate(modulator,
+                                         follow(modulator, sample));
 
         modulator->sample_phase += modulator->baud;
         if (modulator->sample_phase >= modulator->sample_rate) {

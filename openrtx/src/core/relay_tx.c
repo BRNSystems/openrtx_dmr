@@ -9,6 +9,7 @@
 #ifdef CONFIG_PARROT
 
 #include "core/relay_tx.h"
+#include "core/auto_tx.h"
 #include "core/recorder.h"
 #include "core/script_guard.h"
 #include "core/state.h"
@@ -43,7 +44,7 @@ static bool __attribute__((noinline)) rtxInhibited(void)
  */
 static bool inhibited(void)
 {
-    return state.channel.rx_only || state.txDisable || state_uiBlocksOwn()
+    return state_rxOnly() || state.txDisable || state_uiBlocksOwn()
         || state_listenOnly() || state_txHeld() || rtxInhibited();
 }
 
@@ -116,6 +117,11 @@ int relayTx_claim(const uint32_t ms, const uint32_t now)
         return ret;
 
     if (ms > scriptGuard_left(&airtime, &limits)) {
+        airtime.owned = false;
+        return -EAGAIN;
+    }
+
+    if (autoTx_take(now) == false) {
         airtime.owned = false;
         return -EAGAIN;
     }

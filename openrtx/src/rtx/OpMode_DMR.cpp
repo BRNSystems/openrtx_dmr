@@ -7,6 +7,7 @@
 #include "interfaces/platform.h"
 #include "interfaces/delays.h"
 #include "interfaces/radio.h"
+#include "core/auto_tx.h"
 #include "core/dmr_codec.h"
 #include "core/ambe.h"
 #include "core/codec2_dmr.h"
@@ -1059,7 +1060,8 @@ int OpMode_DMR::confirmedNext(const rtxStatus_t *const status)
         data->next = DATA_TX_RESPONSE;
         data->txReply = true;
         data->txOwnScreen = false;
-        if (dataTxDisabled(data, status))
+        if (dataTxDisabled(data, status)
+            || (autoTx_takeAnswer((uint32_t)getTick()) == false))
             return -EPERM;
 
         data->pkt.dst = data->response.dst;
@@ -1157,6 +1159,9 @@ int OpMode_DMR::dataNext(const rtxStatus_t *const status)
         return -EPERM;
     if (ret < 0)
         return ret;
+    if ((data->next == DATA_TX_ACK)
+        && (autoTx_take((uint32_t)getTick()) == false))
+        return -EPERM;
 
     // Sent, and its answer awaited, by confirmedNext()
     if ((data->next == DATA_TX_HOST) && (pkt->format == DMR_DATA_CONFIRMED)) {
@@ -1495,6 +1500,8 @@ bool OpMode_DMR::signalSend(rtxStatus_t *const status)
     if (data->replyPending) {
         sig = data->reply;
         data->replyPending = false;
+        if (autoTx_take((uint32_t)now) == false)
+            return false;
     } else if ((data->alarmTries != 0) && (now >= data->alarmAt)) {
         sig = { status->dmrOwnId, data->alarmTarget,
                 DMR_SIGNAL_EMERGENCY_ALARM, 0x10, data->alarmGroup };

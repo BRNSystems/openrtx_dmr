@@ -18,6 +18,7 @@
 #include <array>
 #include <vector>
 
+#include "core/auto_tx.h"
 #include "core/dmr_net.h"
 #include "core/game_link.h"
 #include "core/dmr_codec.h"
@@ -344,6 +345,15 @@ void netbridge_rx(const struct dmrDataPacket *, const uint32_t ownId)
     REQUIRE(ownId == OWN_ID);
     netReceived++;
 }
+static int autoLeft; ///< Automatic transmissions the limit still allows.
+bool autoTx_take(const uint32_t)
+{
+    return autoLeft-- > 0;
+}
+bool autoTx_takeAnswer(const uint32_t now)
+{
+    return autoTx_take(now);
+}
 void xfer_rxPacket(const struct dmrDataPacket *, const uint32_t)
 {
 }
@@ -420,6 +430,7 @@ struct Radio {
         tick = 100000;
         txEnd = 0;
         repeaterSilent = false;
+        autoLeft = 1000;
         rxBlocks.clear();
         sent.clear();
         signals.clear();
@@ -986,6 +997,23 @@ TEST_CASE("DMR mode wakes receivers up before data", "[dmr][opmode]")
         REQUIRE(sent.size() == 3);
         REQUIRE(sent[2].preamble.size() == 8 * DMR_DATA_BLOCK_BYTES);
     }
+}
+
+TEST_CASE("DMR mode answers no more than the limit allows", "[dmr][opmode]")
+{
+    Radio radio;
+
+    autoLeft = 1;
+    hearText(radio, "hello", 0);
+    REQUIRE(sent.size() == 1);
+    hearText(radio, "hello", 0);
+    REQUIRE(sent.size() == 1);
+
+    // The user is not held back
+    hostPacket = packet(0, 91, DMR_DATA_UNCONFIRMED, 60);
+    hostPending = true;
+    radio.run(1000);
+    REQUIRE(sent.size() == 2);
 }
 
 TEST_CASE("DMR mode answers confirmed packets to it", "[dmr][opmode]")

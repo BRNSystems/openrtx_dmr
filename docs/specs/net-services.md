@@ -87,6 +87,31 @@ the settings. All are off by default and apply at once.
 - The satellites are looked for between the requests, 4 ms at a time; the page
   shows what was found so far.
 
+### Editor
+
+`/radio/edit?p=PATH`, setting `net_edit`, off by default (USB Network > Edit
+files). The web page wrote no files before; the host link over UDP does for who
+has the password, and the editor is open to nobody else. All of this is needed:
+`net_edit`, `net_page_files`, `net_change`, the password (not the one for
+reading), the token, and the cable: by radio there is no editor. Otherwise it
+answers as what does not exist, or as any other form.
+
+- Text files up to 8000 bytes: no control characters but tab and new line. CR
+  is left out. Others are refused, so no binary file is broken. A path without a
+  file makes a new one; its directory has to be there.
+- The closed files of `netGuard_pathOk()` stay closed.
+- The form carries size and CRC of the file as shown. If the radio or someone
+  else changed it meanwhile, the answer is 409 and the file stays.
+- It is written to `/config/edit.tmp` and renamed, so a failure leaves the old
+  one. Not while the radio transmits (503).
+- The form is the one that does not fit in a segment: up to 16000 bytes as
+  sent, on the heap from its first byte to the answer, one at a time, and only
+  for who may save. Of others it is read and thrown away: a browser whose nonce
+  is old hears 401 after it and sends it again.
+
+Who may edit files may also edit scripts and profiles. That they transmit is a
+matter of their own settings, which are on no page.
+
 ### Page scripts
 
 `/www/NAME.rtx` is a script of [automation](automation.md) that writes the
@@ -334,7 +359,8 @@ minutes, and each count `nc` of it is taken once.
   harmless. Static pages in `/www` belong to the user and share the address
   with the configuration: do not put a page there that you do not trust.
 - Nothing over HTTP transmits, presses the PTT, enters the bootloader, writes
-  the NVM or a file other than the board's. Forms and page scripts pass one
+  the NVM or a file other than the board's, and those of the editor if it is
+  switched on. Forms and page scripts pass one
   gate, `netGuard_page()`, narrower than that of the scripts.
 
 ### Guessing
@@ -370,7 +396,7 @@ RFC 9293 with the host requirements of RFC 1122, passive open only.
 | `core/http.h` | texts, requests and Digest, without the radio |
 | `core/http_server.h` | a connection, and who gets what |
 | `core/http_pages.h` | the pages, row by row, and their switches |
-| `core/http_rows.h` | the rows of `http_guests.c`, `http_heard.c`, `http_signal.c`, `http_satellites.c`, `http_about.c` |
+| `core/http_rows.h` | the rows of `http_guests.c`, `http_edit.c`, `http_heard.c`, `http_signal.c`, `http_satellites.c`, `http_about.c` |
 | `core/http_script.h` | the scripts in the pages |
 | `core/net_board.h`, `net_room.h` | message board; what the chat room remembers |
 | `core/net_bucket.h` | limit for guests |

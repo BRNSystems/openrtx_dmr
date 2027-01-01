@@ -10,6 +10,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "core/fox_history.h"
 #include "core/foxhunt.h"
 #include "core/rssi.h"
@@ -22,6 +23,7 @@
 
 #define BEEP_TICKS 3     ///< Beep length in vp_tick() calls, 75 ms.
 #define METER_FLOOR -127 ///< Level at the left end of the meter, dBm.
+#define EAR_TICKS 4      ///< Tone length in vp_tick() calls, 100 ms.
 #define METER_H 8        ///< Meter height, pixels.
 #define METRES_PER_KM 1000U
 #define TEXT_SIZE 32     ///< Longest line of text, terminated.
@@ -38,6 +40,10 @@ static uint8_t beepPercent = FOXHUNT_VOLUME_FOLLOW; ///< Beep volume set.
 
 static struct foxHistory *history; ///< On the heap while a hunt is on.
 static bool historyShown;
+#endif
+
+#ifdef CONFIG_FOX_EAR
+static struct foxhuntEar ear;
 #endif
 
 static rssi_t squelchDbm(const settings_t *settings)
@@ -79,6 +85,9 @@ static void setBeepVolume(const uint8_t index)
 void _ui_foxhuntEnter(void)
 {
     foxhunt_reset(&state.fox);
+#ifdef CONFIG_FOX_EAR
+    memset(&ear, 0, sizeof(ear));
+#endif
     state.foxActive = true;
 #ifdef CONFIG_FOX_HISTORY
     // Without the memory the hunt goes on, only the history stays empty
@@ -119,6 +128,11 @@ void _ui_foxhuntKey(const kbd_msg_t msg)
 
     if (msg.keys & (KEY_ENTER | KEY_0)) {
         foxhunt_reset(&state.fox);
+#ifdef CONFIG_FOX_EAR
+        memset(&ear, 0, sizeof(ear));
+    } else if (msg.keys & KEY_2) {
+        state.settings.foxEar = !state.settings.foxEar;
+#endif
     } else if (msg.keys & KEY_HASH) {
         state.settings.foxBeep = !state.settings.foxBeep;
     } else if (msg.keys & KEY_1) {
@@ -132,6 +146,32 @@ void _ui_foxhuntKey(const kbd_msg_t msg)
         historyShown = !historyShown;
 #endif
     }
+}
+
+/*
+ * Pitch and length of the next tone, 0 Hz for none now.
+ */
+static uint16_t nextTone(const rssi_t level, uint16_t *ticks)
+{
+    struct foxhunt *fox = &state.fox;
+    const settings_t *s = &state.settings;
+
+#ifdef CONFIG_FOX_EAR
+    if (s->foxEar) {
+        foxhunt_earAdd(&ear, level);
+        *ticks = EAR_TICKS;
+        return foxhunt_beepDue(fox, getTick(), FOXHUNT_EAR_MS) ?
+                   foxhunt_earPitch(&ear, squelchDbm(s), s->foxPitch) :
+                   0;
+    }
+#endif
+
+    *ticks = BEEP_TICKS;
+    if (!foxhunt_beepDue(fox, getTick(), foxhunt_periodMs(s->foxPeriod)))
+        return 0;
+
+    return foxhunt_pitch(level, squelchDbm(s), foxhunt_topDbm(s->foxTop),
+                         s->foxPitch);
 }
 
 void _ui_foxhuntStatus(void)
@@ -153,20 +193,14 @@ void _ui_foxhuntStatus(void)
     // The setting may change from the host link while the screen is open
     setBeepVolume(state.settings.foxVolume);
 
-    if (!state.settings.foxBeep
-        || !foxhunt_beepDue(fox, getTick(),
-                            foxhunt_periodMs(state.settings.foxPeriod)))
+    if (!state.settings.foxBeep)
         return;
 
-    // A beep would cut a voice prompt short: skip this one
-    if (vp_isPlaying())
-        return;
-
-    const uint16_t pitch = foxhunt_pitch(level, squelchDbm(&state.settings),
-                                         foxhunt_topDbm(state.settings.foxTop),
-                                         state.settings.foxPitch);
-    if (pitch != 0)
-        vp_tone(pitch, BEEP_TICKS);
+    // A tone would cut a voice prompt short: skip this one
+    uint16_t ticks;
+    const uint16_t pitch = nextTone(level, &ticks);
+    if ((pitch != 0) && !vp_isPlaying())
+        vp_tone(pitch, ticks);
 }
 
 static void printLevel(const point_t pos, const char *label, const rssi_t level,
@@ -342,7 +376,8 @@ void _ui_drawFoxhunt(void)
     foxhunt_pitchRange(last_state.settings.foxPitch, &low, &high);
     if (last_state.settings.foxBeep)
         gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-                  theme_color(THEME_TEXT), "Beep %u-%uHz", low, high);
+                  theme_color(THEME_TEXT), "%s %u-%uHz",
+                  last_state.settings.foxEar ? "Turn" : "Beep", low, high);
     else
         gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
                   theme_color(THEME_DIM), "Beep off");

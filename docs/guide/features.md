@@ -177,6 +177,7 @@ More in [Data modes](data-modes.md#aprs).
 | Position | one report at the PTT, received ones shown | mode APRS | **On the air**: SDR and pager |
 | Messages | to a callsign | Messages > New Message, `rtxctl aprs` | **On the air**: SDR and pager, both ways |
 | Station list | distance and direction, Mic-E, telemetry | Menu > APRS | **Tests only** |
+| Packet at 4800 baud (mod) | IL2P as FSK, both ways, for the whole APRS mode | Settings > APRS > Speed | **Tests only** |
 | Error correction | FX.25 and IL2P | Settings > APRS > Error correction | **On the air**: both ways with Dire Wolf; not the old IL2P with weak parity |
 | Beacons | by time, distance, speed and at turns, rarer standing still | Settings > APRS > Beacons | **Tests only** |
 | Beacons from other modes | on an APRS frequency of its own, for a moment | Settings > APRS > Beacons > Frequency | **On the air**: from FM, every minute, read on a PC |
@@ -195,6 +196,7 @@ More in [Data modes](data-modes.md) and [Messages](messages.md).
 |---|---|---|---|
 | POCSAG | sends and receives pages, 512 to 2400 baud | mode POCSAG, `rtxctl pocsag` | **On the air**: SDR both ways, pager to radio |
 | FLEX pagers (mod) | receives pages, 1600 to 6400 bit/s | mode POCSAG, Settings > POCSAG > Pagers | **On the air**: all four speeds, from our own test program only |
+| Copies of a page combined | shown once, the best copy kept | Settings > POCSAG > Merge copies | **Tests only** |
 | Pager list, saved pages | names, filter, a file of the pages | Settings > POCSAG | **Tests only** |
 | RTTY | texts, 45.45 baud over FM | mode RTTY, `rtxctl rtty` | **On the air**: SDR and pager, both ways |
 | CW, sending | texts as Morse | Messages > New Message, `rtxctl cw` | **On the air**: SDR and pager read it |
@@ -246,6 +248,7 @@ More in [Scan, dual watch, scope, fox hunt](receive-tools.md).
 | Band scope | signals around a frequency, waterfall | Menu > Scope, `rtxctl scope` | **On the radio** |
 | Auto listen | the scope stops at a signal | Settings > Scope & Fox > Auto listen | **Tests only** |
 | Fox hunt | beep and level while you search | Menu > Fox hunt, `rtxctl fox` | **Tests only** |
+| Fox hunt: direction by ear | a steady tone that follows small changes as you turn | Fox hunt, `2` | **Tests only** |
 | Fox hunt: history | graph of the level over 1 to 60 min, log file | Fox hunt, `*` | **Tests only** |
 
 ## Networking and services
@@ -259,6 +262,7 @@ More in [Networking](networking.md).
 | Read-only password | others may look, not change: web page, `rtxctl.py`, command line | USB Network > Read password | **Tests only** |
 | Chat and board for guests | any number of people write in the browser, no password if you allow it | USB Network > Web pages, Writing | **On the radio**: eight people at once |
 | Pages of what was heard | APRS, pager, sensors, balloons, warnings, signal, satellites, pictures, games | USB Network > Web pages | **On the radio** |
+| Edit files in the browser | text files up to 8000 bytes, with the password, at the cable | USB Network > Edit files | **Tests only** |
 | Pages by scripts | own pages in `/www` | USB Network > Web pages | **Tests only** |
 | Test services | echo, time, SNTP and others | USB Network > Services: Page, test | **On the radio** |
 | Command line, chat room | Telnet to the radio | USB Network > Command line, Group messages | **On the radio** |
@@ -415,6 +419,8 @@ More in [Standby and event log](standby-and-log.md).
 |---|---|---|---|
 | PIN at power-on | against casual use | Settings > Security > PIN | **On the radio**: the menu, not a real power-on |
 | Key lock, PTT lock | by hand or after a time | MONI + 9, Settings > Security | **Tests only** |
+| Receive only | nothing transmits until you switch it off by hand | Settings > Security > Receive only | **Tests only** |
+| Limit of automatic TX | at most so many beacons, acknowledgements, relayed packets in a minute and an hour, together | Settings > Security > Auto TX, minute / hour | **Tests only** |
 | Dark LEDs and screen | no light at night | Settings > Security > Blackout | **Tests only** |
 | Network password | for the page, the command line and UDP | USB Network > Password | **On the radio** |
 
@@ -434,7 +440,9 @@ More in [GPS and tools](gps-and-tools.md), [More tools](more-tools.md) and
 | Satellites in view | map of the sky, signal of each GPS satellite | GPS, 5 | **Tests only** |
 | Track log, signal log | files for a map | Settings > GPS | **Tests only** |
 | Calculator, ciphers, RF, units | small helpers | Menu > Tools | **Tests only** |
+| Frequency shift in SSTV | larger steps while a picture comes in | More tools > Settings > Track pictures | **Tests only** |
 | Satellites | passes, direction, frequency shift | More tools > Satellites | **Tests only** |
+| Offline map | roads, water and places from OpenStreetMap, with you, APRS stations and waypoints | More tools > Map, `scripts/make_map.py` | **Tests only** |
 | Radar | APRS stations around you | More tools > Radar | **Tests only** |
 | Locator, sun, fixed position | also without GPS | More tools | **Tests only** |
 | Converter | shows the frequency at the antenna | More tools > Converter | **Tests only** |
@@ -442,6 +450,7 @@ More in [GPS and tools](gps-and-tools.md), [More tools](more-tools.md) and
 | Morse trainer | hear a letter, type it | More tools > Morse trainer | **Tests only** |
 | One-time codes | login codes (TOTP), keys unprotected | More tools > One-time codes | **Tests only** |
 | QR code | position, callsign, DMR ID or channel for a phone to read | More tools > QR code | **On the radio** |
+| Audio scope, tone counter | the received audio as a wave; the frequency of a tone to 0.1 Hz, FM only | More tools > Audio scope, Tone counter | **Tests only** |
 | Audio spectrum | tones of the received audio, FM only | More tools > Audio spectrum | **On the air**: SDR, a tone of 1700 Hz |
 
 ## Not built

@@ -124,4 +124,17 @@ It is one more listener of the audio FM takes from the receiver for its
 decoders (`core/fm_rxid.h`), with the squelch closed too: then it shows what
 the receiver gives, noise or nothing. FM only: the other modes read the signal
 themselves, there the page says so. A recording or the VOX that has the audio
-goes first. About 4.5 KB on the heap while it is open.
+goes first. About 5 KB on the heap while it is open.
+
+Two more pages show the same audio and share its code:
+
+- **Audio scope**: the block itself, 1, 2 or 4 pixels a sample (Up, Down), from
+  the first rise through zero on, so a tone stands still. A line each 4 ms. The
+  height follows the signal, the top line gives its peak in percent of full
+  scale.
+- **Tone counter**: the frequency of a tone to 0.1 Hz. Counted are the periods
+  between the first and the last rise through zero of a second, each rise
+  interpolated between two samples. A rise counts only after the signal was
+  below a quarter of its negative peak, so noise on a tone is not counted. It is
+  as exact as the clock the audio is sampled with. It counts the audio, not the
+  frequency of a transmitter.
