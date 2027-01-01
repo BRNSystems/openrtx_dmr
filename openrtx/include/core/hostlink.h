@@ -262,6 +262,9 @@ enum hostlinkCmd {
     /// Answers with its position (2), from 0, and 1 if it is in the zone (1).
     /// -EINVAL for a bad name, -ENOENT without a zone in use.
     HOSTLINK_CMD_SAVE_CHANNEL = 0x73,
+    /// Operation (1), enum hostlinkHotspotOp in core/hotspot.h: the radio as
+    /// the modem of a hotspot program. -ENOTSUP without it.
+    HOSTLINK_CMD_HOTSPOT = 0x74,
 
     /*
      * File system commands (core/hostlink_fs.h), 0x50 to 0x5F: the range of
@@ -517,6 +520,9 @@ enum hostlinkEvent {
     /// KISS carries it. Sent whatever the event mask, from HOSTLINK_KISS_START
     /// to HOSTLINK_KISS_STOP.
     HOSTLINK_EVT_KISS = 0x4E,
+    /// A received frame, undecoded: type (1, enum hotspotFrame), data. Sent
+    /// whatever the event mask, from HOSTLINK_HOTSPOT_START to _STOP.
+    HOSTLINK_EVT_HOTSPOT = 0x4F,
 };
 
 /**

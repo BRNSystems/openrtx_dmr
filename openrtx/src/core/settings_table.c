@@ -604,6 +604,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_RX_ALL] = FLAG("rx_all"),
     [SETTING_RX_ALL_HOLD] = NUM("rx_all_hold", 0, RX_ALL_HOLDS - 1),
     [SETTING_RX_ALL_FM] = NUM("rx_all_fm", 0, RX_ALL_FMS - 1),
+    [SETTING_HOTSPOT_TX] = FLAG("hotspot_tx"),
 };
 // clang-format on
 
@@ -1057,6 +1058,7 @@ static const struct settingField fields[SETTING_COUNT] = {
     [SETTING_RX_ALL] = BITS(rxAll),
     [SETTING_RX_ALL_HOLD] = BITS(rxAllHold),
     [SETTING_RX_ALL_FM] = BITS(rxAllFm),
+    [SETTING_HOTSPOT_TX] = BITS(hotspotTx),
 };
 // clang-format on
 

@@ -572,7 +572,8 @@ typedef struct
     uint8_t rxAll          : 1,          // Receive any mode on a channel
             rxAllHold      : 2,          // enum rxAllHold, core/rx_all.h
             rxAllFm        : 2,          // enum rxAllFm
-            _reservedRa1   : 3;
+            hotspotTx      : 1,          // Transmit what a hotspot program sends
+            _reservedRa1   : 2;
 }
 __attribute__((packed)) settings_t;
 

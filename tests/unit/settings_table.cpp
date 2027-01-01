@@ -447,6 +447,7 @@ static const char *const NAMES[] = {
     "rx_all",
     "rx_all_hold",
     "rx_all_fm",
+    "hotspot_tx",
 };
 
 static bool isNumber(const struct settingInfo *info)

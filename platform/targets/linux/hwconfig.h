@@ -106,6 +106,9 @@ enum Mod17Flags {
 /* Any mode on a channel; needs CONFIG_HOSTLINK, CONFIG_VOICE_RECORDER */
 #define CONFIG_RX_ALL
 
+/* Modem of a hotspot program, docs/specs/mmdvm.md; needs CONFIG_PARROT */
+#define CONFIG_HOTSPOT
+
 /* File transfer between radios, core/xfer.h; needs CONFIG_FILE_BROWSER */
 #define CONFIG_FILE_TRANSFER
 #define CONFIG_PIN_LOCK

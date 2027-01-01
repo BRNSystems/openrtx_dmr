@@ -20,6 +20,7 @@
 #include "core/hostlink_shift.h"
 #include "core/hostlink_config.h"
 #include "core/hostlink_kiss.h"
+#include "core/hotspot.h"
 #include "core/hostlink_ook.h"
 #include "core/hostlink_sonde.h"
 #ifdef CONFIG_FILE_TRANSFER
@@ -280,6 +281,9 @@ static bool writeFrame(size_t len)
         hostlink_foxEventsOff();
         hostlink_logEventsOff();
         hostlink_kissEventsOff();
+#ifdef CONFIG_HOTSPOT
+        hotspot_stop();
+#endif
     }
 
     return ok;
@@ -2195,6 +2199,10 @@ static int runCommand(const uint8_t cmd, const uint8_t *arg, const size_t len,
             return hostlink_shiftCommand(arg, len, resp, respLen);
         case HOSTLINK_CMD_KISS:
             return hostlink_kissCommand(arg, len, resp, respLen);
+#ifdef CONFIG_HOTSPOT
+        case HOSTLINK_CMD_HOTSPOT:
+            return hotspot_command(arg, len, resp, respLen);
+#endif
         case HOSTLINK_CMD_SONDE:
             return hostlink_sondeCommand(arg, len, resp, respLen);
 #ifdef CONFIG_OOK_RX
@@ -2752,6 +2760,12 @@ static void sendFeatureEvents(void)
         writeFrame(HEADER_BYTES + n);
 
     sendKissEvent();
+
+#ifdef CONFIG_HOTSPOT
+    n = hotspot_event(startEvent(HOSTLINK_EVT_HOTSPOT));
+    if (n > 0)
+        writeFrame(HEADER_BYTES + n);
+#endif
 }
 
 static void *hostlinkThread(void *arg)
@@ -2811,6 +2825,9 @@ static void *hostlinkThread(void *arg)
         relayTx_run((uint32_t)getTick());
         parrot_run((uint32_t)getTick());
         gateway_run((uint32_t)getTick());
+#endif
+#ifdef CONFIG_HOTSPOT
+        hotspot_run((uint32_t)getTick());
 #endif
 
         bool more = false;

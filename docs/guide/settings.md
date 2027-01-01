@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 382 settings in use.
+There are 383 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -518,6 +518,7 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | CW ID | `parrot_id` | radio | 0 = Off<br>1 = On | 1 = On | In FM, send the callsign in CW after the first over sent again, then every 10 minutes. |
 | Longest TX | `relay_time` | radio | 0 = 5 s<br>1 = 10 s<br>2 = 30 s<br>3 = 1 min<br>4 = 2 min<br>5 = 3 min | 2 = 30 s | When a transmission is ended that sends again what was received. |
 | Share of time | `relay_share` | radio | 0 = 1 %<br>1 = 5 %<br>2 = 10 %<br>3 = 25 %<br>4 = 50 % | 2 = 10 % | How much of the time the radio may send again what it received. It is counted over five minutes. |
+| Hotspot TX | `hotspot_tx` | radio | 0 = Off<br>1 = On | 0 = Off | Transmit what a hotspot program on the PC sends with rtxctl mmdvm. It transmits by itself, within Longest TX and Share of time. |
 | Repeat text | `gateway` | radio | 0 = Off<br>1 = Until off<br>2 = Always | 0 = Off | Each message received is sent again in another mode, to the contact with the name Relay. The radio changes the mode for it. It transmits by itself. |
 | Text channel | `gateway_channel` | radio | 0 to 9999 | 0 | Number of the memory channel the messages are sent again on. 0 is the frequency in use. DMR needs a channel. |
 

@@ -753,6 +753,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/gateway.c',
              'openrtx/src/core/parrot.c',
              'openrtx/src/core/relay_tx.c',
+             'openrtx/src/core/hotspot.c',
              'openrtx/src/core/sha1.c',
              'openrtx/src/core/totp.c',
              'openrtx/src/core/tune_target.c',
@@ -1031,6 +1032,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/gateway.c',
                'openrtx/src/core/parrot.c',
                'openrtx/src/core/relay_tx.c',
+               'openrtx/src/core/hotspot.c',
                'openrtx/src/core/sha1.c',
                'openrtx/src/core/totp.c',
                'openrtx/src/core/tune_target.c',
@@ -2442,6 +2444,12 @@ relay_test_opts = own_test_opts + {
   'c_args'             : linux_c_args + ['-DCONFIG_DMR'],
   'cpp_args'           : linux_cpp_args + ['-DCONFIG_DMR']}
 
+hotspot_test = executable('hotspot_test',
+                          sources : relay_test_src + ['openrtx/src/core/safe_start.c',
+                                                      'openrtx/src/core/hotspot.c',
+                                                      'tests/unit/hotspot.cpp'],
+                          kwargs  : relay_test_opts)
+
 parrot_test = executable('parrot_test',
                          sources : relay_test_src + ['openrtx/src/core/safe_start.c',
                                                      'openrtx/src/core/parrot.c',
@@ -3463,6 +3471,7 @@ test('Position Test', position_test)
 test('Missed Calls Test', missed_calls_test)
 test('Morse Trainer Test', morse_trainer_test)
 test('Parrot Test', parrot_test)
+test('Hotspot Test', hotspot_test)
 test('Text Gateway Test', gateway_test)
 test('Recorder Overs Test', recorder_over_test)
 test('One-Time Codes Test', totp_test)

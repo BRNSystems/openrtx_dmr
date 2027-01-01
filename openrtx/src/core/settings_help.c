@@ -1592,6 +1592,11 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
                               "what it received. It is counted over five "
                               "minutes.",
                               "1 %|5 %|10 %|25 %|50 %"),
+    [SETTING_HOTSPOT_TX] = H(RL "Hotspot TX",
+                             "Transmit what a hotspot program on the PC "
+                             "sends with rtxctl mmdvm. It transmits by "
+                             "itself, within Longest TX and Share of time.",
+                             OFF_ON),
     [SETTING_GATEWAY] = H(RL "Repeat text",
                           "Each message received is sent again in another "
                           "mode, to the contact with the name Relay. The "

@@ -86,6 +86,7 @@ right.
 | [aprs-auto.md](aprs-auto.md) | APRS acknowledgements, SOS, beacons in the APRS mode | later |
 | [aprs-beacons.md](aprs-beacons.md) | APRS beacons: speed, turns, text, from other modes | later |
 | [kiss-tnc.md](kiss-tnc.md) | KISS for APRS programs | later |
+| [mmdvm.md](mmdvm.md) | Modem of a hotspot program: System Fusion and D-STAR | later |
 | [aprs-igate.md](aprs-igate.md) | APRS iGate on the PC | later |
 | [sstv-rx.md](sstv-rx.md) | SSTV reception | M10 |
 | [sstv-save.md](sstv-save.md) | saving SSTV pictures | M10 follow-up |
