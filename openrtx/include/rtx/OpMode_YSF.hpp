@@ -103,6 +103,24 @@ private:
     void startTransmission(const rtxStatus_t *const status);
 
     /**
+     * Key the transmitter and send the preamble.
+     */
+    void keyUp();
+
+    /**
+     * Transmitting for a hotspot program: a frame of it per update.
+     */
+    void hostTxState(rtxStatus_t *const status);
+
+    /**
+     * Give a received frame, or the loss of the signal, to a hotspot program.
+     *
+     * @param isGood: the frame was decoded.
+     * @param frame: the frame, NULL without one.
+     */
+    void toHost(const bool isGood, const YSF::frame_t *const frame);
+
+    /**
      * Wait for the five AMBE+2 frames of a communications frame.
      *
      * @return false if the encoder stopped.
@@ -143,10 +161,12 @@ private:
     bool startRx;                               ///< RX to start.
     bool startTx;                               ///< TX to start.
     bool callActive;                            ///< Voice call being received.
-    bool invertTxPhase;                         ///< TX baseband inversion.
-    bool invertRxPhase;                         ///< RX baseband inversion.
+    bool hostTx;        ///< TX is for a hotspot program.
+    bool hostRx;        ///< It gets a call now.
+    bool invertTxPhase; ///< TX baseband inversion.
+    bool invertRxPhase; ///< RX baseband inversion.
 #ifdef CONFIG_CHIP_MODEM
-    bool chipPath;                              ///< Through the modem.
+    bool chipPath;      ///< Through the modem.
 #endif
 };
 

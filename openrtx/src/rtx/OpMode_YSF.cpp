@@ -10,6 +10,7 @@
 #include "core/ambe.h"
 #include "core/dmr_codec.h"
 #include "core/hostlink.h"
+#include "core/hotspot.h"
 #include "core/state.h"
 #include "core/trace.h"
 #include "rtx/OpMode_YSF.hpp"
@@ -35,6 +36,11 @@ using namespace YSF;
  */
 static constexpr uint32_t VOICE_POLL_MS = 5;
 static constexpr uint32_t VOICE_TIMEOUT_POLLS = 80;
+
+/*
+ * Wait for a frame of a hotspot program: half of one is still to be sent.
+ */
+static constexpr uint32_t HOST_WAIT_MS = 30;
 
 /*
  * Destination of the calls sent: everyone.
@@ -70,6 +76,8 @@ OpMode_YSF::OpMode_YSF()
     , startRx(false)
     , startTx(false)
     , callActive(false)
+    , hostTx(false)
+    , hostRx(false)
     , invertTxPhase(false)
     , invertRxPhase(false)
 #ifdef CONFIG_CHIP_MODEM_ONLY
@@ -110,6 +118,10 @@ void OpMode_YSF::disable()
     startRx = false;
     startTx = false;
     callActive = false;
+    hostRx = false;
+#ifdef CONFIG_HOTSPOT
+    hotspot_sent(false);
+#endif
     dmrCodec_stop();
     dmrCodec_terminate();
     codecOk = false;
@@ -205,14 +217,25 @@ void OpMode_YSF::offState(rtxStatus_t *const status)
         return;
     }
 
-    if (livePtt() && (rtx_txDisabled(status) == false)
-        && codecOk) {
+    if (livePtt() && (rtx_txDisabled(status) == false) && codecOk) {
         startTx = true;
+        hostTx = false;
         status->opStatus = TX;
         return;
     }
 
+#ifdef CONFIG_HOTSPOT
+    if (hotspot_maySend(status)) {
+        startTx = true;
+        hostTx = true;
+        status->opStatus = TX;
+        return;
+    }
+#endif
+
+    // The reason to leave RX is gone again
     sleepFor(0, 30);
+    startRx = true;
 }
 
 void OpMode_YSF::rxState(rtxStatus_t *const status)
@@ -226,8 +249,10 @@ void OpMode_YSF::rxState(rtxStatus_t *const status)
     if (chain->demodulator.update(invertRxPhase)) {
         const frame_t &frame = chain->demodulator.frame();
 
-        if (chain->decoder.decode(frame)
-            && dgIdWanted(chain->decoder.fich().dgId())) {
+        const bool good = chain->decoder.decode(frame);
+
+        toHost(good, &frame);
+        if (good && dgIdWanted(chain->decoder.fich().dgId())) {
             switch (chain->decoder.fich().frameType()) {
                 case FrameType::HEADER:
                     endCall(status);
@@ -250,14 +275,21 @@ void OpMode_YSF::rxState(rtxStatus_t *const status)
     }
 
     status->rxActivity = chain->demodulator.isLocked();
+    if (chain->demodulator.isLocked() == false)
+        toHost(false, nullptr);
 
     // The signal is gone: let the decoder play what is queued, then stop
     if (callActive && (chain->demodulator.isLocked() == false)
         && (dmrCodec_queued() == 0))
         endCall(status);
 
-    if (livePtt() && (rtx_txDisabled(status) == false)) {
+    bool leave = livePtt() && (rtx_txDisabled(status) == false);
+#ifdef CONFIG_HOTSPOT
+    leave = leave || hotspot_maySend(status);
+#endif
+    if (leave) {
         chain->demodulator.stopBasebandSampling();
+        toHost(false, nullptr);
         endCall(status);
         status->opStatus = OFF;
     }
@@ -269,7 +301,17 @@ void OpMode_YSF::txState(rtxStatus_t *const status)
 
     if (startTx) {
         startTx = false;
-        startTransmission(status);
+        // Memory for the encoder's thread; back at the end
+        chain->demodulator.terminate();
+        if (hostTx)
+            keyUp();
+        else
+            startTransmission(status);
+        return;
+    }
+
+    if (hostTx) {
+        hostTxState(status);
         return;
     }
 
@@ -298,9 +340,6 @@ void OpMode_YSF::startTransmission(const rtxStatus_t *const status)
 {
     frame_t frame;
 
-    // Memory for the encoder's thread; back at the end of txState()
-    chain->demodulator.terminate();
-
     chain->encoder.reset(status->source_address, DESTINATION,
                          state.settings.ysfDgIdTx);
 
@@ -308,14 +347,59 @@ void OpMode_YSF::startTransmission(const rtxStatus_t *const status)
     if (dmrCodec_startEncode(txAudioPath) != 0)
         trace_event("ysf: no voice encoder");
 
+    keyUp();
+    chain->encoder.encodeHeader(frame);
+    chain->modulator.sendFrame(frame);
+}
+
+void OpMode_YSF::keyUp()
+{
     radio_enableTx();
     chain->modulator.invertPhase(invertTxPhase);
     chain->modulator.start();
     // Frames of preamble, settings.ysfPreamble (default 2, as MMDVM's TX delay)
     chain->modulator.sendPreamble(state.settings.ysfPreamble);
+}
 
-    chain->encoder.encodeHeader(frame);
-    chain->modulator.sendFrame(frame);
+void OpMode_YSF::hostTxState(rtxStatus_t *const status)
+{
+#ifdef CONFIG_HOTSPOT
+    frame_t frame;
+
+    if ((livePtt() == false) && (rtx_ownTxDisabled(status, false) == false)
+        && (hotspot_take(frame.data(), HOST_WAIT_MS) == HOTSPOT_YSF_DATA)) {
+        chain->modulator.sendFrame(frame);
+        return;
+    }
+
+    chain->modulator.stop();
+    chain->demodulator.init();
+    hotspot_sent(true);
+#endif
+    hostTx = false;
+    startRx = true;
+    status->opStatus = OFF;
+}
+
+void OpMode_YSF::toHost(const bool isGood, const frame_t *const frame)
+{
+#ifdef CONFIG_HOTSPOT
+    if (frame == nullptr) {
+        if (hostRx)
+            hotspot_receive(HOTSPOT_YSF_LOST, nullptr);
+        hostRx = false;
+        return;
+    }
+
+    // A frame the checks found bad may still be of use in a call
+    if (isGood || hostRx)
+        hotspot_receive(HOTSPOT_YSF_DATA, frame->data());
+    if (isGood)
+        hostRx = chain->decoder.fich().frameType() != FrameType::TERMINATOR;
+#else
+    (void)isGood;
+    (void)frame;
+#endif
 }
 
 bool OpMode_YSF::popVoice()

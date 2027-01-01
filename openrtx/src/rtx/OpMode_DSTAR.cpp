@@ -7,11 +7,13 @@
 #include "interfaces/delays.h"
 #include "interfaces/radio.h"
 #include "core/ambe.h"
+#include "core/hotspot.h"
 #include "core/state.h"
 #include "core/trace.h"
 #include "protocols/DSTAR/Coding.hpp"
 #include "rtx/OpMode_DSTAR.hpp"
 #include "rtx/rtx.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <new>
@@ -30,6 +32,11 @@ static constexpr size_t EXTRA_SYNC_BITS = 192;
  * Bits for the shaping filter to end with.
  */
 static constexpr size_t TAIL_BITS = 4;
+
+/*
+ * Wait for a frame of a hotspot program: less than what is still to be sent.
+ */
+static constexpr uint32_t HOST_WAIT_MS = 20;
 
 /*
  * What the header names without a repeater, docs/specs/dstar.md.
@@ -73,7 +80,8 @@ static Header txHeader(const rtxStatus_t *const status)
     return header;
 }
 
-OpMode_DSTAR::OpMode_DSTAR() : callActive(false), callEnding(false)
+OpMode_DSTAR::OpMode_DSTAR()
+    : callActive(false), callEnding(false), hostTx(false), hostRx(false)
 {
 }
 
@@ -91,6 +99,11 @@ void OpMode_DSTAR::enable()
 void OpMode_DSTAR::disable()
 {
     callActive = false;
+    hostTx = false;
+    hostRx = false;
+#ifdef CONFIG_HOTSPOT
+    hotspot_sent(false);
+#endif
     voicePath.disable();
     receiver.reset();
     transmitter.reset();
@@ -139,6 +152,16 @@ void OpMode_DSTAR::offState(rtxStatus_t *const status)
         return;
     }
 
+#ifdef CONFIG_HOTSPOT
+    if (hotspot_maySend(status)) {
+        if (startHostTransmission())
+            status->opStatus = TX;
+        else
+            hotspot_sent(false);
+        return;
+    }
+#endif
+
     receiver.reset(new (std::nothrow) Receiver());
     if (!receiver || (receiver->baseband.start() != 0)) {
         receiver.reset();
@@ -163,7 +186,11 @@ void OpMode_DSTAR::rxState(rtxStatus_t *const status)
                 takeFrame(status);
                 break;
             case Demodulator::Event::END:
+                endToHost(true);
+                callEnding = callActive;
+                break;
             case Demodulator::Event::LOST:
+                endToHost(false);
                 callEnding = callActive;
                 break;
             default:
@@ -177,7 +204,11 @@ void OpMode_DSTAR::rxState(rtxStatus_t *const status)
     if (callEnding && voicePath.isPlayed())
         endCall(status);
 
-    if (voicePath.isAvailable() && txWanted(status)) {
+    bool leave = voicePath.isAvailable() && txWanted(status);
+#ifdef CONFIG_HOTSPOT
+    leave = leave || hotspot_maySend(status);
+#endif
+    if (leave) {
         stopReceiver(status);
         status->opStatus = OFF;
     }
@@ -186,6 +217,11 @@ void OpMode_DSTAR::rxState(rtxStatus_t *const status)
 void OpMode_DSTAR::txState(rtxStatus_t *const status)
 {
     voice_t voice;
+
+    if (hostTx) {
+        hostTxState(status);
+        return;
+    }
 
     if (ModemVoice::livePtt() && (rtx_overDisabled(status) == false)
         && voicePath.waitFrame(voice.data())) {
@@ -219,11 +255,98 @@ bool OpMode_DSTAR::startTransmission(const rtxStatus_t *const status)
     }
 
     transmitter->encoder.start(txHeader(status), state.settings.dstarText);
+    sendStart();
+    return true;
+}
+
+void OpMode_DSTAR::sendStart()
+{
     for (size_t i = 0; i < EXTRA_SYNC_BITS; i++)
         sendLevel(((i % 2) == 0) ? 1 : -1);
     for (size_t i = 0; i < FrameEncoder::START_BITS; i++)
         sendLevel(transmitter->encoder.startBit(i) ? 1 : -1);
+}
+
+bool OpMode_DSTAR::startHostTransmission()
+{
+#ifdef CONFIG_HOTSPOT
+    std::array<uint8_t, HOTSPOT_DATA_MAX> data;
+    header_t header;
+
+    if (hotspot_take(data.data(), 0) != HOTSPOT_DSTAR_HEADER)
+        return false;
+    transmitter.reset(new (std::nothrow) Transmitter());
+    if (!transmitter)
+        return false;
+
+    radio_enableTx();
+    if (transmitter->baseband.start(TX_INVERTED) != 0) {
+        stopTransmission(false);
+        radio_disableRtx();
+        return false;
+    }
+
+    std::copy_n(data.begin(), header.size(), header.begin());
+    transmitter->encoder.start(header);
+    sendStart();
+    hostTx = true;
     return true;
+#else
+    return false;
+#endif
+}
+
+void OpMode_DSTAR::hostTxState(rtxStatus_t *const status)
+{
+    bool ended = false;
+
+#ifdef CONFIG_HOTSPOT
+    std::array<uint8_t, HOTSPOT_DATA_MAX> data;
+    uint8_t type = HOTSPOT_NONE;
+
+    if ((ModemVoice::livePtt() == false)
+        && (rtx_ownTxDisabled(status, false) == false))
+        type = hotspot_take(data.data(), HOST_WAIT_MS);
+    if (type == HOTSPOT_DSTAR_DATA) {
+        sendBytes(data.data(), FRAME_BITS / 8);
+        return;
+    }
+    ended = (type == HOTSPOT_DSTAR_END);
+#endif
+
+    stopTransmission(true);
+#ifdef CONFIG_HOTSPOT
+    hotspot_sent(ended);
+#endif
+    (void)ended;
+    hostTx = false;
+    status->opStatus = OFF;
+}
+
+void OpMode_DSTAR::frameToHost()
+{
+#ifdef CONFIG_HOTSPOT
+    std::array<uint8_t, FRAME_BITS / 8> frame;
+    const voice_t &voice = receiver->demodulator.voice();
+    const data_t &data = receiver->demodulator.data();
+
+    if (hostRx == false)
+        return;
+    std::copy(voice.begin(), voice.end(), frame.begin());
+    std::copy(data.begin(), data.end(), frame.begin() + VOICE_BYTES);
+    hotspot_receive(HOTSPOT_DSTAR_DATA, frame.data());
+#endif
+}
+
+void OpMode_DSTAR::endToHost(const bool ended)
+{
+#ifdef CONFIG_HOTSPOT
+    if (hostRx)
+        hotspot_receive(ended ? HOTSPOT_DSTAR_END : HOTSPOT_DSTAR_LOST, NULL);
+#else
+    (void)ended;
+#endif
+    hostRx = false;
 }
 
 void OpMode_DSTAR::stopTransmission(const bool finish)
@@ -268,6 +391,10 @@ void OpMode_DSTAR::takeHeader(rtxStatus_t *const status)
     beginCall();
     receiver->caller.parse(bytes);
     showCall(status);
+#ifdef CONFIG_HOTSPOT
+    hotspot_receive(HOTSPOT_DSTAR_HEADER, bytes.data());
+    hostRx = true;
+#endif
 }
 
 void OpMode_DSTAR::takeFrame(rtxStatus_t *const status)
@@ -283,6 +410,7 @@ void OpMode_DSTAR::takeFrame(rtxStatus_t *const status)
 
     if (demodulator.hasData())
         takeData(status);
+    frameToHost();
 
     const bool data = ((receiver->caller.flags & FLAG_DATA) != 0)
                    || receiver->slowData.isFastData();
@@ -308,6 +436,11 @@ void OpMode_DSTAR::takeData(rtxStatus_t *const status)
             // A late entry learns here who is calling
             receiver->caller.parse(slowData.header());
             showCall(status);
+#ifdef CONFIG_HOTSPOT
+            if (hostRx == false)
+                hotspot_receive(HOTSPOT_DSTAR_HEADER, slowData.header().data());
+            hostRx = true;
+#endif
             break;
         default:
             break;
@@ -368,6 +501,7 @@ void OpMode_DSTAR::endCall(rtxStatus_t *const status)
 
 void OpMode_DSTAR::stopReceiver(rtxStatus_t *const status)
 {
+    endToHost(false);
     endCall(status);
     receiver.reset();
     status->rxActivity = 0;

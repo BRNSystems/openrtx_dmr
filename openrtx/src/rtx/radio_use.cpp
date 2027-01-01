@@ -19,6 +19,9 @@
 #ifdef CONFIG_TONE_SEARCH
 #include "core/tone_search.h"
 #endif
+#ifdef CONFIG_HOTSPOT
+#include "core/hotspot.h"
+#endif
 #ifdef CONFIG_USB_NET
 #include "core/netbridge.h"
 #endif
@@ -94,6 +97,11 @@ bool radioUse_isBusy(const rtxStatus_t *status)
 #endif
 #ifdef CONFIG_USB_NET
     if (netbridge_active())
+        return true;
+#endif
+
+#ifdef CONFIG_HOTSPOT
+    if (hotspot_isStarted())
         return true;
 #endif
 
