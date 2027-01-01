@@ -65,7 +65,7 @@ static const struct fieldTool *const tools[] = {
     &ui_qrTool,
 #endif
 #ifdef CONFIG_AUDIO_SPECTRUM
-    &ui_spectrumTool,
+    &ui_spectrumTool,   &ui_audioScopeTool, &ui_toneTool,
 #endif
 #ifdef CONFIG_CONVERTER
     &ui_converterTool,

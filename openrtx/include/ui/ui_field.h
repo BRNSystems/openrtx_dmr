@@ -118,6 +118,8 @@ extern const struct fieldTool ui_placeTool;
 
 #ifdef CONFIG_AUDIO_SPECTRUM
 extern const struct fieldTool ui_spectrumTool;
+extern const struct fieldTool ui_audioScopeTool;
+extern const struct fieldTool ui_toneTool;
 #endif
 
 #ifdef CONFIG_QR_CODE

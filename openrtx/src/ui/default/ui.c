@@ -671,7 +671,7 @@ const char *const settings_pocsag_items[] =
     "RIC filter",
     "Received",
     "Save pages",
-    "Combine copies",
+    "Merge copies",
 #endif
 #ifdef CONFIG_TX_FREQ_SHIFT
     "TX shift",

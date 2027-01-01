@@ -187,7 +187,7 @@ More in [Data modes](data-modes.md) and [Messages](messages.md).
 |---|---|---|---|
 | POCSAG | sends and receives pages, 512 to 2400 baud | mode POCSAG, `rtxctl pocsag` | **On the air**: SDR both ways, pager to radio |
 | FLEX pagers (mod) | receives pages, 1600 to 6400 bit/s | mode POCSAG, Settings > POCSAG > Pagers | **On the air**: all four speeds, from our own test program only |
-| Copies of a page combined | shown once, the best copy kept | Settings > POCSAG > Combine copies | **Tests only** |
+| Copies of a page combined | shown once, the best copy kept | Settings > POCSAG > Merge copies | **Tests only** |
 | Pager list, saved pages | names, filter, a file of the pages | Settings > POCSAG | **Tests only** |
 | RTTY | texts, 45.45 baud over FM | mode RTTY, `rtxctl rtty` | **On the air**: SDR and pager, both ways |
 | CW, sending | texts as Morse | Messages > New Message, `rtxctl cw` | **On the air**: SDR and pager read it |
@@ -438,6 +438,7 @@ More in [GPS and tools](gps-and-tools.md), [More tools](more-tools.md) and
 | Morse trainer | hear a letter, type it | More tools > Morse trainer | **Tests only** |
 | One-time codes | login codes (TOTP), keys unprotected | More tools > One-time codes | **Tests only** |
 | QR code | position, callsign, DMR ID or channel for a phone to read | More tools > QR code | **On the radio** |
+| Audio scope, tone counter | the received audio as a wave; the frequency of a tone to 0.1 Hz, FM only | More tools > Audio scope, Tone counter | **Tests only** |
 | Audio spectrum | tones of the received audio, FM only | More tools > Audio spectrum | **On the air**: SDR, a tone of 1700 Hz |
 
 ## Not built

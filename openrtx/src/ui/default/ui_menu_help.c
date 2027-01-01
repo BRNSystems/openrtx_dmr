@@ -203,6 +203,8 @@ static const struct entryHelp entries[] = {
     { TOOLS, "Battery", "Voltage, time left and the last 24 hours." },
     { TOOLS, "QR code", "Position, callsign or channel for a phone." },
     { TOOLS, "Audio spectrum", "The tones in the FM audio received." },
+    { TOOLS, "Audio scope", "The FM audio received as a wave." },
+    { TOOLS, "Tone counter", "Counts the frequency of one tone in FM audio." },
     { TOOLS, "Settings", "The settings of these tools." },
 #endif
 

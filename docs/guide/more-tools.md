@@ -455,3 +455,11 @@ The tones in what the receiver gives, from 0 to 4 kHz, in FM only. The top line
 is the strongest frequency and its level below full scale. Enter holds the
 picture, `*` shows or hides the peaks. With the squelch closed there may be
 nothing to see.
+
+**Audio scope** shows the same audio as a wave, with a line every 4 ms. Up and
+Down change the time shown, Enter holds the picture. The top line says how loud
+it is: near 100 % it is clipped.
+
+**Tone counter** gives the frequency of one tone to 0.1 Hz, new every second: a
+CTCSS tone, a 1750 Hz call, a beacon. The sound filters of the radio may take a
+CTCSS tone away before it gets here.

@@ -1111,7 +1111,7 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
                            "modified radio.",
                            "Both|POCSAG|FLEX"),
     [SETTING_POCSAG_COPIES] =
-        H(PG "Combine copies",
+        H(PG "Merge copies",
           "Networks send a page several times. For so long after the last "
           "copy the same text to the same RIC is one page, and the best copy "
           "is kept.",

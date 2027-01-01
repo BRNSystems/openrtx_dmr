@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <vector>
 
 #include "core/audio_spectrum.h"
 
@@ -77,4 +78,39 @@ TEST_CASE("The spectrum of tones", "[spectrum]")
     audioSpectrum_close();
     audioSpectrum_close();
     REQUIRE_FALSE(audioSpectrum_isOpen());
+}
+
+static uint32_t countTone(const double hz, const double amplitude,
+                          const double noise, const double offset)
+{
+    static struct audioSpectrum s;
+    std::vector<int16_t> samples(3 * SPECTRUM_RATE);
+    unsigned int random = 1;
+
+    for (size_t i = 0; i < samples.size(); i++) {
+        random = (random * 1103515245U) + 12345U;
+        const double wild = ((double)((random >> 16) & 0x7FFF) / 16384.0) - 1;
+        samples[i] =
+            (int16_t)(offset + (noise * wild)
+                      + (amplitude
+                         * std::sin(TWO_PI * hz * (double)i / SPECTRUM_RATE)));
+    }
+
+    REQUIRE(audioSpectrum_open() == 0);
+    audioSpectrum_feed(samples.data(), samples.size(), SPECTRUM_RATE);
+    REQUIRE(audioSpectrum_update(&s));
+    audioSpectrum_close();
+    REQUIRE(s.wave[10] == samples[10]);
+    return s.tone;
+}
+
+TEST_CASE("The frequency of a tone is counted", "[spectrum]")
+{
+    REQUIRE(countTone(1750.0, 8000, 0, 0) == 17500);
+    REQUIRE(countTone(88.5, 8000, 0, 0) == 885);
+    REQUIRE(countTone(1000.3, 8000, 0, 300) == 10003);
+    // Noise of a tenth of it
+    REQUIRE(std::abs((int)countTone(1234.5, 8000, 800, 0) - 12345) <= 2);
+    REQUIRE(std::abs((int)countTone(67.0, 8000, 800, 0) - 670) <= 2);
+    REQUIRE(countTone(1000.0, 100, 0, 0) == 0);
 }
