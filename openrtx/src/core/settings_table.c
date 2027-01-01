@@ -1059,6 +1059,10 @@ static const struct settingField fields[SETTING_COUNT] = {
     [SETTING_SAME_PLACES] = DATA(samePlaces),
     [SETTING_MSG_NOTICE] = BITS(msgNotice),
     [SETTING_MSG_SOUND] = BITS(msgSound),
+    [SETTING_RX_ALL] = BITS(rxAll),
+    [SETTING_RX_ALL_HOLD] = BITS(rxAllHold),
+    [SETTING_RX_ALL_FM] = BITS(rxAllFm),
+    [SETTING_HOTSPOT_TX] = BITS(hotspotTx),
 };
 // clang-format on
 
