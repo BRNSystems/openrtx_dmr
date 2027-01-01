@@ -1,0 +1,27 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# b210-run WHO COMMAND...: run one command that uses the USRP B210, alone.
+# ~/SDR-IN-USE.txt exists while somebody uses it. Waits for it to go, and for
+# programs holding the B210, up to B210_WAIT seconds (600). Exit 75: busy.
+# RF A: WiFi antenna. RF B: 433 MHz antenna. Never 433 MHz on A or WiFi on B.
+[ $# -ge 2 ] || { sed -n '6,9p' "$0"; exit 2; }
+who=$1; shift
+mark="$HOME/SDR-IN-USE.txt"
+end=$((SECONDS + ${B210_WAIT:-600}))
+held() {
+    for dev in $(lsusb -d 2500: | sed -E 's|Bus ([0-9]+) Device ([0-9]+):.*|/dev/bus/usb/\1/\2|'); do
+        fuser -s "$dev" 2>/dev/null && return 0
+    done
+    return 1
+}
+# noclobber: creating the file fails if the other one was first
+until ! held && (set -C; echo "$who since $(date '+%F %T'): $*" > "$mark") 2>/dev/null; do
+    [ $SECONDS -lt $end ] || { echo "B210 busy: $(cat "$mark" 2>/dev/null || echo 'held by a program')" >&2; exit 75; }
+    sleep 1
+done
+trap 'rm -f "$mark"' EXIT
+trap 'exit 130' INT TERM HUP
+"$@"

@@ -17,12 +17,16 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   is that of 545f5de1; the entry below still holds, with these changes:
   - The three `TMPDBG` lines are on the branch `dmr-text-debug`, which is not
     to be merged. The radio runs that build.
-  - `dmrdec.py` and `cmp2.py` are back as `scripts/dmr_iq_decode.py` and
-    `scripts/dmr_spy_compare.py`.
-  - Only with the user's PCs: the radio, the USRP with its recordings and the
-    scripts for replaying (`txrxiq.py`, `b210-run`), the reference projects and
-    the session logs. Without them the DMR fault can only be studied in the
-    code; plan 11c (P, Q, X) and the full check need no radio.
+  - The scripts for the USRP that were lost are back, in
+    [scripts/usrp](scripts/usrp/README.md) (`play.sh`, `dmrdec.py`, `cmp2.py`,
+    `spyplay.sh`, ...). Those for the pager board are not.
+  - Only with the user's PCs: the radio, the USRP with its recordings, the
+    reference projects and the session logs. Without them the DMR fault can
+    only be studied in the code; plan 11c (P, Q, X) needs no radio.
+  - Full check at b4a79799: all 14 targets build, 256 of 257 tests passed.
+    `SSTV Save Test` failed once: a row of the picture was missing. It passed
+    100 times in a row afterwards, 25 of them with busy processors. Likely the
+    test, which feeds rows at a fixed pace; not proven.
 - **Newest (02:20 on 2027-01-01): stopped in the middle of a fault in DMR text
   reception.** `mduv3x0p` at 545f5de1 + this note, nothing pushed, no helper
   running, no branch or worktree open. The session was shut down at 02:15 during

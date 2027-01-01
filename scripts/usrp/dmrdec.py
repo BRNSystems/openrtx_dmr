@@ -3,8 +3,6 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# dmr_iq_decode.py CAPTURE.npy: the DMR bursts of a 240 kHz IQ capture.
-# Recovered from a test session as it was: a tool for the bench, not tidied.
 # Decode MS-sourced DMR bursts from an IQ capture (ETSI TS 102 361-1): sync, slot type, BPTC(196,96), header/LC IDs
 import sys,numpy as np
 from scipy.signal import firwin,lfilter,resample_poly
