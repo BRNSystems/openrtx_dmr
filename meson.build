@@ -233,6 +233,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/NXDN/FrameDecoder.cpp',
                'openrtx/src/protocols/NXDN/FrameEncoder.cpp',
                'openrtx/src/protocols/NXDN/Shaper.cpp',
+               'openrtx/src/protocols/ModeDetector.cpp',
                'openrtx/src/protocols/P25/CallDecoder.cpp',
                'openrtx/src/protocols/P25/Demodulator.cpp',
                'openrtx/src/protocols/P25/Nid.cpp',
@@ -3000,6 +3001,11 @@ p25_test = executable('p25_test',
                       sources : unit_test_src + ['tests/unit/p25.cpp'],
                       kwargs  : unit_test_opts)
 
+mode_detector_test = executable('mode_detector_test',
+                                sources : unit_test_src + ['tests/platform/M17Signal.cpp',
+                                                           'tests/unit/mode_detector.cpp'],
+                                kwargs  : unit_test_opts + {'include_directories' : m17_signal_inc})
+
 nxdn_test = executable('nxdn_test',
                        sources : unit_test_src + ['tests/unit/nxdn.cpp'],
                        kwargs  : unit_test_opts)
@@ -3380,6 +3386,7 @@ test('YSF Frame Test',       ysf_frame_test)
 test('YSF Modem Test',       ysf_modem_test)
 test('P25 Test',             p25_test)
 test('NXDN Test',            nxdn_test)
+test('Mode Detector Test',   mode_detector_test)
 test('D-STAR Test',          dstar_test)
 test('DMR LRRP Test',        dmr_lrrp_test)
 test('DMR Alias Test',       dmr_alias_test)

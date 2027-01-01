@@ -63,6 +63,7 @@ right.
 | [nxdn.md](nxdn.md) | NXDN voice, both ways | 11c |
 | [dstar.md](dstar.md) | D-STAR voice, both ways | M14 |
 | [p25.md](p25.md) | P25 phase 1: who calls, no voice | 11c |
+| [all-modes.md](all-modes.md) | any mode received on a channel | 11c |
 | [aes256.md](aes256.md) | AES-256 voice, **not built** | experimental |
 
 ## Data, messages, network
