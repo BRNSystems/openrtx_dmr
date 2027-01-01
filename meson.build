@@ -174,6 +174,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/protocols/data/flex.c',
                'openrtx/src/protocols/data/FlexReceiver.cpp',
                'openrtx/src/protocols/data/Rs41Demodulator.cpp',
+               'openrtx/src/protocols/data/Il2pReceiver.cpp',
                'openrtx/src/core/reed_solomon.c',
                'openrtx/src/protocols/data/aprs.c',
                'openrtx/src/protocols/data/cw.c',
@@ -2166,6 +2167,10 @@ aprs_fec_test = executable('aprs_fec_test',
                            sources : unit_test_src + ['tests/unit/aprs_fec.cpp'],
                            kwargs  : unit_test_opts)
 
+il2p_receiver_test = executable('il2p_receiver_test',
+                                sources : unit_test_src + ['tests/unit/il2p_receiver.cpp'],
+                                kwargs  : unit_test_opts)
+
 rs41_test = executable('rs41_test',
                        sources : unit_test_src + ['tests/unit/rs41.cpp'],
                        kwargs  : unit_test_opts)
@@ -2320,7 +2325,8 @@ m17_net_test = executable('m17_net_test',
 
 # Data modes are off on Linux: this test builds the tree with APRS RX on
 opmode_heap_def = ['-DCONFIG_APRS', '-DCONFIG_APRS_AUTO', '-DCONFIG_DATA_RX',
-                   '-DCONFIG_RTTY', '-DCONFIG_POCSAG', '-DCONFIG_SONDE']
+                   '-DCONFIG_RTTY', '-DCONFIG_POCSAG', '-DCONFIG_SONDE',
+                   '-DCONFIG_PACKET_FAST']
 opmode_heap_test = executable('opmode_heap_test',
                               sources             : unit_test_core_src + ['tests/unit/opmode_heap.cpp'],
                               c_args              : linux_c_args + opmode_heap_def,
@@ -3315,6 +3321,7 @@ test('DMR Voice Golay Test', ambe_golay_test)
 test('AMBE voice', ambe_voice_test)
 test('Reed-Solomon Test', reed_solomon_test)
 test('FX.25 and IL2P Test', aprs_fec_test)
+test('Packet at 4800 baud', il2p_receiver_test)
 test('Radiosonde RS41 Test', rs41_test)
 test('Marine DSC and ATIS Test', dsc_test)
 test('406 MHz Beacon Test', beacon406_test)

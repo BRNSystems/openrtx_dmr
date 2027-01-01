@@ -72,6 +72,7 @@ right.
 | Spec | About | Milestone |
 |---|---|---|
 | [aprs-mice.md](aprs-mice.md) | APRS Mic-E and telemetry | later |
+| [packet-4800.md](packet-4800.md) | packet at 4800 baud, IL2P over FSK | later |
 | [aprs-fec.md](aprs-fec.md) | APRS with error correction: FX.25, IL2P | later |
 | [radiosonde.md](radiosonde.md) | Weather balloons, RS41 and DFM, receive | later |
 | [ook-rx.md](ook-rx.md) | Keyed remotes and sensors, 433 MHz, receive | 10f |

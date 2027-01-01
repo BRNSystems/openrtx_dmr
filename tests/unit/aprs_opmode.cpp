@@ -157,3 +157,31 @@ TEST_CASE("A beacon waits for the limit of automatic transmissions",
     mode.disable();
     state.gps_data.fix_quality = 0;
 }
+
+TEST_CASE("APRS mode sends at 4800 baud", "[aprs]")
+{
+    OpMode_APRS mode;
+
+    std::memset(&status, 0, sizeof(status));
+    std::memset(&state.settings, 0, sizeof(state.settings));
+    std::strcpy(state.settings.callsign, "OM1ABC");
+    state.settings.aprs4800 = true;
+    std::strcpy(state.messengerDestinationCall, "OM2XYZ");
+    std::strcpy(state.messengerText, "Fast");
+    status.opMode = OPMODE_APRS;
+    state.channel.mode = OPMODE_APRS;
+    mode.enable();
+    run(mode, 500);
+    keyed = 0;
+
+    status.smsTxRequest = SMS_TX_REQUEST_APRS;
+    run(mode, 60000);
+    REQUIRE(keyed == 1);
+
+    // The speed is changed while the mode is on
+    state.settings.aprs4800 = false;
+    status.smsTxRequest = SMS_TX_REQUEST_APRS;
+    run(mode, 60000);
+    REQUIRE(keyed == 2);
+    mode.disable();
+}

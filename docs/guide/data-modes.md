@@ -70,6 +70,10 @@ Frequencies differ by region, for example 144.800 MHz in Europe.
 - Packets with error correction, FX.25 and IL2P, are always received. **Settings >
   APRS > Error correction** sends them: *For all* is FX.25, which old receivers
   read as plain packets; *Short* is IL2P, only for receivers that have it.
+- **Settings > APRS > Speed**, with the audio modification: *4800 baud* is four
+  times as fast, always with error correction (IL2P as FSK). All stations of the
+  link have to use it, and normal APRS is not heard meanwhile. Choose a free
+  channel of 12.5 kHz, not the APRS frequency.
 - **Settings > APRS > Digipeater**: Off, Fill-in or WIDE. A digipeater
   transmits by itself for others. Ask the operators in your area first.
 - APRS programs on a PC can use the radio as a modem. See

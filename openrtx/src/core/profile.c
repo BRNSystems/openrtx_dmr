@@ -75,6 +75,7 @@ static const char *const harmless[] = {
     "utc_offset",
     "pocsag_save",
     "pocsag_copies",
+    "aprs_4800",
     "pocsag_ric_filter",
     "sstv_speaker",
     "sstv_save",

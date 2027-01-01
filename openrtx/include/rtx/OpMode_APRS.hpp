@@ -18,6 +18,10 @@
 #include "core/aprs_digi.h"
 #include "core/msg_delivery.h"
 #include "protocols/data/ax25.h"
+#ifdef CONFIG_PACKET_FAST
+#include "protocols/data/Il2pReceiver.hpp"
+#include "protocols/data/pocsag_modulator.h"
+#endif
 
 #include <cstddef>
 #include <cstdint>
@@ -64,6 +68,24 @@ private:
     bool startInformation(const struct ax25_path *path, const char *information,
                           const size_t length);
     bool transmitFrame();
+
+    /**
+     * Prepare the modulator for the frame, at the speed set.
+     */
+    bool startModulator();
+
+    /**
+     * Make TX_BLOCK_SAMPLES of the signal, fewer at its end.
+     *
+     * @return samples made.
+     */
+    size_t modulate(stream_sample_t *output);
+#ifdef CONFIG_PACKET_FAST
+    /**
+     * Replace the frame by an IL2P packet and modulate it at 4800 baud.
+     */
+    bool startFast();
+#endif
     void addErrorCorrection();
     void wrapFx25();
     void wrapIl2p();
@@ -107,6 +129,17 @@ private:
     bool txBlocked(const rtxStatus_t *const status) const;
     void finishTx(rtxStatus_t *const status);
 #ifdef CONFIG_DATA_RX
+    void newDecoder();
+    void dropDecoder();
+    bool startDecoder();
+    /**
+     * Process received samples.
+     *
+     * @return true if they end a frame, which is filled in.
+     */
+    bool decode(const dataBlock_t &block, struct ax25_address *destination,
+                struct ax25_address *source, struct ax25_path *path,
+                uint8_t *information, const size_t capacity, size_t *length);
     bool startRx();
     void updateRx(rtxStatus_t *const status);
     void reportStation(rtxStatus_t *const status,
@@ -130,6 +163,9 @@ private:
     static constexpr size_t TX_PREAMBLE_FLAGS = 50U;
 
     struct ax25_modulator modulator;
+#ifdef CONFIG_PACKET_FAST
+    std::unique_ptr<struct pocsag_modulator> fastModulator; ///< 4800 baud
+#endif
     std::unique_ptr<uint8_t[]> frame;
     std::unique_ptr<stream_sample_t[]> sampleBuffer;
     size_t frameBits;
@@ -154,6 +190,10 @@ private:
 #ifdef CONFIG_DATA_RX
     /// AFSK decoder state, about 11 KB: on the heap while the mode is enabled
     std::unique_ptr<struct ax25_afsk_decoder> decoder;
+#ifdef CONFIG_PACKET_FAST
+    std::unique_ptr<Il2pReceiver> fastReceiver; ///< Instead, at 4800 baud
+    bool rxFast = false;                        ///< It is the one in use
+#endif
     struct aprs_digi digi; ///< Frames recently repeated.
     std::unique_ptr<stream_sample_t[]> rxBuffer;
     streamId rxStream;

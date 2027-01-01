@@ -247,6 +247,8 @@ static constexpr uint8_t MCU_TONE_Q_PERCENT_25K = 100;
 static constexpr uint8_t MCU_TONE_Q_PERCENT_12K5 = 100;
 #endif
 
+static constexpr int8_t BASEBAND_GAIN_DB = 6; ///< Two level FSK of the MCU.
+
 static constexpr uint16_t DAC_MAX = 4095U;   // 12-bit APC DAC
 static constexpr uint8_t DAC_SHIFT = 4U;     // Left-aligned DAC register
 
@@ -283,6 +285,15 @@ static bool isToneMode(const uint8_t mode)
 {
     return (mode == OPMODE_RTTY) || (mode == OPMODE_APRS)
         || (mode == OPMODE_CW) || (mode == OPMODE_SSTV);
+}
+
+/*
+ * Whether the MCU sends two level FSK, which needs a response flat to 0 Hz.
+ */
+static bool isBaseband()
+{
+    return (config->opMode == OPMODE_POCSAG)
+        || ((config->opMode == OPMODE_APRS) && config->aprs4800);
 }
 
 /*
@@ -751,7 +762,7 @@ void radio_setOpmode(const enum opmode mode)
             at1846s.setOpMode(AT1846S_OpMode::DMR);
             at1846s.setBandwidth(AT1846S_BW::_25);
             C6000.fmMode();
-            C6000.setInputGain(+6);
+            C6000.setInputGain(BASEBAND_GAIN_DB);
             break;
 
 #ifdef CONFIG_APRS
@@ -986,6 +997,8 @@ void radio_enableTx()
 
 #ifdef CONFIG_APRS
         case OPMODE_APRS:
+            C6000.setInputGain(isBaseband() ? BASEBAND_GAIN_DB :
+                                              MCU_TONE_GAIN_DB);
             C6000.startAnalogTx(TxAudioSource::LINE_IN, FmConfig::BW_25kHz);
             break;
 #endif
@@ -1276,7 +1289,7 @@ void radio_updateConfiguration()
      * the analog calibration, I from it with the I/Q ratio of the DMR
      * calibration, which is balanced for a flat 4FSK response.
      */
-    if (config->opMode == OPMODE_POCSAG) {
+    if (isBaseband()) {
         uint8_t *analogQ = (currTxBand == BND_UHF)
                          ? calData.uhfCal.analogSendQrange
                          : calData.vhfCal.analogSendQrange;
@@ -1296,7 +1309,7 @@ void radio_updateConfiguration()
         || (config->opMode == OPMODE_NXDN)
         || (config->opMode == OPMODE_DSTAR)) {
         Q = scaleQ(Q, MCU_4FSK_Q_PERCENT);
-    } else if (isToneMode(config->opMode)) {
+    } else if (isToneMode(config->opMode) && !isBaseband()) {
         Q = scaleQ(Q, (config->bandwidth == BW_25) ? MCU_TONE_Q_PERCENT_25K
                                                    : MCU_TONE_Q_PERCENT_12K5);
     }

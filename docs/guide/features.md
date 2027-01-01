@@ -169,6 +169,7 @@ More in [Data modes](data-modes.md#aprs).
 | Position | one report at the PTT, received ones shown | mode APRS | **On the air**: SDR and pager |
 | Messages | to a callsign | Messages > New Message, `rtxctl aprs` | **On the air**: SDR and pager, both ways |
 | Station list | distance and direction, Mic-E, telemetry | Menu > APRS | **Tests only** |
+| Packet at 4800 baud (mod) | IL2P as FSK, both ways, for the whole APRS mode | Settings > APRS > Speed | **Tests only** |
 | Error correction | FX.25 and IL2P | Settings > APRS > Error correction | **On the air**: both ways with Dire Wolf; not the old IL2P with weak parity |
 | Beacons | by time, distance, speed and at turns, rarer standing still | Settings > APRS > Beacons | **Tests only** |
 | Beacons from other modes | on an APRS frequency of its own, for a moment | Settings > APRS > Beacons > Frequency | **On the air**: from FM, every minute, read on a PC |

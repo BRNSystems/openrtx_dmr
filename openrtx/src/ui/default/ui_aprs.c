@@ -33,6 +33,9 @@ static const uint16_t rows[] = {
     SETTING_APRS_SSID,
     SETTING_APRS_DIGI,
     SETTING_APRS_FEC,
+#ifdef CONFIG_PACKET_FAST
+    SETTING_APRS_4800,
+#endif
 #ifdef CONFIG_APRS_AUTO
     SETTING_APRS_ACK,
     SETTING_APRS_PATH,

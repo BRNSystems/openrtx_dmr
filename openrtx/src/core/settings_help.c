@@ -810,6 +810,12 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
                            "are always received.",
                            "Off|For all|Short"),
 
+    [SETTING_APRS_4800] =
+        H("Settings > APRS > Speed",
+          "Fast is 4800 baud FSK with error correction (IL2P), for links "
+          "between stations set to it. Nothing else is then heard or sent "
+          "in the APRS mode. Needs the audio modification.",
+          "1200 baud|4800 baud"),
     [SETTING_KISS_TX] = H("Settings > APRS > KISS TX",
                           "Transmit the AX.25 frames a PC program (Direwolf, "
                           "Xastir, APRSdroid) sends through "

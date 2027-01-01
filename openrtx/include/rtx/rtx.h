@@ -76,7 +76,8 @@ typedef struct
             aprsAway   : 1, /**< The rtx thread is on the APRS frequency,
                               *   for a beacon: never in a configuration */
             txHeld     : 1, /**< Just powered on: the PTT key only */
-            _padding4  : 3; /**< Padding to 8 bits             */
+            aprs4800   : 1, /**< APRS mode sends baseband, not tones */
+            _padding4  : 2; /**< Padding to 8 bits             */
 
     freq_t rxFrequency;     /**< RX frequency, in Hz           */
     freq_t txFrequency;     /**< TX frequency, in Hz           */

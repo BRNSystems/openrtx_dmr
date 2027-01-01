@@ -385,6 +385,7 @@ const settings_t default_settings =
     .dstarText = "",                    // No message
     .marineRx = 0,                      // No calls of the marine band
     .pagerRx = 0,                       // POCSAG and FLEX
+    .aprs4800 = false,                  // Packet at 1200 baud
     .pocsagCopies = POCSAG_COPIES_2M,   // One entry for repeated pages
     .overReport = OVER_REPORT_5S,       // A line after each over
     .rollQuiet = ROLL_QUIET_30M,        // Of a net, marked in the list

@@ -573,7 +573,7 @@ typedef struct
     uint8_t txLock         : 1,          // Receive only until lifted by hand
             autoTxMinute   : 3,          // enum autoTxMinute, core/auto_tx.h
             autoTxHour     : 3,          // enum autoTxHour
-            _reservedTl1   : 1;
+            aprs4800       : 1;          // Packet at 4800 baud, IL2P
 }
 __attribute__((packed)) settings_t;
 
