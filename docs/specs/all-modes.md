@@ -11,7 +11,7 @@ receive it. For radios with the audio modification, as the sync words are
 looked for in the raw FM signal. Our own design; the sync words are those of
 the specs of each mode in this directory and of ETSI TS 102 361-1, table 9.2.
 
-State: **tests only**, never tried on a radio.
+State: all modes found and received on the air (2027-01-01, 433.5 MHz).
 
 ## Behaviour
 
@@ -34,7 +34,7 @@ State: **tests only**, never tried on a radio.
 - In a mode that is not the home mode the filters are open: any colour code,
   timeslot, talkgroup, CAN and RAN, and no CTCSS. In the home mode they are
   those of the channel.
-- A mode that hears nothing in a signal for 2 s is given up. Found again in the
+- A mode that hears nothing in a signal for 3 s is given up. Found again in the
   same signal, it is right: a repeater without a call. FM that hears nothing,
   because of another tone, is not tried again in that signal.
 
