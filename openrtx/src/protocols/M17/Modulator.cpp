@@ -12,7 +12,12 @@
 #include "protocols/M17/Utils.hpp"
 #include "protocols/M17/DSP.hpp"
 
-#if defined(PLATFORM_LINUX)
+/*
+ * The emulator writes the baseband to a file, unless CONFIG_M17_TX_STREAM asks
+ * for the audio stream the radios have: tests/platform/m17_net_tool.cpp
+ */
+#if defined(PLATFORM_LINUX) && !defined(CONFIG_M17_TX_STREAM)
+#define BASEBAND_TO_FILE
 #include <stdio.h>
 #endif
 
@@ -107,7 +112,7 @@ bool Modulator::start()
     }
     #endif
 
-    #ifndef PLATFORM_LINUX
+    #ifndef BASEBAND_TO_FILE
     outPath = audioPath_request(SOURCE_MCU, SINK_RTX, PRIO_TX);
     if(outPath < 0)
         return false;
@@ -264,7 +269,7 @@ void Modulator::symbolsToBaseband()
     }
 }
 
-#ifndef PLATFORM_LINUX
+#ifndef BASEBAND_TO_FILE
 void Modulator::sendBaseband()
 {
     if(txRunning == false) return;
