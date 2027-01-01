@@ -43,15 +43,18 @@ from the history, not just from the tree:
 1. Commit the GPL `dmr_UV3x0.cpp` and the removal of the TYT codec path
    (the three other files, the `ambe_codec` and `ambe_donor` options and the
    merge step in `meson.build`, all done on 2026-11-17).
-2. Rewrite the history so that no commit holds a restricted version. For the
-   three TYT files `git filter-repo --invert-paths --path <file>` removes
-   them. `dmr_UV3x0.cpp` has to stay, so its old versions must go another
-   way: for example squash the branch into commits that start from the GPL
-   version, or replace the file's contents in every old commit with the GPL
-   version (`git filter-repo` with a blob callback). Then push to a new
-   public repository rather than switching the old one. Copies of the old
-   history (both remotes, local clones) still hold the files and stay
-   private.
+2. Rewrite the history so that no commit holds a restricted version:
+   `scripts/public_history.sh <new directory>` makes such a copy. It removes
+   the three TYT files, puts the first GPL `dmr_UV3x0.cpp` in the place of the
+   restricted versions, removes a path of the user's PC and links to chat
+   sessions from commit messages, and checks the result. The files of the last
+   commit stay the same.
+3. Push the copy to a **new** public repository. Do not switch an old one to
+   public: both remotes hold the old history, and so do local clones. Those
+   stay private.
+
+Every commit gets another hash, so work goes on in the copy afterwards. The
+commits of the original keep the names and mail addresses of their authors.
 
 Not in the history, and not to be added: `platform/drivers/audio/ambe_codec.bin`,
 the decrypted TYT codec (298 KB). It is ignored by `.gitignore` and was never
@@ -143,4 +146,4 @@ generated again.
 
 1. Test the GPL link layer and the open vocoder on air.
 2. Delete the local `ambe_codec.bin`.
-3. To publish: rewrite the history as above.
+3. To publish: as above, and delete or keep private the two old remotes.
