@@ -95,14 +95,6 @@ further restrictions.
   open vocoder in `lib/openambe` is free software but carries no patent
   grant. Check before distributing images with DMR voice.
 
-## Missing licence headers
-
-The `reuse` CI stage fails on these. They are not known to be restricted, they
-only lack the header:
-
-- `scripts/rtxc_editor.py`
-- `scripts/test_rtxc_editor.py`
-
 ## Facts taken from OpenGD77
 
 Our own code, with hardware values taken from the 2026 OpenGD77 release and
@@ -150,6 +142,5 @@ generated again.
 ## Next steps
 
 1. Test the GPL link layer and the open vocoder on air.
-2. Add GPL-3.0-or-later headers to the two `rtxc_editor` scripts.
-3. Delete the local `ambe_codec.bin`.
-4. To publish: rewrite the history as above.
+2. Delete the local `ambe_codec.bin`.
+3. To publish: rewrite the history as above.
