@@ -150,6 +150,8 @@ The queues and the packet format towards them are those of the DMR data mode.
   later 19 of 24 answered by the radio, about 620 ms; the radio's own pings 6 to 7
   of 10.
 
+- Web pages between two virtual radios, 2027-01-01: [m17-test-net.md](m17-test-net.md).
+
 **Not tested**: confirmed packets, bundles and shorter packets on the air; the CPU
 load on the radio while receiving.
 
