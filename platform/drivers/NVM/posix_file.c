@@ -119,6 +119,12 @@ enum powerState {
 
 static long cutBudget = -1; ///< Writes and erases left before the cut.
 static bool cutDone;        ///< The cut operation happened.
+static enum posixFlashCut cutKind = POSIX_CUT_HALF; ///< What a cut leaves.
+
+void posixFlash_cutKind(const enum posixFlashCut kind)
+{
+    cutKind = kind;
+}
 
 void posixFlash_cutAfter(const long ops)
 {
@@ -150,6 +156,14 @@ static enum powerState powerState(void)
 }
 
 /*
+ * Bits a write stopped half way did not reach, the same at every run.
+ */
+static uint8_t noiseByte(const uint32_t offset)
+{
+    return (uint8_t)((offset * 2654435761U) >> 24);
+}
+
+/*
  * NOR flash: a write ANDs the data into what is there, an erase sets the
  * unit to 0xFF.
  */
@@ -163,12 +177,13 @@ static int flash_api_write(const struct nvmDevice *dev, uint32_t offset,
     if (pDev->fd < 0)
         return -EBADF;
 
-    // The write the power cut stops keeps only its first half
     const enum powerState power = powerState();
-    if (power == POWER_OFF)
+    if ((power == POWER_OFF)
+        || ((power == POWER_CUT) && (cutKind == POSIX_CUT_NONE)))
         return -EIO;
-    if (power == POWER_CUT)
+    if ((power == POWER_CUT) && (cutKind == POSIX_CUT_HALF))
         len /= 2;
+    const bool noise = (power == POWER_CUT) && (cutKind == POSIX_CUT_NOISE);
 
     while (len > 0) {
         size_t n = (len > sizeof(buf)) ? sizeof(buf) : len;
@@ -177,7 +192,7 @@ static int flash_api_write(const struct nvmDevice *dev, uint32_t offset,
             return -EIO;
 
         for (size_t i = 0; i < n; i++)
-            buf[i] &= src[i];
+            buf[i] &= noise ? (src[i] | noiseByte(offset + i)) : src[i];
 
         if (pwrite(pDev->fd, buf, n, offset) != (ssize_t)n)
             return -EIO;
@@ -199,18 +214,24 @@ static int flash_api_erase(const struct nvmDevice *dev, uint32_t offset,
     if (pDev->fd < 0)
         return -EBADF;
 
-    // An erase the power cut stops leaves the flash as it was
-    if (powerState() != POWER_ON)
+    const enum powerState power = powerState();
+    if ((power == POWER_OFF)
+        || ((power == POWER_CUT) && (cutKind <= POSIX_CUT_NONE)))
         return -EIO;
 
     memset(erased, 0xFF, sizeof(erased));
+    if ((power == POWER_CUT) && (cutKind == POSIX_CUT_NOISE)) {
+        pwrite(pDev->fd, erased, sizeof(erased) / 2, offset);
+        return -EIO;
+    }
+
     for (size_t done = 0; done < size; done += sizeof(erased)) {
         ssize_t ret = pwrite(pDev->fd, erased, sizeof(erased), offset + done);
         if (ret != (ssize_t)sizeof(erased))
             return -EIO;
     }
 
-    return 0;
+    return (power == POWER_CUT) ? -EIO : 0;
 }
 
 const struct nvmOps posix_file_ops = {

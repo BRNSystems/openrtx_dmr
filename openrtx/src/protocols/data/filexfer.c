@@ -7,8 +7,10 @@
 #include "protocols/data/filexfer.h"
 #include <ctype.h>
 #include <errno.h>
+#include <stdlib.h>
 #include <string.h>
 #include "core/crc.h"
+#include "core/lzpack.h"
 
 #define MAGIC_0 'R'
 #define MAGIC_1 'F'
@@ -106,6 +108,11 @@ uint16_t filexfer_chunkCount(const uint32_t size)
     return (uint16_t)(1U + ((size + FILEXFER_CHUNK - 1U) / FILEXFER_CHUNK));
 }
 
+uint16_t filexfer_progress(const uint32_t bytes)
+{
+    return filexfer_chunkCount(bytes);
+}
+
 size_t filexfer_cleanName(char *out, const char *name, const size_t len)
 {
     size_t n = 0;
@@ -151,10 +158,21 @@ int filexfer_fileCrc(const struct filexferIo *io, void *ctx,
  * Sender
  */
 
-static void txFail(struct filexferTx *tx, const int err)
+/*
+ * End a transfer, done or failed.
+ */
+static void txEnd(struct filexferTx *tx, const uint8_t result, const int err)
 {
-    tx->state = FILEXFER_FAILED;
+    free(tx->pack);
+    tx->pack = NULL;
+    tx->state = result;
     tx->error = (int16_t)err;
+}
+
+void filexferTx_fail(struct filexferTx *tx, const int err)
+{
+    if (tx->state == FILEXFER_ACTIVE)
+        txEnd(tx, FILEXFER_FAILED, err);
 }
 
 int filexferTx_begin(struct filexferTx *tx, const struct filexferIo *io,
@@ -176,8 +194,74 @@ int filexferTx_begin(struct filexferTx *tx, const struct filexferIo *io,
     if (ret < 0)
         return ret;
 
+    // Without the memory it goes as it is
+    tx->pack = malloc(LZPACK_BUFFER);
     tx->state = FILEXFER_ACTIVE;
     return 0;
+}
+
+void filexferTx_again(struct filexferTx *tx, const uint32_t now,
+                      const uint32_t wait)
+{
+    if (tx->state != FILEXFER_FAILED)
+        return;
+
+    tx->pack = malloc(LZPACK_BUFFER);
+    tx->chunk = 0;
+    tx->covers = 0;
+    tx->error = 0;
+    // As sent before, so that it is sent when its answer is overdue
+    tx->sent = true;
+    tx->sentAt = now + wait - FILEXFER_ACK_TIMEOUT_MS;
+    tx->retries = FILEXFER_RETRIES - 1;
+    tx->state = FILEXFER_ACTIVE;
+}
+
+/*
+ * The start: what the file is. A version before reads no further than the NUL.
+ */
+static size_t buildStart(const struct filexferTx *tx, uint8_t *body)
+{
+    const size_t nameLen = strlen(tx->name);
+    size_t len = FILEXFER_META_BYTES + nameLen;
+
+    putLe32(body, tx->size);
+    putLe32(body + 4, tx->crc);
+    memcpy(body + FILEXFER_META_BYTES, tx->name, nameLen);
+    body[len++] = '\0';
+    body[len++] = (tx->pack != NULL) ? FILEXFER_CAN_PACK : 0;
+
+    return len;
+}
+
+/*
+ * Pack what follows of the file, if that takes more of it along than a chunk as
+ * it is.
+ *
+ * @return the bytes of body, 0 for not packed, or a negative errno value.
+ */
+static int buildPacked(struct filexferTx *tx, uint8_t *body)
+{
+    const uint32_t known = (tx->offset < LZPACK_WINDOW) ? tx->offset :
+                                                          LZPACK_WINDOW;
+    const uint32_t left = tx->size - tx->offset;
+    const uint32_t more = (left < LZPACK_BLOCK) ? left : LZPACK_BLOCK;
+    size_t len = 0;
+
+    const int got = tx->io->read(tx->ctx, tx->offset - known, tx->pack,
+                                 known + more);
+    if (got != (int)(known + more))
+        return (got < 0) ? got : -EIO;
+
+    const size_t used = lzpack_pack(tx->pack, known, known + more, body,
+                                    FILEXFER_CHUNK, &len);
+    const bool worth = (used > FILEXFER_CHUNK)
+                    || ((used == left) && (len < used));
+    if (!worth)
+        return 0;
+
+    tx->covers = (uint16_t)used;
+    return (int)len;
 }
 
 /*
@@ -196,22 +280,26 @@ static size_t buildChunk(struct filexferTx *tx, uint8_t *out,
     size_t len;
 
     if (tx->chunk == 0) {
-        const size_t nameLen = strlen(tx->name);
-        putLe32(body, tx->size);
-        putLe32(body + 4, tx->crc);
-        memcpy(body + FILEXFER_META_BYTES, tx->name, nameLen);
-        len = FILEXFER_META_BYTES + nameLen;
-    } else {
-        const uint32_t off = (uint32_t)(tx->chunk - 1U) * FILEXFER_CHUNK;
-        const uint32_t left = tx->size - off;
-        const uint32_t want = (left < FILEXFER_CHUNK) ? left : FILEXFER_CHUNK;
-        const int got = tx->io->read(tx->ctx, off, body, want);
+        len = buildStart(tx, body);
+        return filexfer_encode(out, outSize, &head, body, len);
+    }
 
-        if (got != (int)want) {
-            txFail(tx, (got < 0) ? got : -EIO);
-            return 0;
-        }
-        len = want;
+    int got = tx->packing ? buildPacked(tx, body) : 0;
+    if (got > 0) {
+        head.type = FILEXFER_PACKED;
+        len = (size_t)got;
+    } else if (got == 0) {
+        const uint32_t left = tx->size - tx->offset;
+
+        len = (left < FILEXFER_CHUNK) ? left : FILEXFER_CHUNK;
+        got = tx->io->read(tx->ctx, tx->offset, body, len);
+        if ((got >= 0) && (got != (int)len))
+            got = -EIO;
+        tx->covers = (uint16_t)len;
+    }
+    if (got < 0) {
+        txEnd(tx, FILEXFER_FAILED, got);
+        return 0;
     }
 
     return filexfer_encode(out, outSize, &head, body, len);
@@ -229,7 +317,7 @@ size_t filexferTx_next(struct filexferTx *tx, const uint32_t now, uint8_t *out,
         tx->retries++;
     }
     if (tx->retries > FILEXFER_RETRIES) {
-        txFail(tx, -ETIMEDOUT);
+        txEnd(tx, FILEXFER_FAILED, -ETIMEDOUT);
         return 0;
     }
 
@@ -238,6 +326,30 @@ size_t filexferTx_next(struct filexferTx *tx, const uint32_t now, uint8_t *out,
     tx->sentAt = now;
 
     return len;
+}
+
+/*
+ * The start was acknowledged: go on with what the receiver has not got. One of
+ * a version before says nothing, and has nothing.
+ */
+static void txStarted(struct filexferTx *tx, const uint8_t *body,
+                      const size_t len)
+{
+    uint32_t next = 1;
+    uint32_t offset = 0;
+    bool packing = false;
+
+    if (len >= FILEXFER_RESUME_BYTES) {
+        next = getLe16(body);
+        packing = (body[2] & FILEXFER_CAN_PACK) != 0;
+        offset = getLe32(body + 3);
+    }
+    if ((next == 0) || (offset > tx->size) || (packing && (tx->pack == NULL)))
+        return;
+
+    tx->chunk = (uint16_t)next;
+    tx->offset = offset;
+    tx->packing = packing;
 }
 
 void filexferTx_packet(struct filexferTx *tx, const uint8_t *pkt,
@@ -253,23 +365,25 @@ void filexferTx_packet(struct filexferTx *tx, const uint8_t *pkt,
         return;
 
     if ((head.type == FILEXFER_NAK) && (head.chunk == FILEXFER_ABORT)) {
-        txFail(tx, -ECONNABORTED);
+        txEnd(tx, FILEXFER_FAILED, -ECONNABORTED);
     } else if ((head.type == FILEXFER_NAK) && (head.chunk == tx->chunk)) {
         tx->retries++;
         tx->sent = false; // Send it again at once
     } else if ((head.type == FILEXFER_ACK) && (head.chunk == tx->chunk)) {
-        tx->chunk++;
+        if (tx->chunk == 0) {
+            txStarted(tx, payload, payloadLen);
+        } else {
+            tx->chunk++;
+            tx->offset += tx->covers;
+        }
+        if (tx->chunk == 0)
+            return; // Its answer made no sense
+
         tx->retries = 0;
         tx->sent = false;
-        if (tx->chunk >= tx->count)
-            tx->state = FILEXFER_DONE;
+        if (tx->offset >= tx->size)
+            txEnd(tx, FILEXFER_DONE, 0);
     }
-}
-
-void filexferTx_cancel(struct filexferTx *tx)
-{
-    if (tx->state == FILEXFER_ACTIVE)
-        txFail(tx, -ECANCELED);
 }
 
 /*
@@ -294,46 +408,111 @@ static size_t answer(const struct filexferRx *rx, const uint16_t xfer,
         .count = rx->count,
         .type = type,
     };
+    uint8_t body[FILEXFER_RESUME_BYTES];
+    size_t len = 0;
 
-    return filexfer_encode(reply, replySize, &head, NULL, 0);
+    // The start: where to go on
+    if ((type == FILEXFER_ACK) && (chunk == 0) && rx->extended) {
+        putLe16(body, rx->next);
+        body[2] = (rx->pack != NULL) ? FILEXFER_CAN_PACK : 0;
+        putLe32(body + 3, rx->received);
+        len = sizeof(body);
+    }
+
+    return filexfer_encode(reply, replySize, &head, body, len);
 }
 
-static void rxFail(struct filexferRx *rx, const int err)
+static void rxEnd(struct filexferRx *rx, const uint8_t result, const int err)
+{
+    free(rx->pack);
+    rx->pack = NULL;
+    rx->state = result;
+    rx->error = (int16_t)err;
+}
+
+static void rxFail(struct filexferRx *rx, const int err, const uint8_t how)
 {
     if (rx->state == FILEXFER_ACTIVE)
-        rx->io->close(rx->ctx, false);
+        rx->io->close(rx->ctx, how);
 
-    rx->state = FILEXFER_FAILED;
-    rx->error = (int16_t)err;
+    rxEnd(rx, FILEXFER_FAILED, err);
 }
 
 static size_t rxAbort(struct filexferRx *rx, const uint16_t xfer, const int err,
                       uint8_t *reply, const size_t replySize)
 {
-    rxFail(rx, err);
+    rxFail(rx, err, FILEXFER_DROP);
     return answer(rx, xfer, FILEXFER_NAK, FILEXFER_ABORT, reply, replySize);
 }
 
 /*
- * The last chunk is in: the file is kept if its size and CRC-32 match.
+ * All bytes are in: the file is kept if its CRC-32 matches.
  */
-static size_t rxFinish(struct filexferRx *rx, const uint16_t xfer,
-                       uint8_t *reply, const size_t replySize)
+static size_t rxFinish(struct filexferRx *rx,
+                       const struct filexferHeader *head, uint8_t *reply,
+                       const size_t replySize)
 {
-    if ((rx->received != rx->size) || (rx->crc != rx->expect))
-        return rxAbort(rx, xfer, -EBADMSG, reply, replySize);
+    if (rx->crc != rx->expect)
+        return rxAbort(rx, head->xfer, -EBADMSG, reply, replySize);
 
-    const int ret = rx->io->close(rx->ctx, true);
+    const int ret = rx->io->close(rx->ctx, FILEXFER_KEEP);
     if (ret < 0) {
-        rx->state = FILEXFER_FAILED;
-        rx->error = (int16_t)ret;
-        return answer(rx, xfer, FILEXFER_NAK, FILEXFER_ABORT, reply,
+        rxEnd(rx, FILEXFER_FAILED, ret);
+        return answer(rx, head->xfer, FILEXFER_NAK, FILEXFER_ABORT, reply,
                       replySize);
     }
 
-    rx->state = FILEXFER_DONE;
+    rxEnd(rx, FILEXFER_DONE, 0);
     rx->complete = true;
-    return answer(rx, xfer, FILEXFER_ACK, rx->count - 1U, reply, replySize);
+    return answer(rx, head->xfer, FILEXFER_ACK, head->chunk, reply, replySize);
+}
+
+/*
+ * Go on after the bytes of the file that are there: their CRC-32, and the last
+ * of them to unpack with.
+ */
+static int rxResume(struct filexferRx *rx, const uint32_t have)
+{
+    const int ret = filexfer_fileCrc(rx->io, rx->ctx, have, &rx->crc);
+
+    rx->received = have;
+    rx->known = 0;
+    if ((ret < 0) || (rx->pack == NULL) || (have == 0))
+        return ret;
+
+    rx->known = (have < LZPACK_WINDOW) ? have : LZPACK_WINDOW;
+    const int got = rx->io->read(rx->ctx, have - rx->known, rx->pack,
+                                 rx->known);
+    return (got == (int)rx->known) ? 0 : -EIO;
+}
+
+/*
+ * What the start says. Returns 0, or a negative errno value.
+ */
+static int rxReadStart(struct filexferRx *rx, const struct filexferHeader *head,
+                       const uint8_t *body, const size_t bodyLen)
+{
+    if (bodyLen <= FILEXFER_META_BYTES)
+        return -EINVAL;
+
+    const char *raw = (const char *)body + FILEXFER_META_BYTES;
+    const size_t rawLen = bodyLen - FILEXFER_META_BYTES;
+    const char *end = memchr(raw, '\0', rawLen);
+
+    rx->size = getLe32(body);
+    rx->expect = getLe32(body + 4);
+    if (filexfer_cleanName(rx->name, raw, rawLen) == 0)
+        return -EINVAL;
+    if ((rx->size > FILEXFER_SIZE_MAX)
+        || (head->count != filexfer_chunkCount(rx->size)))
+        return -EFBIG;
+
+    // Nothing after the name: a version before
+    rx->extended = (end != NULL) && ((size_t)(end - raw) < (rawLen - 1U));
+    if (rx->extended && ((end[1] & FILEXFER_CAN_PACK) != 0))
+        rx->pack = malloc(LZPACK_BUFFER);
+
+    return 0;
 }
 
 /*
@@ -344,46 +523,84 @@ static size_t rxStart(struct filexferRx *rx, const struct filexferHeader *head,
                       const uint32_t peer, const uint32_t now, uint8_t *reply,
                       const size_t replySize)
 {
-    uint32_t size = 0;
-    char name[FILEXFER_NAME_MAX + 1];
-    size_t nameLen = 0;
+    const struct filexferIo *io = rx->io;
+    void *ctx = rx->ctx;
 
-    memset(rx->name, 0, sizeof(rx->name));
+    memset(rx, 0, sizeof(*rx));
+    rx->io = io;
+    rx->ctx = ctx;
     rx->xfer = head->xfer;
     rx->count = head->count;
     rx->peer = peer;
-    rx->received = 0;
-    rx->crc = 0;
-    rx->error = 0;
-    rx->state = FILEXFER_IDLE;
-    rx->complete = false;
+    rx->lastAt = now;
+    rx->next = 1;
 
-    if (bodyLen > FILEXFER_META_BYTES) {
-        size = getLe32(body);
-        rx->expect = getLe32(body + 4);
-        nameLen = filexfer_cleanName(name, (const char *)body
-                                               + FILEXFER_META_BYTES,
-                                     bodyLen - FILEXFER_META_BYTES);
-    }
-    if (nameLen == 0)
-        return rxAbort(rx, head->xfer, -EINVAL, reply, replySize);
-    if ((size > FILEXFER_SIZE_MAX)
-        || (head->count != filexfer_chunkCount(size)))
-        return rxAbort(rx, head->xfer, -EFBIG, reply, replySize);
-
-    const int ret = rx->io->open(rx->ctx, name, size);
+    int ret = rxReadStart(rx, head, body, bodyLen);
     if (ret < 0)
         return rxAbort(rx, head->xfer, ret, reply, replySize);
 
-    memcpy(rx->name, name, nameLen + 1);
-    rx->size = size;
-    rx->next = 1;
-    rx->lastAt = now;
+    const struct filexferOffer offer = {
+        .name = rx->name,
+        .size = rx->size,
+        .crc = rx->expect,
+        .whole = false,
+    };
+    ret = io->open(ctx, &offer);
+    if (ret == -EEXIST) {
+        // There from a transfer whose end the sender did not hear
+        rx->received = rx->size;
+        rxEnd(rx, FILEXFER_DONE, 0);
+        rx->complete = true;
+        return answer(rx, head->xfer, FILEXFER_ACK, 0, reply, replySize);
+    }
+    if (ret < 0)
+        return rxAbort(rx, head->xfer, ret, reply, replySize);
+
     rx->state = FILEXFER_ACTIVE;
-    if (rx->count == 1)
-        return rxFinish(rx, head->xfer, reply, replySize);
+    ret = rxResume(rx, (uint32_t)ret);
+    if (ret < 0)
+        return rxAbort(rx, head->xfer, ret, reply, replySize);
+
+    // A version before sends all of it: what is there is not written again
+    if (rx->pack == NULL)
+        rx->next = filexfer_chunkCount(rx->received);
+    if (rx->received == rx->size)
+        return rxFinish(rx, head, reply, replySize);
 
     return answer(rx, head->xfer, FILEXFER_ACK, 0, reply, replySize);
+}
+
+/*
+ * The bytes of a chunk, behind those known in the buffer if there is one.
+ *
+ * @return their number, or a negative errno value.
+ */
+static int rxBytes(struct filexferRx *rx, const struct filexferHeader *head,
+                   const uint8_t *body, const size_t bodyLen,
+                   const uint8_t **bytes)
+{
+    const uint32_t left = rx->size - rx->received;
+    const uint32_t want = (left < FILEXFER_CHUNK) ? left : FILEXFER_CHUNK;
+
+    *bytes = body;
+    if (head->type == FILEXFER_DATA) {
+        if (bodyLen != want)
+            return -EMSGSIZE;
+        if (rx->pack != NULL)
+            memcpy(rx->pack + rx->known, body, bodyLen);
+        return (int)bodyLen;
+    }
+
+    if (rx->pack == NULL)
+        return -EINVAL;
+
+    const int len = (int)lzpack_unpack(body, bodyLen, rx->pack, rx->known,
+                                       LZPACK_BUFFER);
+    *bytes = rx->pack + rx->known;
+    if ((len == 0) || (len > (int)left))
+        return -EMSGSIZE;
+
+    return len;
 }
 
 /*
@@ -394,35 +611,42 @@ static size_t rxChunk(struct filexferRx *rx, const struct filexferHeader *head,
                       const uint32_t now, uint8_t *reply,
                       const size_t replySize)
 {
-    const uint32_t left = rx->size - rx->received;
-    const uint32_t want = (left < FILEXFER_CHUNK) ? left : FILEXFER_CHUNK;
+    const uint8_t *bytes;
+    int ret = rxBytes(rx, head, body, bodyLen, &bytes);
 
-    if (bodyLen != want)
-        return rxAbort(rx, head->xfer, -EMSGSIZE, reply, replySize);
-
-    const int ret = rx->io->write(rx->ctx, body, bodyLen);
+    const size_t len = (ret > 0) ? (size_t)ret : 0;
+    if (ret >= 0)
+        ret = rx->io->write(rx->ctx, bytes, len);
     if (ret < 0)
         return rxAbort(rx, head->xfer, ret, reply, replySize);
 
-    rx->crc = crc_ieee32Update(rx->crc, body, bodyLen);
-    rx->received += (uint32_t)bodyLen;
+    rx->crc = crc_ieee32Update(rx->crc, bytes, len);
+    rx->received += (uint32_t)len;
     rx->next++;
     rx->lastAt = now;
-    if (rx->next == rx->count)
-        return rxFinish(rx, head->xfer, reply, replySize);
+    if (rx->received == rx->size)
+        return rxFinish(rx, head, reply, replySize);
+
+    if (rx->pack != NULL) {
+        // The last bytes to the front, for the next chunk
+        const size_t total = rx->known + len;
+        rx->known = (total < LZPACK_WINDOW) ? (uint16_t)total : LZPACK_WINDOW;
+        memmove(rx->pack, rx->pack + total - rx->known, rx->known);
+    }
 
     return answer(rx, head->xfer, FILEXFER_ACK, head->chunk, reply, replySize);
 }
 
 /*
- * The last chunk of the file received last, sent again: our ACK was lost.
+ * A chunk of the file received last, sent again: our ACK was lost, or a version
+ * before does not know that the file was there.
  */
 static bool rxRepeated(const struct filexferRx *rx,
                        const struct filexferHeader *head, const uint32_t peer,
                        const uint32_t now)
 {
     return rx->complete && (peer == rx->peer) && (head->xfer == rx->xfer)
-        && (head->count == rx->count) && (head->chunk == (rx->count - 1U))
+        && (head->count == rx->count)
         && (since(now, rx->lastAt) < FILEXFER_IDLE_TIMEOUT_MS);
 }
 
@@ -436,16 +660,25 @@ size_t filexferRx_packet(struct filexferRx *rx, const uint32_t peer,
     size_t bodyLen;
 
     if ((filexfer_decode(pkt, len, &head, &body, &bodyLen) < 0)
-        || (head.type != FILEXFER_DATA) || (head.count == 0)
+        || ((head.type != FILEXFER_DATA) && (head.type != FILEXFER_PACKED))
+        || (head.count == 0)
         || (head.chunk >= head.count))
         return 0;
 
     if (rx->state != FILEXFER_ACTIVE) {
-        if (rxRepeated(rx, &head, peer, now))
+        if (rxRepeated(rx, &head, peer, now)) {
+            rx->lastAt = now;
             return answer(rx, head.xfer, FILEXFER_ACK, head.chunk, reply,
                           replySize);
+        }
         if (head.chunk != 0)
             return 0;
+        return rxStart(rx, &head, body, bodyLen, peer, now, reply, replySize);
+    }
+
+    // Its sender began anew: a break, or another file
+    if ((peer == rx->peer) && (head.xfer != rx->xfer) && (head.chunk == 0)) {
+        rxFail(rx, -ECONNABORTED, FILEXFER_PAUSE);
         return rxStart(rx, &head, body, bodyLen, peer, now, reply, replySize);
     }
 
@@ -453,9 +686,11 @@ size_t filexferRx_packet(struct filexferRx *rx, const uint32_t peer,
         || (head.count != rx->count))
         return 0;
 
-    if (head.chunk < rx->next) // Our ACK was lost
+    if (head.chunk < rx->next) { // Our ACK was lost
+        rx->lastAt = now;
         return answer(rx, head.xfer, FILEXFER_ACK, head.chunk, reply,
                       replySize);
+    }
     if (head.chunk > rx->next)
         return 0;
 
@@ -466,11 +701,11 @@ void filexferRx_tick(struct filexferRx *rx, const uint32_t now)
 {
     if ((rx->state == FILEXFER_ACTIVE)
         && (since(now, rx->lastAt) >= FILEXFER_IDLE_TIMEOUT_MS))
-        rxFail(rx, -ETIMEDOUT);
+        rxFail(rx, -ETIMEDOUT, FILEXFER_PAUSE);
 }
 
 void filexferRx_cancel(struct filexferRx *rx)
 {
     if (rx->state == FILEXFER_ACTIVE)
-        rxFail(rx, -ECANCELED);
+        rxFail(rx, -ECANCELED, FILEXFER_DROP);
 }

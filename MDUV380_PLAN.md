@@ -302,10 +302,11 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
     - [x] W demo files and a demo for every feature (docs/guide/demo.md),
           installed on the radio
     From the audit of the old plans (2026-12-31):
-    - [ ] L (being built with N, O) safety: done in upstream-fixes: no settings reload or sync while
+    - [x] L (branch safety-transfer, power cuts not tried on the radio) safety: done in upstream-fixes: no settings reload or sync while
           transmitting, less rtx stack, CSV work in its own thread. The
-          settings are saved by a thread of their own (measure on the radio). Open: power-cut tests of the
-          file system
+          settings are saved by a thread of their own (measure on the radio).
+          Power-cut tests of the file system, and five faults they found
+          (docs/specs/power-cut.md)
     - [x] M small leftovers: fixed position in beacons and other sent positions;
           script events for files, SSTV pictures and raw data; MDC1200
           emergency shown; SAME by county and with sound; rename a waypoint;
@@ -314,9 +315,11 @@ In working order. Radio-only checks and TX tests are in MDUV380_TESTS.md.
           Done in branch leftovers but two: the fixed position is branch
           fixed-position; factory scan lists need a backup of a radio with
           the factory codeplug (docs/specs/scan.md)
-    - [ ] N finer volume steps (asked by the user: 256 knob steps make 62 gains);
-          cluttered message screens
-    - [ ] O file transfer: resume, several files, compression; recording of YSF
+    - [x] N finer volume steps (asked by the user: 256 knob steps make 62 gains);
+          cluttered message screens. Branch safety-transfer; the fine steps are
+          a setting until they are heard on the radio (docs/specs/volume.md)
+    - [x] O file transfer: resume, several files, compression; recording of YSF.
+          Branch safety-transfer, tests only
     - [ ] P 8-bit framebuffer (20 KB of RAM) and pictures streamed by row
     - [ ] Q on-air decoders from the scratchpad into scripts/
     - left out: P25/YSF full rate voice and D-STAR (decoder, licence), trunking,

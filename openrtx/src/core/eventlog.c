@@ -103,7 +103,7 @@ static void rotate(const size_t pending)
     if ((info.size == 0) || ((info.size + pending) < CONFIG_EVENT_LOG_FILE_MAX))
         return;
 
-    fs_remove(EVENTLOG_PATH_OLD);
+    // Replaces the old one in one step
     fs_rename(EVENTLOG_PATH, EVENTLOG_PATH_OLD);
 }
 

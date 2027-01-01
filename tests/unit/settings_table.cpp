@@ -458,6 +458,13 @@ static const char *const NAMES[] = {
     "sat_picture",
     "fox_ear",
     "net_edit",
+    "volume_fine",
+    "volume_range",
+    "volume_low",
+    "msg_modes",
+    "msg_rows",
+    "file_retry",
+    "rec_ysf",
 };
 
 static bool isNumber(const struct settingInfo *info)

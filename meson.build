@@ -693,6 +693,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/protocols/data/dmr_icmp.c',
              'openrtx/src/core/zone_share.c',
              'openrtx/src/protocols/data/filexfer.c',
+             'openrtx/src/core/lzpack.c',
              'openrtx/src/protocols/data/fileshare.c',
              'openrtx/src/core/erasure.c',
              'openrtx/src/core/bmp.c',
@@ -748,6 +749,7 @@ linux_src = ['platform/targets/linux/emulator/emulator.c',
              'openrtx/src/core/fox_history.c',
              'openrtx/src/core/idle_off.c',
              'openrtx/src/core/safe_start.c',
+             'openrtx/src/core/volume.c',
              'openrtx/src/core/theme_auto.c',
              'openrtx/src/core/battery_log.c',
              'openrtx/src/core/csv_log.c',
@@ -982,6 +984,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/xfer.c',
                'openrtx/src/core/zone_share.c',
                'openrtx/src/protocols/data/filexfer.c',
+               'openrtx/src/core/lzpack.c',
                'openrtx/src/protocols/data/fileshare.c',
                'openrtx/src/core/erasure.c',
                'openrtx/src/core/bmp.c',
@@ -1031,6 +1034,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/core/fox_history.c',
                'openrtx/src/core/idle_off.c',
                'openrtx/src/core/safe_start.c',
+               'openrtx/src/core/volume.c',
                'openrtx/src/core/theme_auto.c',
                'openrtx/src/core/battery_log.c',
                'openrtx/src/core/csv_log.c',
@@ -2425,6 +2429,10 @@ theme_auto_test = executable('theme_auto_test',
                              sources : unit_test_src + ['tests/unit/theme_auto.cpp'],
                              kwargs  : unit_test_opts)
 
+volume_test = executable('volume_test',
+                         sources : unit_test_src + ['tests/unit/volume.cpp'],
+                         kwargs  : unit_test_opts)
+
 safe_start_test = executable('safe_start_test',
                              sources : unit_test_src + ['tests/unit/safe_start.cpp'],
                              kwargs  : unit_test_opts)
@@ -2492,6 +2500,10 @@ gateway_test = executable('gateway_test',
                                                       'openrtx/src/protocols/data/sms_history.c',
                                                       'tests/unit/gateway.cpp'],
                           kwargs  : relay_test_opts)
+
+power_cut_test = executable('power_cut_test',
+                            sources : unit_test_src + ['tests/unit/power_cut.cpp'],
+                            kwargs  : unit_test_opts + {'link_args' : linux_l_args + ['-Wl,--wrap=getTick']})
 
 recorder_over_test = executable('recorder_over_test',
                                 sources : unit_test_src + ['tests/unit/recorder_over.cpp'],
@@ -3106,6 +3118,10 @@ fileshare_test = executable('fileshare_test',
                                       + ['tests/unit/fileshare.cpp'],
                             kwargs  : unit_test_opts)
 
+lzpack_test = executable('lzpack_test',
+                         sources : unit_test_src + ['tests/unit/lzpack.cpp'],
+                         kwargs  : unit_test_opts)
+
 filexfer_test = executable('filexfer_test',
                            sources : unit_test_src + ['tests/unit/filexfer.cpp'],
                            kwargs  : unit_test_opts)
@@ -3481,6 +3497,7 @@ test('Settings Profile Test', profile_test)
 test('Shortcut Test', shortcut_test)
 test('Zone Place Test', zone_place_test)
 test('Codeplug CSV Test', codeplug_csv_test)
+test('Packing Test', lzpack_test)
 test('File Transfer Test', filexfer_test)
 test('Spare pieces', erasure_test)
 test('Files for many radios', fileshare_test)
@@ -3496,6 +3513,7 @@ test('Audio Spectrum Test', audio_spectrum_test)
 test('QR Code Test', qr_test)
 test('Fox History Test', fox_history_test)
 test('Idle Power Off Test', idle_off_test)
+test('Volume Test', volume_test)
 test('Safe Start Test', safe_start_test)
 test('Night Theme Test', theme_auto_test)
 test('Battery Log Test', battery_log_test)
@@ -3507,6 +3525,7 @@ test('Parrot Test', parrot_test)
 test('Hotspot Test', hotspot_test)
 test('Text Gateway Test', gateway_test)
 test('Recorder Overs Test', recorder_over_test)
+test('Power Cut Test', power_cut_test, timeout : 180)
 test('One-Time Codes Test', totp_test)
 test('Emergency Tools Test', emcom_test)
 test('Over Report Test', over_report_test)

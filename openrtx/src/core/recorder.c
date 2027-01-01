@@ -249,6 +249,7 @@ static const uint16_t minFreeKb[REC_MIN_FREES] = { 64, 256, 1024, 4096 };
 static void finishAdpcm(struct adpcmCapture *capture);
 #ifdef CONFIG_PARROT
 static bool autoRecords(const struct recCall *call);
+static bool modeSends(const uint8_t opMode);
 #endif
 static bool sendOver(const struct send *sd);
 static void startPipe(struct send *sd);
@@ -525,6 +526,29 @@ static void cleanOvers(void)
 }
 #endif
 
+/*
+ * Remove a recording of 0 bytes: the power was cut before its first commit.
+ */
+static bool removeEmpty(void)
+{
+    char path[REC_PATH_SIZE] = "";
+    struct fsInfo info;
+    struct fsDir *dir;
+
+    if (fs_dirOpen(&dir, REC_DIR) < 0)
+        return false;
+
+    while ((path[0] == '\0') && (fs_dirRead(dir, &info) == 1)) {
+        if ((info.type == FS_TYPE_FILE) && (info.size == 0)
+            && (strlen(info.name) < (sizeof(path) - sizeof(REC_DIR))))
+            snprintf(path, sizeof(path), REC_DIR "/%.*s",
+                     (int)(sizeof(path) - sizeof(REC_DIR) - 1), info.name);
+    }
+    fs_dirClose(dir);
+
+    return (path[0] != '\0') && (fs_remove(path) == 0);
+}
+
 static void closeFile(void)
 {
     if (rec->file == NULL)
@@ -766,6 +790,8 @@ static bool autoRecords(const struct recCall *call)
         case OPMODE_DMR:
         case OPMODE_DMR2:
             return s->recDmr;
+        case OPMODE_YSF:
+            return s->recYsf;
         default:
             return false;
     }
@@ -773,15 +799,16 @@ static bool autoRecords(const struct recCall *call)
 
 #ifdef CONFIG_PARROT
 /*
- * Whether a relay wants the frame: received, and the over not too long. Under
- * mutex.
+ * Whether a relay wants the frame: received, in a mode it can send in, and the
+ * over not too long. Under mutex.
  */
 static bool overWanted(const struct recCall *call)
 {
     struct overWatch *ow = &rec->overs;
     const long long now = getTick();
 
-    if ((ow->longest == 0) || ((call->flags & REC_FLAG_RX) == 0))
+    if ((ow->longest == 0) || ((call->flags & REC_FLAG_RX) == 0)
+        || !modeSends(call->mode))
         return false;
 
     if (((now - ow->last) > RECORDER_OVER_GAP_MS)
@@ -2088,6 +2115,8 @@ static void *recorderThread(void *arg)
     (void)arg;
 
     memprof_registerThread("recorder");
+    while (!rec->quit && removeEmpty())
+        ;
 
     while (!rec->quit) {
         const long long now = getTick();
@@ -2241,6 +2270,7 @@ static bool modeRecords(const uint8_t opMode, const bool mic)
         case OPMODE_DMR:
         case OPMODE_DMR2:
         case OPMODE_NXDN:
+        case OPMODE_YSF:
             return true;
         default:
             return false;

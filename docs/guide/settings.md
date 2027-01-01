@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 393 settings in use.
+There are 400 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -107,6 +107,9 @@ There are 393 settings in use.
 | Channel digits | `channel_digits` | radio | 0 = 2 s<br>1 = 1 s<br>2 = 4 s<br>3 = Enter<br>4 = Off | 0 = 2 s | Digits on the memory screen type the number of a channel: how long after the last one the radio goes there. Enter goes at once. |
 | Volume lock | `volume_lock` | radio | 0 to 255 | 0 | On keeps the volume the knob had then; turning the knob changes nothing until it is Off again. volume_lock is the level, 1-255, 0 for the knob. |
 | F1 long | `key_f1_long` | ui | as `key_f1` | 0 = Default | What a long press of the side button F1 does on the main screens. Default opens Messages; Summary speaks what is set on the channel. |
+| Volume steps | `volume_fine` | radio | 0 = 1.5 dB<br>1 = 0.5 dB | 0 = 1.5 dB | 0.5 dB gives three times the steps, with a second gain of the audio chip. If the volume then goes up and down by turns, take 1.5 dB and tell us. |
+| Volume range | `volume_range` | radio | 0 = 91 dB<br>1 = 60 dB<br>2 = 45 dB<br>3 = 30 dB | 0 = 91 dB | From the loudest to the quietest volume. A smaller range is finer to the hand: the loudest stays, the quietest is louder. Fully down is always off. |
+| Volume low half | `volume_low` | radio | 0 = As before<br>1 = Reversed | 0 = As before | For when the knob is loud near off and quietest in the middle: Reversed turns the low half of the gains round. |
 
 ## Settings > Radio > USB & screen
 
@@ -381,6 +384,8 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Repeat | `msg_repeat` | radio | 0 = Off<br>1 = 2<br>2 = 3<br>3 = 5 | 0 = Off | How often a DMR or APRS message is sent again, each time after a longer time, until the other radio answers that it has it. For APRS the radio stays in that mode until then. |
 | Notice | `msg_notice` | radio | 0 = Off<br>1 = 10 s<br>2 = Until a key | 2 = Until a key | A box on the screen with the sender and the start of each message received, call alerts too. The key that closes it does nothing else. |
 | Sound | `msg_sound` | radio | 0 = Off<br>1 = On | 1 = On | A tone for each message received. |
+| Mode list | `msg_modes` | radio | 0 = Short<br>1 = All | 0 = Short | New Message shows the usual modes and the others behind More modes, or all in one list. |
+| Inbox rows | `msg_rows` | radio | 0 = 2 lines<br>1 = 1 line | 0 = 2 lines | Two lines: who and when, below it the text. One line: who and the start of the text, twice as many messages on the screen. |
 
 ## Settings > Scope & Fox
 
@@ -423,6 +428,7 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Auto FM | `rec_fm` | recorder | 0 = Off<br>1 = On | 1 = On | Auto record takes FM overs. |
 | Auto M17 | `rec_m17` | recorder | 0 = Off<br>1 = On | 1 = On | Auto record takes M17 overs. |
 | Auto DMR | `rec_dmr` | recorder | 0 = Off<br>1 = On | 1 = On | Auto record takes DMR and DMR2 overs. |
+| Auto YSF | `rec_ysf` | recorder | 0 = Off<br>1 = On | 1 = On | Auto record takes System Fusion overs. |
 | Manual | `rec_manual_dir` | recorder | 1 = RX<br>2 = TX<br>3 = Both | 3 = Both | What a recording started on the Recorder screen takes from the radio. |
 | FM format | `rec_fm_format` | recorder | 0 = Codec2<br>1 = AMBE+2<br>2 = WAV<br>3 = WAV ulaw | 0 = Codec2 | Format of FM recordings. M17 and DMR are always stored as received, never re-encoded. Codec2 can be sent in M17, AMBE+2 in DMR; WAV plays on a PC, in the WAV format setting. |
 | Mic format | `rec_memo_format` | recorder | 0 = Codec2<br>1 = AMBE+2<br>2 = WAV<br>3 = WAV ulaw | 2 = WAV | Format of microphone memos. Codec2 can be sent in M17, AMBE+2 in DMR; WAV plays on a PC, in the WAV format setting. |
@@ -462,6 +468,7 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 |---|---|---|---|---|---|
 | File receive | `file_rx` | radio | 0 = Off<br>1 = On | 0 = Off | On: files sent to this radio's DMR ID are saved in /inbox, and the radio answers each chunk, which transmits. Files sent to a talkgroup are saved too, without an answer. Off: it never answers. |
 | Group spare | `share_spare` | radio | 0 = 25 %<br>1 = 50 %<br>2 = 100 % | 1 = 50 % | How much more is sent with a file for a talkgroup, for the radios to replace what they miss, as none can ask for it again. More takes longer. |
+| After a break | `file_retry` | radio | 0 = Stop<br>1 = 5 min<br>2 = 15 min<br>3 = 60 min | 0 = Stop | When the other radio is no longer heard while a file is sent, ask it again every 40 s for this long, and go on where it stopped. TRANSMITS by itself meanwhile. |
 
 ## Tools > Scripts > Settings
 

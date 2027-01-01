@@ -300,7 +300,7 @@ typedef struct
             recM17         : 1,          // Auto record M17 overs
             recDmr         : 1,          // Auto record DMR and DMR2 overs
             recManualDir   : 2,          // enum recDir, manual recording
-            _reservedRc1   : 1;
+            recYsf         : 1;          // Auto record System Fusion overs
     uint8_t recFmFormat    : 2,          // enum recFormatChoice, FM
             recMemoFormat  : 2,          // enum recFormatChoice, mic memos
             recFmTx        : 1,          // FM TX through the MCU, recordable
@@ -585,6 +585,12 @@ typedef struct
             foxEar         : 1,          // Fox hunt: a tone to turn by
             netEdit        : 1,          // The web page edits text files
             _reservedSp1   : 4;
+    uint8_t volumeFine     : 1,          // Steps of 0.5 rather than 1.5 dB
+            volumeRange    : 2,          // enum volumeRange
+            volumeLow      : 1,          // Low half of the gains reversed
+            msgAllModes    : 1,          // New Message lists every mode
+            msgOneLine     : 1,          // Inbox rows of one line
+            fileRetry      : 2;          // enum fileRetry
 }
 __attribute__((packed)) settings_t;
 
@@ -1496,6 +1502,28 @@ enum foxHistorySpan
     FOX_HISTORY_15M,
     FOX_HISTORY_60M,
     FOX_HISTORY_SPANS,
+};
+
+/**
+ * How long a file is offered again when the other radio is not heard.
+ */
+enum fileRetry {
+    FILE_RETRY_OFF = 0, ///< The transfer ends, as it always did.
+    FILE_RETRY_5M,
+    FILE_RETRY_15M,
+    FILE_RETRY_60M,
+    FILE_RETRY_NUM,
+};
+
+/**
+ * From the loudest to the quietest volume, docs/specs/volume.md.
+ */
+enum volumeRange {
+    VOLUME_RANGE_FULL = 0, ///< All the gains of the chip, 91 dB.
+    VOLUME_RANGE_60,
+    VOLUME_RANGE_45,
+    VOLUME_RANGE_30,
+    VOLUME_RANGES,
 };
 
 /**

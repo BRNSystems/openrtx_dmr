@@ -19,12 +19,14 @@
 
 #define BAR_HEIGHT 10    ///< Pixels of the progress bar.
 #define PERCENT 100U
+#define FILES_TEXT 32    ///< Bytes of "File 255/255, 255 refused".
 
 static uint8_t backScreen = MAIN_VFO; ///< Where the screen goes back to.
 static uint32_t shownGeneration;      ///< Transfers whose end was shown.
 static uint16_t shownChunk;           ///< Progress last drawn.
 static uint8_t shownState;
 static uint8_t shownRetries;
+static bool shownWaiting;
 
 static bool onMainScreen(void)
 {
@@ -58,10 +60,12 @@ bool _ui_xferTick(void)
     }
 
     const bool changed = (st.chunk != shownChunk) || (st.state != shownState)
-                      || (st.retries != shownRetries);
+                      || (st.retries != shownRetries)
+                      || (st.waiting != shownWaiting);
     shownChunk = st.chunk;
     shownState = st.state;
     shownRetries = st.retries;
+    shownWaiting = st.waiting;
 
     return changed;
 }
@@ -90,6 +94,8 @@ static const char *title(const struct xferStatus *st)
 
     switch (st->state) {
         case FILEXFER_ACTIVE:
+            if (st->waiting)
+                return "Asking again";
             return send ? "Sending" : "Receiving";
         case FILEXFER_DONE:
             return send ? "Sent" : "Received";
@@ -101,7 +107,7 @@ static const char *title(const struct xferStatus *st)
 void _ui_drawXfer(void)
 {
     struct xferStatus st;
-    char text[FBROWSER_ERROR_TEXT];
+    char text[FILES_TEXT];
 
     xfer_status(&st);
     gfx_clearScreen();
@@ -144,9 +150,17 @@ void _ui_drawXfer(void)
                       (unsigned)st.retries);
     }
 
-    gfx_print(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
-              theme_color(THEME_TEXT),
-              (st.state == FILEXFER_ACTIVE) ? "Esc: cancel" : "Esc: close");
+    const char *esc = (st.state == FILEXFER_ACTIVE) ? "Esc: cancel" :
+                                                      "Esc: close";
+    if (st.refused > 0)
+        snprintf(text, sizeof(text), "File %u/%u, %u refused", st.file,
+                 st.files, st.refused);
+    else if (st.files > 0)
+        snprintf(text, sizeof(text), "File %u/%u  %s", st.file, st.files, esc);
+    else
+        snprintf(text, sizeof(text), "%s", esc);
+    _ui_printFitted(layout.bottom_pos, layout.bottom_font, TEXT_ALIGN_CENTER,
+                    theme_color(THEME_TEXT), _ui_lineWidth(), "%s", text);
 }
 
 #endif // CONFIG_FILE_TRANSFER

@@ -13,6 +13,7 @@
 #include "hwconfig.h"
 #include "core/threads.h"
 #include "core/state.h"
+#include "core/volume.h"
 #include "drivers/tones/toneGenerator_MDx.h"
 #include "stm32_pwm.h"
 #include "stm32_adc.h"
@@ -84,12 +85,61 @@ static const struct PwmChannelCfg stm32pwm_cfg =
  */
 static constexpr long long DAC_POLL_MS = 1;
 
+/*
+ * Apply a volume, 0 to 255, to the gains of the HR_C6000.
+ */
+static void applyVolume(const uint8_t volume)
+{
+#ifdef CONFIG_VOLUME_GAIN
+    static uint8_t oldLine = 0;
+    const bool lowReversed = state.settings.volumeLow != 0;
+    const struct volumeGain gain = volume_gain(&state.settings, volume);
+    const uint8_t line = gain.line << HR_C6000::CODEC_LINE_SHIFT;
+
+    // What gets quieter first: no louder moment between the two
+    if(line < oldLine)
+        C6000.setCodecGain(HR_C6000::CODEC_LINE_GAIN, line);
+    C6000.setDacGain(gain.dac, lowReversed);
+    if(line > oldLine)
+        C6000.setCodecGain(HR_C6000::CODEC_LINE_GAIN, line);
+    oldLine = line;
+#else
+    // Map 0 - 255 range into -31 to 31
+    C6000.setDacGain(((int8_t) (volume / 4)) - 32);
+#endif
+}
+
+/*
+ * Whether the volume or its settings changed since this said so last.
+ */
+static bool volumeChanged(const uint8_t volume)
+{
+    static uint8_t applied = 0xFF;
+    static bool once = false;
+#ifdef CONFIG_VOLUME_GAIN
+    static uint8_t oldSettings = 0;
+    const uint8_t now = state.settings.volumeFine
+                      | (state.settings.volumeRange << 1)
+                      | (state.settings.volumeLow << 3);
+    const bool moved = volume_moved(applied, volume) || (now != oldSettings);
+
+    oldSettings = now;
+#else
+    const bool moved = volume != applied;
+#endif
+    if(once && !moved)
+        return false;
+
+    once = true;
+    applied = volume;
+    return true;
+}
+
 static void *audio_thread(void *arg)
 {
     memprof_registerThread("audio");
     (void) arg;
 
-    static uint8_t oldVolume = 0xFF;
     unsigned long long now = getTick();
 
     Cx000dac_init(&C6000);
@@ -108,14 +158,8 @@ static void *audio_thread(void *arg)
 
         // A beep may have its own volume, Cx000dac_setBeepVolume()
         const uint8_t volume = Cx000dac_volume(state.volume);
-        if(volume != oldVolume)
-        {
-            // Apply new volume level, map 0 - 255 range into -31 to 31
-            int8_t gain = ((int8_t) (volume / 4)) - 32;
-            C6000.setDacGain(gain);
-
-            oldVolume = volume;
-        }
+        if(volumeChanged(volume))
+            applyVolume(volume);
 
         now += DAC_POLL_MS;
         sleepUntil(now);

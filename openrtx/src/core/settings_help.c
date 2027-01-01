@@ -944,6 +944,8 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
                           "Off|On"),
     [SETTING_REC_DMR] = H(RC "Auto DMR",
                           "Auto record takes DMR and DMR2 overs.", "Off|On"),
+    [SETTING_REC_YSF] = H(RC "Auto YSF",
+                          "Auto record takes System Fusion overs.", "Off|On"),
     [SETTING_REC_MANUAL_DIR] = H(RC "Manual",
                                  "What a recording started on the "
                                  "Recorder screen takes from the radio.",
@@ -1834,6 +1836,39 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
           "A signal in which no digital mode is found after this time is "
           "played as FM. Off: only digital modes are received.",
           "Off|0.5 s|1 s|2 s"),
+    [SETTING_VOLUME_FINE] =
+        H(AC "Volume steps",
+          "0.5 dB gives three times the steps, with a second gain of the audio "
+          "chip. If the volume then goes up and down by turns, take 1.5 dB and "
+          "tell us.",
+          "1.5 dB|0.5 dB"),
+    [SETTING_VOLUME_RANGE] =
+        H(AC "Volume range",
+          "From the loudest to the quietest volume. A smaller range is finer "
+          "to the hand: the loudest stays, the quietest is louder. Fully down "
+          "is always off.",
+          "91 dB|60 dB|45 dB|30 dB"),
+    [SETTING_VOLUME_LOW] =
+        H(AC "Volume low half",
+          "For when the knob is loud near off and quietest in the middle: "
+          "Reversed turns the low half of the gains round.",
+          "As before|Reversed"),
+    [SETTING_MSG_MODES] =
+        H(SS "Mode list",
+          "New Message shows the usual modes and the others behind More modes, "
+          "or all in one list.",
+          "Short|All"),
+    [SETTING_MSG_ROWS] =
+        H(SS "Inbox rows",
+          "Two lines: who and when, below it the text. One line: who and the "
+          "start of the text, twice as many messages on the screen.",
+          "2 lines|1 line"),
+    [SETTING_FILE_RETRY] =
+        H(XF "After a break",
+          "When the other radio is no longer heard while a file is sent, ask "
+          "it again every 40 s for this long, and go on where it stopped. "
+          "TRANSMITS by itself meanwhile.",
+          "Stop|5 min|15 min|60 min"),
     [SETTING_NET_SHELL] =
         H(NW "Command line",
           "Take commands as text from the network, on port 23. It needs the "

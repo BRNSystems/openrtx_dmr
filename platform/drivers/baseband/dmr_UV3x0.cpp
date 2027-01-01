@@ -745,7 +745,8 @@ static void initDigitalRx()
     writeCfg(0x01, 0xF0); // Two-point modulation, IF receive
     writeCfg(0x10, 0x6E); // DMR, Tier II, timeslot mode, layer 2, slot 1
     writeCfg(0xE0, 0xC9); // Codec under MCU control, I2S slave
-    writeCfg(0xE4, MIC_GAIN_FIRST_STAGE_M12DB | cfg.micGain);
+    C6000.setCodecGain(HR_C6000::CODEC_MIC_GAIN,
+                       MIC_GAIN_FIRST_STAGE_M12DB | cfg.micGain);
     writeCfg(0x26, 0xFD); // Undocumented, IF ADC
     /*
      * FM audio feedthrough off: the OpenRTX HR_C6000 init turns it on for FM,
@@ -873,7 +874,8 @@ static void applyConfig(const bool force)
     pthread_mutex_unlock(&ringMutex);
 
     // The microphone gain is no link parameter: it applies at once
-    writeCfg(0xE4, MIC_GAIN_FIRST_STAGE_M12DB | cfg.micGain);
+    C6000.setCodecGain(HR_C6000::CODEC_MIC_GAIN,
+                       MIC_GAIN_FIRST_STAGE_M12DB | cfg.micGain);
 
     if (link == false)
         return;

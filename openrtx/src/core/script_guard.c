@@ -114,7 +114,8 @@ static const struct {
 static const char *const writable[] = {
     "brightness",    "contrast",    "display_timer", "sql_",
     "noise_sql",     "vp_",         "battery_icon",  "battery_warn",
-    "volume_lock",   "smeter_",     "text_scroll",   "theme",
+    "volume_",       "msg_modes",   "msg_rows",      "smeter_",
+    "text_scroll",   "theme",
     "scope_",        "fox_",        "scan_",         "dual_",
     "rec_",          "gps_enabled", "gps_format",    "gps_survey",
     "gpx_log",       "pocsag_save", "pocsag_copies", "sstv_save",     "sstv_speaker",

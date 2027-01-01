@@ -308,6 +308,7 @@ More in [Messages](messages.md).
 | DMR texts | five formats | Messages > New Message, `rtxctl sms` | **On the air**: SDR both ways; the pager cannot read them |
 | M17 texts (mod) | up to 64 characters | Messages > New Message, `rtxctl m17` | **On the air**: SDR and pager, both ways |
 | Inbox, contacts, quick texts | read, answer, choose | Messages | **On the radio** |
+| Calmer message screens | short list of modes, inbox with time and text on two lines; the old look is a setting | Messages > Settings | **Tests only** |
 | Confirmation and repeats | DMR and APRS texts sent again | Messages > Settings > Repeat | **Tests only** |
 | Encrypted texts, M17 (mod) | AES-256 between own radios | Messages > Settings > Private text | **On the air**: SDR, both ways |
 | Encrypted texts, DMR | the same | as above | **Tests only** |
@@ -321,6 +322,7 @@ More in [Files on the radio](files.md) and [Recorder](recorder.md).
 | Feature | What it does | Where | State |
 |---|---|---|---|
 | File system | everything is a file on the 16 MB flash | Menu > Files | **On the radio** |
+| Files after a power cut | the old or the new file, never half of one; a recording keeps what was saved before | nothing to do | **Tests only** |
 | USB Files | the radio in the file manager (MTP) | Menu > USB Files | **On the radio**: Linux only |
 | Files over the serial port | copy, list, delete | `rtxctl ls`, `get`, `put` | **On the radio** |
 | File work beside USB Files | runs in the background, and after a transmission | by itself | Tests only |
@@ -333,9 +335,12 @@ More in [Files on the radio](files.md) and [Recorder](recorder.md).
 | Find by name | channels, contacts, zones | `0` in the lists | **Tests only** |
 | Recorder | records calls or the microphone | Menu > Recorder, `rtxctl rec` | **On the radio** |
 | Auto record | a file for every over | Settings > Recorder > Auto record | **Tests only** |
+| Record System Fusion | overs received and sent, as AMBE+2 | Menu > Recorder, or Auto record | **Tests only** |
 | Send a recording | in FM, M17, DMR, DMR2 | Recorder, 5 | **Tests only** |
 | Record your own FM | through another way to the transmitter | Settings > Recorder > FM TX rec | **Tests only** |
 | File transfer | files up to 64 KB from radio to radio | Files > Send file, `rtxctl xfer-send` | **Tests only** |
+| Going on after a break, packing | a file sent again goes on where it stopped; fewer packets for tables and pictures | by itself; Settings > Radio > File transfer > After a break | **Tests only** |
+| Several files | all files of a folder | Files > `#` on a folder > Send files | **Tests only** |
 | Files to a group | one sender, many receivers | Files > Send to group | **Tests only** |
 | Share a zone | its channels as a file | Files > Zone to file, Import zone | **Tests only** |
 | Event log, Last heard | every over with time and level | Menu > Last heard, `rtxctl events` | **On the radio** |
@@ -390,6 +395,7 @@ More in [Screens and keys](screens-and-keys.md).
 | Help on every menu entry | menus, tools and games too | hold `#` | **Tests only** |
 | Voice prompts, reading aloud | English, files on the flash | Settings > Accessibility > Voice | **On the radio**: runs, nobody judged it |
 | Volume lock | the knob cannot change the volume | Settings > Accessibility | **Tests only** |
+| Finer volume | 0.5 dB steps, smaller range of the knob | Settings > Accessibility > Volume steps, Volume range | **Tests only**: needs ears on the radio |
 
 ## Power, standby and transmitting
 

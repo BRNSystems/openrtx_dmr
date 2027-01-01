@@ -12,7 +12,9 @@ Open Messages with **F1** on a main screen, or from the menu.
 
 ## Sending a text
 
-1. **New Message**, then the mode.
+1. **New Message**, then the mode. **More modes** has the other DMR formats, RTTY
+   and the modes without a recipient; **Settings > Mode list: All** puts everything
+   in one list.
 2. **Recipient**: a contact, or type it.
 3. **Message**, or **Quick Text** for a text from your list.
 4. **Send**. The radio changes to the mode, sends on the present frequency and
@@ -54,7 +56,9 @@ hears the answer only on an APRS channel.
 ## Reading
 
 **Inbox** has the newest first, also sent messages. Enter opens one, Enter again
-offers **Reply** and **Add contact**. **Settings > Clear Inbox** removes all.
+offers **Reply** and **Add contact**. Each message has two lines: who and when (the
+time of today, else the day), and the text. **Settings > Inbox rows: 1 line** shows
+twice as many, without the time. **Settings > Clear Inbox** removes all.
 The files in `/sms/inbox`
 are in the radio's own format, not text.
 
@@ -137,7 +141,19 @@ answers by transmitting. Files arrive in `/inbox`.
 stops.
 
 - The file goes in pieces of 240 bytes. Each is checked and repeated up to five
-  times. DMR carries about 200 bytes a second at best, so 10 KB take minutes.
+  times. DMR carries about 200 bytes a second at best, so 10 KB take minutes. Tables,
+  texts and screenshots are packed and need fewer pieces.
+- If the radios lose each other, send the same file again later: it goes on where it
+  stopped, also after the receiver was switched off. It must be the next file the
+  receiver gets. **Settings > Radio > File transfer > After a break** lets the sender
+  ask again by itself for 5, 15 or 60 minutes; this transmits without you and is off
+  as delivered.
+- Several files: press `#` on a folder in Files, then **Send files (TX)**. All files in
+  it go one after the other, not its folders. What the receiver has already is passed
+  over.
+- A radio with an older version of this firmware can send to and receive from this one.
+  Files are then not packed, and only the receiver with the new version can go on
+  after a break.
 - **Send to group (TX)** sends to all radios of a talkgroup. Nobody answers.
   Extra pieces replace lost ones; **Group spare** sets how many.
 - **Zone to file** in Files writes the present zone with its channels as

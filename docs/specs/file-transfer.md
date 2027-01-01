@@ -24,8 +24,14 @@ chunk engine does not know the transport.
   M17" and nothing is sent. Nothing transmits before that confirmation,
   and `txDisable` and a missing own DMR ID refuse the transfer.
 - A progress screen shows the file, the peer, chunks done of the total, a
-  bar and the retries. Esc cancels (the receiver drops the part file after
-  its timeout).
+  bar and the retries. Esc cancels.
+- Files > a folder (hold `#`) > **Send files (TX)**, or a folder as the path of
+  `xfer-send`: its files one after the other, each a transfer of its own. Left out
+  are folders in it, hidden files, parts and files above the limit. One that the
+  receiver refuses is counted and passed over; a link that breaks ends it all.
+- Setting `file_retry` (Settings > Radio > File transfer > After a break, default
+  **Stop**): for 5, 15 or 60 minutes after the receiver was last heard, ask it
+  again every 40 s with one packet, and go on where it stopped.
 - Files > a folder (hold `#` or Enter on files) > **Zone to file** writes
   the current zone (the bank selected on the main screens) as
   `/share/<zone>.zone.csv`, created if missing, so it can be sent like any
@@ -47,11 +53,17 @@ chunk engine does not know the transport.
 - Files go to `/inbox/<name>`; the name is the sender's, cleaned: only
   letters, digits and `._-` stay, other characters become `_`, a leading
   `.` becomes `_`, at most 40 characters. A name that exists gets `-1`,
-  `-2` ... before the extension. The data is written to `<name>.part` and
-  renamed when the whole file's CRC matches.
+  `-2` ... before the extension. The data is written to
+  `<name>.<CRC-32 of the file>.part` and renamed when the whole file's CRC
+  matches.
+- A file of the same name, size and CRC that is in the inbox is not received
+  again: the sender is told that it is there.
 - The size limit is 64 KiB and the free space of the volume minus 16 KiB.
   A file above either is refused with an abort.
-- A transfer with no chunk for 60 s is dropped and its `.part` deleted.
+- A transfer with no chunk for 60 s ends. Its `.part` stays, also over power off
+  (all but the last 4 KB at most), and the next start of the same file goes on
+  after it. The next start of another file deletes it: there is one part at
+  most. Esc on the receiver deletes it at once.
 - When a file is complete the radio shows "Received <name>" (from the main
   screens at once, else when the user returns to them) and keeps it in
   `/inbox/`. A `.zone.csv` file gets an **Import zone** action in Files.
@@ -87,6 +99,37 @@ One DMR data packet, SAP proprietary (0x09), unconfirmed, private call
   A NAK for the chunk sends it at once; a NAK 0xFFFF fails the transfer.
 - ACK, NAK and data of other transfer ids or peers are ignored.
 
+### Resuming and packing
+
+Both are agreed in the start and its ACK, so that each version understands the
+other:
+
+- Start: after the name a NUL and flags (1); bit 0: the sender can pack. The
+  first version reads the name up to the NUL.
+- ACK of chunk 0, only to a start with flags: number of the next chunk (2), flags
+  (1; bit 0: packed chunks are understood), bytes of the file that are there (4).
+  The sender goes on with that chunk and that byte. No payload means chunk 1 and
+  byte 0. All bytes there: the transfer is over.
+- To a sender of the first version the receiver acknowledges the chunks it has
+  and does not write them again.
+- A start of the sender whose transfer runs, with another id, ends that transfer
+  as a break does.
+- Packed chunk, type 4: up to 240 bytes that unpack to up to 2048. Used when it
+  brings more of the file than a chunk of type 0, which may come in between. The
+  chunks are then counted by the packets, and the file ends with its last byte.
+- Packing (`core/lzpack.h`): groups of eight items after a byte with a bit for
+  each, lowest first. 0: a byte. 1: two bytes, little endian, a copy: bits 0 to
+  10 are its distance - 1, bits 11 to 15 its length - 3. Copies reach back 2048
+  bytes, over chunks. Each side keeps 4 KB on the heap during the transfer;
+  without the memory it goes unpacked.
+
+| File | Chunks before | Packed |
+|---|---|---|
+| Screenshot, 41 KB | 171 | 21 |
+| A text of this guide, 7 KB | 31 | 19 |
+| A channel table made for the test, 20 KB | 85 | less than half |
+| Voice recordings, noise | as before | as before |
+
 Not decided, so settings or notes: the chunk size and timeout are constants
 (verify on the radio: a 240 byte chunk is about 23 bursts, 1.4 s on air);
 confirmed data (ETSI 102 361-1 selective retransmission) is not used.
@@ -100,6 +143,7 @@ confirmed data (ETSI 102 361-1 selective retransmission) is not used.
   spare): 25, 50 (default) or 100 % more, at least two for each block.
 - Host link: operation 5 of `HOSTLINK_CMD_XFER`: talkgroup (4), percent (1),
   path; `rtxctl.py xfer-send 91 PATH --group --spare 50`.
+- A folder can be sent too; no radio can refuse one of its files.
 - What is sent: size (4), CRC-32 of the file (4), length of the name (1), the
   name, then the file, all cut in pieces of 240 bytes, zeros after the end. 16
   pieces are a block, the last block has the rest. The name is protected as the
@@ -170,6 +214,11 @@ with a lossy link (dropped, corrupted, duplicated packets) over memory
 files; the session loopback over the real emulated file system; zone share
 export and import; the CRC-32 vector.
 
+Resuming: a break with the receiver still waiting, after it gave up, after a
+restart of the radio, by a sender of each version; the first version is kept in
+`tests/unit/filexfer_v1.hpp` and sends to and receives from the present one.
+Packing: round trips, damaged packets, a bad link. Not tested on the air.
+
 Files for many: any mix of pieces and spare ones, random and damaged packets
 with the address sanitizer, the session with a quarter of the packets lost. Two
 emulators, M17 5x, 6000 bytes, 50 %: 9.4 s of signal, whole with 17 of its
@@ -183,6 +232,6 @@ share, setting, rtx, ui, host link, docs.
 
 ## Open
 
-- Resume of an interrupted transfer; several files at once; compression.
+- A file for many radios is neither resumed nor packed.
 - Radio check: chunk size and timeout on the air; TX approval needed for
   any send and for ACKs.

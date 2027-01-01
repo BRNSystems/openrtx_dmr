@@ -11,6 +11,7 @@
 #include <cstring>
 #include <string>
 #include <sys/stat.h>
+#include <vector>
 
 #include <SDL2/SDL.h>
 
@@ -71,6 +72,41 @@ public:
         }
     }
 };
+
+/*
+ * The .amb files in the directory of the recordings.
+ */
+static std::vector<std::string> ambeFiles()
+{
+    std::vector<std::string> found;
+    struct fsInfo info;
+    struct fsDir *dir;
+
+    if (fs_dirOpen(&dir, REC_DIR) < 0)
+        return found;
+    while (fs_dirRead(dir, &info) > 0) {
+        if (std::string(info.name).find(".amb") != std::string::npos)
+            found.push_back(std::string(REC_DIR "/") + info.name);
+    }
+    fs_dirClose(dir);
+    return found;
+}
+
+static void hearFusion(const size_t frames)
+{
+    struct recCall call = {};
+    uint8_t frame[9] = {};
+
+    call.mode = OPMODE_YSF;
+    call.flags = REC_FLAG_RX;
+    call.format = REC_FORMAT_AMBE;
+    strncpy(call.callsign, "OK1ABC", REC_CALLSIGN_SIZE);
+    for (size_t i = 0; i < frames; i++) {
+        frame[0] = (uint8_t)i;
+        recorder_frame(&call, frame);
+        SDL_Delay(FRAME_MS);
+    }
+}
 
 static bool exists(const char *path)
 {
@@ -174,4 +210,62 @@ TEST_CASE("The callsign in Morse is readable", "[recorder]")
         read.pop_back();
     REQUIRE(read == "OK1ABC");
     REQUIRE_FALSE(recorder_sending());
+}
+
+TEST_CASE("System Fusion overs are recorded", "[recorder]")
+{
+    Recorder r;
+    struct recorderOver over;
+    recorder_modeChange(OPMODE_YSF);
+
+    SECTION("by auto record")
+    {
+        state.settings.recAuto = REC_DIR_RX;
+        hearFusion(20);
+        SDL_Delay(recorder_hangMs(state.settings.recHang) + 500);
+        const std::vector<std::string> files = ambeFiles();
+        REQUIRE(files.size() == 1);
+        REQUIRE(files[0].find("_ysf.amb") != std::string::npos);
+
+        struct fsFile *file;
+        uint8_t buf[REC_HEADER_MAX];
+        struct recHeader hdr;
+        REQUIRE(fs_open(&file, files[0].c_str(), FS_O_READ) == 0);
+        const int len = fs_read(file, buf, sizeof(buf));
+        fs_close(file);
+        REQUIRE(len > 0);
+        REQUIRE(recFile_parseHeader(buf, len, &hdr) == 0);
+        REQUIRE(hdr.mode == OPMODE_YSF);
+        REQUIRE(std::string(hdr.callsign) == "OK1ABC");
+        REQUIRE(len >= hdr.headerSize + 2 * 9);
+        REQUIRE(buf[hdr.headerSize + 9] == 1);
+
+        struct fsInfo st;
+        REQUIRE(fs_stat(files[0].c_str(), &st) == 0);
+        REQUIRE(st.size == hdr.headerSize + 20U * 9U);
+    }
+    SECTION("unless left out")
+    {
+        state.settings.recAuto = REC_DIR_RX;
+        state.settings.recYsf = 0;
+        hearFusion(10);
+        SDL_Delay(500);
+        REQUIRE(ambeFiles().empty());
+    }
+    SECTION("by hand")
+    {
+        REQUIRE(recorder_record(RECORDER_SOURCE_RADIO) == 0);
+        hearFusion(10);
+        recorder_stop();
+        SDL_Delay(500);
+        REQUIRE(ambeFiles().size() == 1);
+    }
+    SECTION("not for a relay, which cannot send them")
+    {
+        recorder_watchOvers(10000);
+        hearFusion(20);
+        SDL_Delay(OVER_END_MS);
+        REQUIRE_FALSE(recorder_takeOver(&over));
+        recorder_watchOvers(0);
+    }
 }

@@ -11,6 +11,7 @@
 #include "core/dmr_codec.h"
 #include "core/hostlink.h"
 #include "core/hotspot.h"
+#include "core/recorder.h"
 #include "core/state.h"
 #include "core/trace.h"
 #include "rtx/OpMode_YSF.hpp"
@@ -61,6 +62,28 @@ static void callsignText(char *dst, const callsign_t &src)
 }
 
 /*
+ * Hand a voice frame to the voice recorder: the AMBE+2 frame of DMR.
+ */
+static void recordVoice(const ambe_t &ambe, const char *source,
+                        const uint8_t flags)
+{
+#ifdef CONFIG_VOICE_RECORDER
+    struct recCall call;
+
+    memset(&call, 0, sizeof(call));
+    call.mode = OPMODE_YSF;
+    call.flags = flags;
+    call.format = REC_FORMAT_AMBE;
+    memcpy(call.callsign, source, strnlen(source, REC_CALLSIGN_SIZE));
+    recorder_frame(&call, ambe.data());
+#else
+    (void)ambe;
+    (void)source;
+    (void)flags;
+#endif
+}
+
+/*
  * Whether calls with a DG-ID (squelch code) are received. The settings are
  * read without the state mutex: single bytes.
  */
@@ -78,6 +101,8 @@ OpMode_YSF::OpMode_YSF()
     , callActive(false)
     , hostTx(false)
     , hostRx(false)
+    , callRecorded(false)
+    , recSource{}
     , invertTxPhase(false)
     , invertRxPhase(false)
 #ifdef CONFIG_CHIP_MODEM_ONLY
@@ -263,7 +288,7 @@ void OpMode_YSF::rxState(rtxStatus_t *const status)
                     callActive = true;
                     publishCall(status);
                     if (chain->decoder.fich().dataType() == DataType::VD_MODE2)
-                        playVoice(frame);
+                        takeVoice(frame);
                     break;
                 case FrameType::TERMINATOR:
                     endCall(status);
@@ -318,6 +343,8 @@ void OpMode_YSF::txState(rtxStatus_t *const status)
     bool last = (livePtt() == false) || rtx_overDisabled(status)
              || (popVoice() == false);
     if (last == false) {
+        for (const ambe_t &ambe : voice)
+            recordVoice(ambe, status->source_address, REC_FLAG_TX);
         chain->encoder.encodeVoice(frame, voice);
         chain->modulator.sendFrame(frame);
         return;
@@ -417,6 +444,27 @@ bool OpMode_YSF::popVoice()
     return true;
 }
 
+void OpMode_YSF::takeVoice(const frame_t &frame)
+{
+    char source[CALLSIGN_LENGTH + 1];
+
+    // The callsign may come after the first voice, which does not make another
+    // call of it; another callsign after the first does
+    callsignText(source, chain->decoder.source());
+    if ((callRecorded == false)
+        || ((recSource[0] != '\0') && (source[0] != '\0')))
+        memcpy(recSource, source, sizeof(recSource));
+    callRecorded = true;
+
+    for (size_t i = 0; i < BLOCKS; i++) {
+        ambe_t ambe;
+        chain->decoder.decodeVoice(frame, i, ambe);
+        recordVoice(ambe, recSource, REC_FLAG_RX);
+    }
+
+    playVoice(frame);
+}
+
 void OpMode_YSF::playVoice(const frame_t &frame)
 {
     if (codecOk == false)
@@ -440,6 +488,7 @@ void OpMode_YSF::playVoice(const frame_t &frame)
 void OpMode_YSF::endCall(rtxStatus_t *const status)
 {
     callActive = false;
+    callRecorded = false;
     dmrCodec_stop();
     audioPath_release(rxAudioPath);
     rxAudioPath = -1;

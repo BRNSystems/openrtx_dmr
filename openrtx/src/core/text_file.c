@@ -140,6 +140,36 @@ int textFile_commit(struct fsFile *file, const char *tmp, const char *path,
     return textFile_commitKeep(file, tmp, path, ret, &skipped);
 }
 
+/*
+ * Copy a file: a rename would leave a moment without it. One removed since
+ * it was read has nothing to keep.
+ */
+static int copyFile(const char *from, const char *to)
+{
+    struct fsFile *in;
+    struct fsFile *out;
+    char chunk[CHUNK];
+    int got;
+
+    int ret = fs_open(&in, from, FS_O_READ);
+    if (ret < 0)
+        return (ret == -ENOENT) ? 0 : ret;
+
+    ret = fs_open(&out, to, FS_O_WRITE | FS_O_CREATE | FS_O_TRUNC);
+    if (ret == 0) {
+        while ((got = fs_read(in, chunk, sizeof(chunk))) > 0) {
+            got = fs_write(out, chunk, (size_t)got);
+            if (got < 0)
+                break;
+        }
+        const int closed = fs_close(out);
+        ret = (got < 0) ? got : closed;
+    }
+
+    fs_close(in);
+    return ret;
+}
+
 int textFile_commitKeep(struct fsFile *file, const char *tmp, const char *path,
                         int ret, uint16_t *skipped)
 {
@@ -150,10 +180,7 @@ int textFile_commitKeep(struct fsFile *file, const char *tmp, const char *path,
     if ((ret == 0) && (*skipped > 0)) {
         char old[FS_PATH_MAX + 1];
         snprintf(old, sizeof(old), "%s" BACKUP_SUFFIX, path);
-        ret = fs_rename(path, old);
-        // Removed since it was read: nothing to keep
-        if (ret == -ENOENT)
-            ret = 0;
+        ret = copyFile(path, old);
     }
     if (ret == 0)
         ret = fs_rename(tmp, path);

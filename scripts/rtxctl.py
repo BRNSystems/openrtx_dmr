@@ -1753,7 +1753,8 @@ class FileReceive:
     def __init__(self, src: int, xfer: int, count: int, start: bytes):
         self.src, self.xfer, self.count = src, xfer, count
         self.size, self.crc = struct.unpack("<II", start[:8])
-        self.name = clean_file_name(start[8:]) or "file"
+        # Behind a NUL: what a radio can beyond this program
+        self.name = clean_file_name(start[8:].split(b"\0")[0]) or "file"
         self.data = bytearray()
         self.next = 1
 
@@ -1839,10 +1840,11 @@ def cmd_xfer_send(link: Link, args) -> None:
         return
     while True:
         time.sleep(1)
-        st = parse_xfer_status(link.command(CMD_XFER, bytes([XFER_STATUS])))
-        print(f"{st['name']}: {st['chunk']}/{st['count']}", file=sys.stderr)
+        st = xfer_status(link)
+        print(f"{st['name']}: {st['chunk']}/{st['count']}"
+              + xfer_files_text(st), file=sys.stderr)
         if st["state"] != "active":
-            print(st["state"])
+            print(st["state"] + xfer_files_text(st))
             if st["state"] == "failed":
                 raise LinkError("transfer failed: "
                                 + status_text(st["error"]))
@@ -1852,18 +1854,33 @@ def cmd_xfer_send(link: Link, args) -> None:
 def parse_xfer_status(data: bytes) -> dict:
     state, direction, chunk, count, retries, error, peer, generation = \
         struct.unpack("<BBHHBhII", data[:17])
+    name, _, more = data[17:].partition(b"\0")
+    more = more[:4].ljust(4, b"\0")  # Not there from an older radio
     return {"state": XFER_STATES[state] if state < len(XFER_STATES) else state,
             "direction": "send" if direction == 0 else "receive",
             "chunk": chunk, "count": count, "retries": retries,
             "error": error, "peer": peer, "generation": generation,
-            "name": data[17:].decode(errors="replace")}
+            "name": name.decode(errors="replace"),
+            "file": more[0], "files": more[1], "refused": more[2],
+            "waiting": more[3] != 0}
+
+
+def xfer_status(link: Link) -> dict:
+    return parse_xfer_status(link.command(CMD_XFER, bytes([XFER_STATUS, 1])))
+
+
+def xfer_files_text(st: dict) -> str:
+    text = f", file {st['file']} of {st['files']}" if st["files"] else ""
+    if st["refused"]:
+        text += f", {st['refused']} refused"
+    return text + (", no answer, asking again" if st["waiting"] else "")
 
 
 def cmd_xfer_status(link: Link, args) -> None:
-    st = parse_xfer_status(link.command(CMD_XFER, bytes([XFER_STATUS])))
+    st = xfer_status(link)
     print(f"{st['state']} {st['direction']} {st['name']} "
           f"{st['chunk']}/{st['count']} peer {st['peer']} "
-          f"retries {st['retries']}"
+          f"retries {st['retries']}" + xfer_files_text(st)
           + (f", {status_text(st['error'])}" if st["error"] else ""))
 
 

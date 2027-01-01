@@ -135,6 +135,8 @@ right.
 |---|---|---|
 | [flash-files.md](flash-files.md) | file system on the flash | M11 |
 | [storage-on-fs.md](storage-on-fs.md) | all storage as files | later |
+| [power-cut.md](power-cut.md) | files after a power cut, tests | plan 11c |
+| [volume.md](volume.md) | finer volume: gains of the audio chip, range of the knob | plan 11c |
 | [mtp.md](mtp.md) | USB Files | M11 follow-up |
 | [config-files.md](config-files.md) | settings.ini, CSV codeplug | later |
 | [settings-candidates.md](settings-candidates.md) | choices made into settings | later |

@@ -13,14 +13,17 @@
 #include "drivers/baseband/HR_C6000.h"
 
 template <>
-void HR_Cx000< C5000_SpiOpModes >::setDacGain(int8_t gain)
+void HR_Cx000< C5000_SpiOpModes >::setDacGain(int8_t gain,
+                                                const bool lowReversed)
 {
     // TODO: "DALin" register for HR_C5000 is not documented.
     (void) gain;
+    (void) lowReversed;
 }
 
 template <>
-void HR_Cx000< C6000_SpiOpModes >::setDacGain(int8_t gain)
+void HR_Cx000< C6000_SpiOpModes >::setDacGain(int8_t gain,
+                                                const bool lowReversed)
 {
     // If gain is at minimum, just turn off DAC output and return
     if(gain <= -31)
@@ -29,9 +32,12 @@ void HR_Cx000< C6000_SpiOpModes >::setDacGain(int8_t gain)
         return;
     }
 
-    uint8_t value = 0x80 | (((uint8_t) gain) & 0x1F);
-    if(gain > 0)
-        value |= 0x40;
+    // 0 dB has bit 6 set too: without it, it would be the lowest gain
+    const uint8_t sign = (gain >= 0) ? 0x40 : 0x00;
+    if(lowReversed && (gain < 0))
+        gain = -gain;
+
+    uint8_t value = 0x80 | sign | (((uint8_t) gain) & 0x1F);
 
     writeReg(C6000_SpiOpModes::CONFIG, 0x37, value);    // DAC gain
     writeReg(C6000_SpiOpModes::CONFIG, 0xE2, 0x02);     // Enable DAC
@@ -98,7 +104,7 @@ void HR_Cx000< C6000_SpiOpModes >::setInputGain(int8_t value)
         regValue = ((uint8_t) value/3);
     }
 
-    writeReg(C6000_SpiOpModes::CONFIG, 0xE4, regValue);
+    setCodecGain(CODEC_MIC_GAIN, regValue);
 }
 
 ScopedChipSelect::ScopedChipSelect(const struct spiDevice *spi,

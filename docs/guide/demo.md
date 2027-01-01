@@ -351,6 +351,7 @@ Of 204 features 83 can be shown alone, 110 with a second station, 11 have no dem
 | DMR texts | Second | own radio, or a DMR radio with the same format |
 | M17 texts (mod) | Second | own radio |
 | Inbox, contacts, quick texts | Alone | Messages > New Message > Quick Text has the texts of the demo; do not press Send Now |
+| Calmer message screens | Alone | Messages > New Message has six entries; Messages > Settings > Mode list and Inbox rows bring the old look |
 | Confirmation and repeats | Second | own radio, switched off at first |
 | Encrypted texts, M17 (mod) | Second | own radio with the same key, and a third that sees only signs |
 | Encrypted texts, DMR | Second | the same |
@@ -372,10 +373,12 @@ Of 204 features 83 can be shown alone, 110 with a second station, 11 have no dem
 | Channel by number | Alone | type a number on the screen of the channels; needs channels |
 | Find by name | Alone | `0` in the channel list, type a part of a name |
 | Recorder | Alone | `demo-record`, or play `demo_tones.wav` with `#` |
+| Record System Fusion | Second | a YSF channel, Enter in the recorder, a call of another Fusion radio in DN |
 | Auto record | Second | any FM radio: each over is a file |
 | Send a recording | Second | any FM radio: hears `demo_tones.wav` with 5 in the recorder |
 | Record your own FM | Second | any FM radio, to hear how you sound |
 | File transfer | Second | own radio: send `/demo/README.txt` |
+| Going on after a break | Second | send `/screens` or another folder with a picture, switch the receiver off in the middle and on again, send the folder once more |
 | Files to a group | Second | two or more own radios |
 | Share a zone | Alone | Zone to file, delete the zone, Import zone. Over the air with an own radio |
 | Event log, Last heard | Second | any radio: its over is in the list, and in Logs with `demo-overs` |
@@ -423,6 +426,7 @@ Of 204 features 83 can be shown alone, 110 with a second station, 11 have no dem
 | Help on every menu entry | Alone | hold `#` in the main menu, in Tools or in Games |
 | Voice prompts, reading aloud | Alone | needs the voice files, `rtxctl voice`; then turn Voice on and walk through the menu |
 | Volume lock | Alone | switch it on and turn the knob |
+| Finer volume | Alone | open the squelch, turn the knob slowly over the whole turn: it must get louder all the way; then Volume steps 0.5 dB and the same again |
 
 ### Power, standby and transmitting
 

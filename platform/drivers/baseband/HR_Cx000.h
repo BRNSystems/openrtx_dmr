@@ -116,8 +116,32 @@ public:
      * variation.
      *
      * @param gain: gain value. Allowed range is from -31 to +31.
+     * @param lowReversed: HR_C6000: write the gains below 0 as the amount
+     * rather than counted up from the lowest, docs/specs/volume.md.
      */
-    void setDacGain(int8_t gain);
+    void setDacGain(int8_t gain, const bool lowReversed = false);
+
+    /**
+     * Set some bits of register 0xE4 of the HR_C6000, which has the line
+     * output gain and the two stages of the microphone gain: threads that
+     * write one of them keep what the others wrote.
+     *
+     * @param mask: bits to change.
+     * @param value: their new value.
+     */
+    void setCodecGain(const uint8_t mask, const uint8_t value)
+    {
+        ScopedChipSelect cs(uSpi, uCs); // Also guards codecGain
+
+        codecGain = (codecGain & ~mask) | (value & mask);
+        const uint8_t data[3] = { static_cast< uint8_t >(M::CONFIG), 0xE4,
+                                  codecGain };
+        spi_send(uSpi, data, sizeof(data));
+    }
+
+    static constexpr uint8_t CODEC_MIC_GAIN = 0x3F;  ///< Mask of 0xE4.
+    static constexpr uint8_t CODEC_LINE_GAIN = 0xC0; ///< Mask of 0xE4.
+    static constexpr uint8_t CODEC_LINE_SHIFT = 6;   ///< Steps of 2 dB.
 
     /**
      * Set the gain for the incoming audio from both the microphone and line-in
@@ -306,6 +330,7 @@ protected:
 
     const struct spiDevice *uSpi;
     const struct gpioPin uCs;
+    uint8_t codecGain = 0;        ///< What setCodecGain() wrote last.
 };
 
 /**

@@ -293,12 +293,16 @@ static int writeAt(struct fsFile *file, const uint32_t offset, const void *buf,
 }
 
 /*
- * Close a file written to: the data is in the file once it is closed.
+ * Close a file written to: the data is in the file once it is closed. After
+ * an error the file stays as it was, not with the half that was written.
  */
 static int closeWritten(struct codeplug *cp, const int ret)
 {
-    int closed = fs_close(cp->file);
-    return (ret < 0) ? ret : closed;
+    if (ret == 0)
+        return fs_close(cp->file);
+
+    fs_discard(cp->file);
+    return ret;
 }
 
 int cpsFs_writeRxGroup(const uint16_t pos, const uint32_t *ids,

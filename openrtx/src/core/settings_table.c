@@ -616,6 +616,13 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_SAT_PICTURE] = NUM("sat_picture", 0, SAT_PICTURE_NUM - 1),
     [SETTING_FOX_EAR] = FLAG("fox_ear"),
     [SETTING_NET_EDIT] = FLAG("net_edit"),
+    [SETTING_VOLUME_FINE] = NUM("volume_fine", 0, 1),
+    [SETTING_VOLUME_RANGE] = NUM("volume_range", 0, VOLUME_RANGES - 1),
+    [SETTING_VOLUME_LOW] = NUM("volume_low", 0, 1),
+    [SETTING_MSG_MODES] = NUM("msg_modes", 0, 1),
+    [SETTING_MSG_ROWS] = NUM("msg_rows", 0, 1),
+    [SETTING_FILE_RETRY] = NUM("file_retry", 0, FILE_RETRY_NUM - 1),
+    [SETTING_REC_YSF] = FLAG("rec_ysf"),
 };
 // clang-format on
 
@@ -1080,6 +1087,13 @@ static const struct settingField fields[SETTING_COUNT] = {
     [SETTING_SAT_PICTURE] = BITS(satPicture),
     [SETTING_FOX_EAR] = BITS(foxEar),
     [SETTING_NET_EDIT] = BITS(netEdit),
+    [SETTING_VOLUME_FINE] = BITS(volumeFine),
+    [SETTING_VOLUME_RANGE] = BITS(volumeRange),
+    [SETTING_VOLUME_LOW] = BITS(volumeLow),
+    [SETTING_MSG_MODES] = BITS(msgAllModes),
+    [SETTING_MSG_ROWS] = BITS(msgOneLine),
+    [SETTING_FILE_RETRY] = BITS(fileRetry),
+    [SETTING_REC_YSF] = BITS(recYsf),
 };
 // clang-format on
 

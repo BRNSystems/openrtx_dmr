@@ -34,13 +34,13 @@ static int readFile(void *ctx, uint32_t offset, void *buf, size_t len)
     return n;
 }
 
-static int openFile(void *ctx, const char *name, uint32_t)
+static int openFile(void *ctx, const filexferOffer *offer)
 {
     File *f = static_cast<File *>(ctx);
     if (f->openError != 0)
         return f->openError;
     f->opened++;
-    f->name = name;
+    f->name = offer->name;
     f->data.clear();
     return 0;
 }
@@ -53,10 +53,10 @@ static int writeFile(void *ctx, const void *buf, size_t len)
     return 0;
 }
 
-static int closeFile(void *ctx, bool keep)
+static int closeFile(void *ctx, const uint8_t how)
 {
     File *f = static_cast<File *>(ctx);
-    (keep ? f->kept : f->dropped)++;
+    ((how == FILEXFER_KEEP) ? f->kept : f->dropped)++;
     return 0;
 }
 

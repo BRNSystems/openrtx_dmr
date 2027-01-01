@@ -70,10 +70,28 @@ extern const struct nvmInfo posix_flash_info;
     };
 
 /**
+ * What the write or erase stopped by a power cut leaves in the flash.
+ */
+enum posixFlashCut {
+    POSIX_CUT_HALF = 0, ///< Half of a write; an erase changes nothing.
+    POSIX_CUT_NONE,     ///< Nothing of it.
+    POSIX_CUT_ALL,      ///< All of it, but nobody was told.
+    POSIX_CUT_NOISE,    ///< Some of the bits, half of an erase.
+    POSIX_CUT_KINDS,    ///< Number of kinds.
+};
+
+/**
+ * Choose what later power cuts leave; POSIX_CUT_HALF at the start.
+ *
+ * @param kind: enum posixFlashCut.
+ */
+void posixFlash_cutKind(const enum posixFlashCut kind);
+
+/**
  * Power cut of the NOR flash devices, for the unit tests: after ops more
- * writes and erases, the next one fails with -EIO, a write keeping only the
- * first half of its bytes and an erase changing nothing, and so does every
- * one after it, until the next call. Reads keep working.
+ * writes and erases, the next one fails with -EIO, leaving what
+ * posixFlash_cutKind() chose, and so does every one after it, changing
+ * nothing, until the next call. Reads keep working.
  *
  * @param ops: operations that still complete, or a negative value for no
  * cut (the default).

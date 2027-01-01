@@ -150,6 +150,7 @@ static const struct entryHelp entries[] = {
     { SMS_MENU, "Inbox", "Texts received and sent." },
     { SMS_MENU, "Notice", "A box for each message received." },
     { SMS_MENU, "Sound", "A tone for each message received." },
+    { SMS_TRANSPORT, "More modes", "Other DMR formats, RTTY, CW and tones." },
     { SMS_MENU, "Contacts", "The people you write to." },
     { SMS_MENU, "Send Picture",
       "From the folders sstv or screens. Enter twice TRANSMITS." },

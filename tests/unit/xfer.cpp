@@ -5,6 +5,7 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <cerrno>
 #include <cstdint>
@@ -17,6 +18,7 @@ extern "C" {
 #include "interfaces/nvmem.h"
 }
 #include "core/fs.h"
+#include "core/state.h"
 #include "core/xfer.h"
 #include "protocols/data/filexfer.h"
 
@@ -91,6 +93,24 @@ static std::vector<uint8_t> readFile(const char *path)
     return data;
 }
 
+/// The files of the inbox that are parts.
+static std::vector<std::string> parts()
+{
+    std::vector<std::string> found;
+    struct fsInfo info;
+    struct fsDir *dir;
+
+    if (fs_dirOpen(&dir, "/inbox") < 0)
+        return found;
+    while (fs_dirRead(dir, &info) > 0) {
+        const std::string name = info.name;
+        if ((name.size() > 5) && (name.substr(name.size() - 5) == ".part"))
+            found.push_back(name);
+    }
+    fs_dirClose(dir);
+    return found;
+}
+
 static bool exists(const char *path)
 {
     struct fsInfo info;
@@ -116,10 +136,10 @@ static int memRead(void *ctx, uint32_t off, void *buf, size_t len)
     return static_cast<int>(n);
 }
 
-static int memOpen(void *ctx, const char *name, uint32_t)
+static int memOpen(void *ctx, const filexferOffer *offer)
 {
     auto *f = static_cast<memFile *>(ctx);
-    f->name = name;
+    f->name = offer->name;
     f->data.clear();
     return 0;
 }
@@ -132,7 +152,7 @@ static int memWrite(void *ctx, const void *buf, size_t len)
     return 0;
 }
 
-static int memClose(void *, bool)
+static int memClose(void *, const uint8_t)
 {
     return 0;
 }
@@ -293,12 +313,28 @@ TEST_CASE("Transfer: the session receives into /inbox", "[xfer]")
     REQUIRE(st.peer == PEER);
     REQUIRE(std::string(st.name) == "My_File.txt");
     REQUIRE(readFile("/inbox/My_File.txt") == body);
-    REQUIRE_FALSE(exists("/inbox/My_File.txt.part"));
+    REQUIRE(parts().empty());
     xfer_dismiss();
+
+    SECTION("The same file is there already")
+    {
+        filexferTx again;
+        REQUIRE(filexferTx_begin(&again, &MEM_IO, &src, "My File.txt",
+                                 body.size(), 5) == 0);
+        REQUIRE(receive(again, true, now) == 1);
+        REQUIRE(again.state == FILEXFER_DONE);
+        xfer_status(&st);
+        REQUIRE(st.state == FILEXFER_DONE);
+        REQUIRE(std::string(st.name) == "My_File.txt");
+        REQUIRE_FALSE(exists("/inbox/My_File-1.txt"));
+        xfer_dismiss();
+    }
 
     SECTION("The same name gets a number before the extension")
     {
         filexferTx again;
+        body[0] ^= 1;
+        src.data = body;
         REQUIRE(filexferTx_begin(&again, &MEM_IO, &src, "My File.txt",
                                  body.size(), 5) == 0);
         REQUIRE(receive(again, true, now) > 0);
@@ -405,12 +441,12 @@ TEST_CASE("Transfer: only private packets for this radio count", "[xfer]")
     xferStatus st;
     xfer_status(&st);
     REQUIRE(st.state == FILEXFER_FAILED);
-    REQUIRE_FALSE(exists("/inbox/a.bin.part"));
+    REQUIRE(parts().empty());
     xfer_dismiss();
     xfer_poll(4, false);
 }
 
-TEST_CASE("Transfer: a receive that stalls is dropped", "[xfer]")
+TEST_CASE("Transfer: a receive that stalls leaves its part", "[xfer]")
 {
     freshVolume();
     memFile src;
@@ -424,14 +460,14 @@ TEST_CASE("Transfer: a receive that stalls is dropped", "[xfer]")
     dmrDataPacket in = packetFrom(PEER, OWN, pkt, n);
     xfer_rxPacket(&in, OWN);
     xfer_poll(10, true);
-    REQUIRE(exists("/inbox/a.bin.part"));
+    REQUIRE(parts().size() == 1);
 
     xfer_poll(10 + FILEXFER_IDLE_TIMEOUT_MS, true);
     xferStatus st;
     xfer_status(&st);
     REQUIRE(st.state == FILEXFER_FAILED);
     REQUIRE(st.error == -ETIMEDOUT);
-    REQUIRE_FALSE(exists("/inbox/a.bin.part"));
+    REQUIRE(parts().size() == 1); // To go on with
     xfer_dismiss();
     xfer_poll(20 + FILEXFER_IDLE_TIMEOUT_MS, false);
 }
@@ -503,13 +539,13 @@ TEST_CASE("Transfer: a file for a talkgroup, some packets lost", "[xfer]")
         }
         xfer_status(&st);
         REQUIRE(st.state == FILEXFER_ACTIVE);
-        REQUIRE(exists("/inbox/photo.bin.part"));
+        REQUIRE(parts().size() == 1);
         REQUIRE(xfer_send("/photo.bin", PEER, now) == -EBUSY);
         xfer_cancel();
         xfer_poll(++now, true);
         xfer_status(&st);
         REQUIRE(st.error == -ECANCELED);
-        REQUIRE_FALSE(exists("/inbox/photo.bin.part"));
+        REQUIRE(parts().empty());
     }
     SECTION("ignored while receiving is off")
     {
@@ -519,6 +555,275 @@ TEST_CASE("Transfer: a file for a talkgroup, some packets lost", "[xfer]")
         }
         REQUIRE_FALSE(exists("/inbox"));
     }
+    xfer_dismiss();
+    xfer_poll(++now, false);
+}
+
+/*
+ * Another radio in memory that receives what the session sends; out of reach
+ * from packet lostFrom to lostTo of those sent.
+ */
+struct Other {
+    memFile file;
+    filexferRx rx = {};
+    std::vector<std::string> names;
+    std::string refuse; ///< Name of a file it does not want.
+    int packets = 0;
+    int lostFrom = -1;
+    int lostTo = -1;
+};
+
+static int otherOpen(void *ctx, const filexferOffer *offer)
+{
+    auto *o = static_cast<Other *>(ctx);
+
+    if (o->refuse == offer->name)
+        return -ENOSPC;
+    o->names.push_back(offer->name);
+    return memOpen(&o->file, offer);
+}
+
+static int otherRead(void *ctx, uint32_t off, void *buf, size_t len)
+{
+    return memRead(&static_cast<Other *>(ctx)->file, off, buf, len);
+}
+
+static int otherWrite(void *ctx, const void *buf, size_t len)
+{
+    return memWrite(&static_cast<Other *>(ctx)->file, buf, len);
+}
+
+static const filexferIo OTHER_IO = { otherRead, otherOpen, otherWrite,
+                                     memClose };
+
+static void sendTo(Other &o, uint32_t &now, const int steps = 20000)
+{
+    xferStatus st;
+
+    o.rx.io = &OTHER_IO;
+    o.rx.ctx = &o;
+    for (int step = 0; step < steps; step++) {
+        now += 100;
+        xfer_poll(now, false);
+        xfer_status(&st);
+        if (st.state != FILEXFER_ACTIVE)
+            return;
+
+        dmrDataPacket pkt;
+        if (!xfer_takeTx(&pkt))
+            continue;
+        const int n = o.packets++;
+        if ((n >= o.lostFrom) && (n < o.lostTo))
+            continue;
+        uint8_t reply[FILEXFER_PACKET_MAX];
+        const size_t len = filexferRx_packet(&o.rx, OWN, now, pkt.data, pkt.len,
+                                             reply, sizeof(reply));
+        if (len > 0) {
+            dmrDataPacket back = packetFrom(PEER, OWN, reply, len);
+            xfer_rxPacket(&back, OWN);
+        }
+    }
+}
+
+TEST_CASE("Transfer: a broken link is asked again", "[xfer]")
+{
+    freshVolume();
+    const std::vector<uint8_t> body = pattern(4000);
+    writeFile("/a.bin", body);
+    uint32_t now = 1000;
+    xferStatus st;
+    Other o;
+    o.lostFrom = 6;
+
+    SECTION("not as delivered")
+    {
+        o.lostTo = 100;
+        REQUIRE(xfer_send("/a.bin", PEER, now) == 0);
+        sendTo(o, now);
+        xfer_status(&st);
+        REQUIRE(st.state == FILEXFER_FAILED);
+        REQUIRE(st.error == -ETIMEDOUT);
+        REQUIRE(o.packets == 6 + 1 + FILEXFER_RETRIES);
+    }
+    SECTION("for some minutes, until it is back")
+    {
+        state.settings.fileRetry = FILE_RETRY_5M;
+        o.lostTo = 14;
+        REQUIRE(xfer_send("/a.bin", PEER, now) == 0);
+        sendTo(o, now, 900);
+        xfer_status(&st);
+        REQUIRE(st.state == FILEXFER_ACTIVE);
+        REQUIRE(st.waiting);
+        sendTo(o, now);
+        xfer_status(&st);
+        REQUIRE(st.state == FILEXFER_DONE);
+        REQUIRE_FALSE(st.waiting);
+        REQUIRE(o.file.data == body);
+    }
+    SECTION("but not for ever")
+    {
+        state.settings.fileRetry = FILE_RETRY_5M;
+        o.lostTo = 10000;
+        REQUIRE(xfer_send("/a.bin", PEER, now) == 0);
+        sendTo(o, now);
+        xfer_status(&st);
+        REQUIRE(st.state == FILEXFER_FAILED);
+        REQUIRE(now > 5 * 60000);
+        REQUIRE(now < 8 * 60000);
+        // One question each 40 s
+        REQUIRE(o.packets < 24);
+    }
+    SECTION("and Esc ends it")
+    {
+        state.settings.fileRetry = FILE_RETRY_60M;
+        o.lostTo = 10000;
+        REQUIRE(xfer_send("/a.bin", PEER, now) == 0);
+        sendTo(o, now, 900);
+        xfer_cancel();
+        sendTo(o, now, 2);
+        xfer_status(&st);
+        REQUIRE(st.error == -ECANCELED);
+    }
+
+    state.settings.fileRetry = FILE_RETRY_OFF;
+    filexferRx_cancel(&o.rx);
+    xfer_dismiss();
+}
+
+TEST_CASE("Transfer: the files of a folder", "[xfer]")
+{
+    freshVolume();
+    uint32_t now = 1000;
+    xferStatus st;
+    Other o;
+
+    REQUIRE(fs_mkdir("/out") == 0);
+    REQUIRE(xfer_send("/out", PEER, now) == -ENOENT);
+    REQUIRE(fs_mkdir("/out/deeper") == 0);
+    writeFile("/out/.hidden", pattern(10));
+    writeFile("/out/old.part", pattern(10));
+    writeFile("/out/big.bin", pattern(FILEXFER_SIZE_MAX + 1));
+    REQUIRE(xfer_send("/out", PEER, now) == -ENOENT);
+    writeFile("/out/a.bin", pattern(600, 1));
+    writeFile("/out/b.bin", pattern(900, 2));
+    writeFile("/out/c.bin", {});
+
+    SECTION("all go")
+    {
+        REQUIRE(xfer_send("/out", PEER, now) == 0);
+        REQUIRE(xfer_send("/out/a.bin", PEER, now) == -EBUSY);
+        xfer_status(&st);
+        REQUIRE(st.file == 1);
+        REQUIRE(st.files == 3);
+        const uint32_t ended = st.generation;
+        sendTo(o, now);
+        xfer_status(&st);
+        REQUIRE(st.state == FILEXFER_DONE);
+        REQUIRE(st.generation == ended + 1);
+        REQUIRE(st.file == 3);
+        REQUIRE(st.refused == 0);
+        REQUIRE(o.names.size() == 3);
+    }
+    SECTION("but the one refused")
+    {
+        o.refuse = "b.bin";
+        REQUIRE(xfer_send("/out", PEER, now) == 0);
+        sendTo(o, now);
+        xfer_status(&st);
+        REQUIRE(st.state == FILEXFER_DONE);
+        REQUIRE(st.refused == 1);
+        REQUIRE(o.names.size() == 2);
+    }
+    SECTION("until the link breaks")
+    {
+        o.lostFrom = 5;
+        o.lostTo = 1000;
+        REQUIRE(xfer_send("/out", PEER, now) == 0);
+        sendTo(o, now);
+        xfer_status(&st);
+        REQUIRE(st.state == FILEXFER_FAILED);
+        REQUIRE(st.error == -ETIMEDOUT);
+        REQUIRE(st.file == 2);
+        filexferRx_cancel(&o.rx);
+    }
+    SECTION("to a talkgroup")
+    {
+        REQUIRE(xfer_share("/out", 91, 50, now) == 0);
+        std::vector<dmrDataPacket> all;
+        do {
+            now += 100;
+            xfer_poll(now, false);
+            dmrDataPacket pkt = {};
+            if (xfer_takeTx(&pkt)) {
+                pkt.src = PEER;
+                all.push_back(pkt);
+            }
+            xfer_status(&st);
+        } while (st.state == FILEXFER_ACTIVE);
+        REQUIRE(st.state == FILEXFER_DONE);
+
+        xfer_poll(now, true);
+        for (const dmrDataPacket &pkt : all) {
+            xfer_rxPacket(&pkt, OWN);
+            xfer_poll(++now, true);
+        }
+        REQUIRE(readFile("/inbox/a.bin") == pattern(600, 1));
+        REQUIRE(readFile("/inbox/b.bin") == pattern(900, 2));
+        REQUIRE(readFile("/inbox/c.bin").empty());
+    }
+    xfer_dismiss();
+    xfer_poll(++now, false);
+}
+
+TEST_CASE("Transfer: a part outlives the power", "[xfer]")
+{
+    freshVolume();
+    memFile src;
+    src.data = pattern(20000, 5);
+    filexferTx tx;
+    uint32_t now = 5000;
+
+    REQUIRE(filexferTx_begin(&tx, &MEM_IO, &src, "map.bin", 20000, 4) == 0);
+    receive(tx, true, now, 50);
+    REQUIRE(tx.state == FILEXFER_ACTIVE);
+    filexferTx_fail(&tx, -ECANCELED);
+    const std::vector<std::string> left = parts();
+    REQUIRE(left.size() == 1);
+
+    const bool off = GENERATE(true, false);
+    if (off) {
+        // Switched off: what the flash has without the end of the file
+        const std::vector<uint8_t> there =
+            readFile(("/inbox/" + left[0]).c_str());
+        REQUIRE(there.size() >= XFER_SYNC_BYTES);
+        xfer_cancel();
+        xfer_poll(++now, true);
+        REQUIRE(parts().empty());
+        writeFile(("/inbox/" + left[0]).c_str(), there);
+    } else {
+        now += FILEXFER_IDLE_TIMEOUT_MS;
+        xfer_poll(now, true);
+        REQUIRE(parts() == left);
+    }
+    xfer_dismiss();
+
+    SECTION("then the same file goes on")
+    {
+        REQUIRE(filexferTx_begin(&tx, &MEM_IO, &src, "map.bin", 20000, 5) == 0);
+        // Fewer answers than chunks: the start tells where to go on
+        REQUIRE(receive(tx, true, now) < filexfer_chunkCount(20000) - 16);
+        REQUIRE(tx.state == FILEXFER_DONE);
+        REQUIRE(readFile("/inbox/map.bin") == src.data);
+    }
+    SECTION("then another file of that name starts at its beginning")
+    {
+        src.data[100] ^= 1;
+        REQUIRE(filexferTx_begin(&tx, &MEM_IO, &src, "map.bin", 20000, 5) == 0);
+        REQUIRE(receive(tx, true, now) == filexfer_chunkCount(20000));
+        REQUIRE(tx.state == FILEXFER_DONE);
+        REQUIRE(readFile("/inbox/map.bin") == src.data);
+    }
+    REQUIRE(parts().empty());
     xfer_dismiss();
     xfer_poll(++now, false);
 }

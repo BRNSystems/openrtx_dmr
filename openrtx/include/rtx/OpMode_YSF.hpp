@@ -128,6 +128,11 @@ private:
     bool popVoice();
 
     /**
+     * Hand the voice received to the recorder and play it.
+     */
+    void takeVoice(const YSF::frame_t &frame);
+
+    /**
      * Play the voice of a communications frame.
      */
     void playVoice(const YSF::frame_t &frame);
@@ -161,10 +166,12 @@ private:
     bool startRx;                               ///< RX to start.
     bool startTx;                               ///< TX to start.
     bool callActive;                            ///< Voice call being received.
-    bool hostTx;        ///< TX is for a hotspot program.
-    bool hostRx;        ///< It gets a call now.
-    bool invertTxPhase; ///< TX baseband inversion.
-    bool invertRxPhase; ///< RX baseband inversion.
+    bool hostTx;                                ///< TX is for a hotspot program.
+    bool hostRx;                                ///< It gets a call now.
+    bool callRecorded;                          ///< recSource is set.
+    char recSource[YSF::CALLSIGN_LENGTH + 1];   ///< Its source, as recorded.
+    bool invertTxPhase;                         ///< TX baseband inversion.
+    bool invertRxPhase;                         ///< RX baseband inversion.
 #ifdef CONFIG_CHIP_MODEM
     bool chipPath;      ///< Through the modem.
 #endif

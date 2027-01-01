@@ -191,6 +191,12 @@ static void volumeFree(void)
     volume = NULL;
 }
 
+/*
+ * A rename to another directory takes littlefs two commits. After a power
+ * cut between them it hides the entry next to the old name, a directory
+ * and all it holds too, until something is written: finished here, before
+ * the settings are looked for (docs/specs/power-cut.md).
+ */
 int fs_mount(void)
 {
     int ret;
@@ -210,6 +216,9 @@ int fs_mount(void)
     if (ret < 0) {
         ret = (ret == LFS_ERR_CORRUPT) ? -ENODEV : errnoOf(ret);
         volumeFree();
+    } else if (lfs_fs_mkconsistent(&volume->lfs) < 0) {
+        // What it would have finished is finished by the next write
+        dropProgramCache();
     }
 
     generation++;
@@ -412,6 +421,15 @@ int fs_truncate(struct fsFile *file, const uint32_t size)
 {
     pthread_mutex_lock(&mutex);
     int ret = errnoOf(lfs_file_truncate(&volume->lfs, &file->file, size));
+    pthread_mutex_unlock(&mutex);
+
+    return ret;
+}
+
+int fs_sync(struct fsFile *file)
+{
+    pthread_mutex_lock(&mutex);
+    int ret = errnoOf(lfs_file_sync(&volume->lfs, &file->file));
     pthread_mutex_unlock(&mutex);
 
     return ret;

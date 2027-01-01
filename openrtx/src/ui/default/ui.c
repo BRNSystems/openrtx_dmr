@@ -206,38 +206,6 @@ static const uint16_t dmrDeviations[DEVIATION_VARIANTS] = {
 };
 #endif
 
-#ifdef CONFIG_SMS_HISTORY
-/*
- * Messenger transports, in the order of the transport list.
- */
-const uint8_t sms_transports[] = {
-    SMS_TRANSPORT_RTTY,
-    SMS_TRANSPORT_POCSAG,
-#ifdef CONFIG_APRS
-    SMS_TRANSPORT_APRS,
-#endif
-#ifdef CONFIG_M17
-    SMS_TRANSPORT_M17,
-    SMS_TRANSPORT_MESH,
-#endif
-#ifdef CONFIG_DMR
-    SMS_TRANSPORT_DMR,
-    SMS_TRANSPORT_DMR_STANDARD,
-    SMS_TRANSPORT_DMR_ETSI,
-    SMS_TRANSPORT_DMR_HYTERA,
-    SMS_TRANSPORT_DMR_DEFINED,
-#endif
-#ifdef CONFIG_CW
-    SMS_TRANSPORT_CW,
-    SMS_TRANSPORT_HELL,
-    SMS_TRANSPORT_DTMF,
-    SMS_TRANSPORT_SELCALL,
-#endif
-};
-
-const uint8_t sms_transports_num = ARRAY_SIZE(sms_transports);
-#endif
-
 /*
  * Modes the macro menu key 5 cycles through, in order, then back to the
  * first.
@@ -642,6 +610,7 @@ const char *const settings_radio_items[] =
 #ifdef CONFIG_FILE_TRANSFER
     "File receive",
     "Group spare",
+    "After a break",
 #endif
 #ifdef CONFIG_TX_IN_MENUS
     "PTT in menus",
@@ -805,6 +774,11 @@ const char *const settings_accessibility_items[] =
 #endif
 #ifdef CONFIG_BATTERY_WARN
     "Battery beep",
+#endif
+#ifdef CONFIG_VOLUME_GAIN
+    "Volume steps",
+    "Volume range",
+    "Volume low half",
 #endif
 };
 
@@ -992,6 +966,7 @@ static const uint8_t radioStorageItems[] = {
 static const uint8_t radioTransferItems[] = {
     R_FILE_RX,
     R_SHARE_SPARE,
+    R_FILE_RETRY,
 };
 #endif
 
@@ -4361,19 +4336,6 @@ static uint8_t _ui_sms_textMax(const uint8_t transport)
 }
 
 /*
- * Position of a transport in the transport list, 0 if it is not there.
- */
-static uint8_t _ui_sms_transportIndex(const uint8_t transport)
-{
-    for (uint8_t i = 0; i < sms_transports_num; i++) {
-        if (sms_transports[i] == transport)
-            return i;
-    }
-
-    return 0;
-}
-
-/*
  * Select a transport, with its usual recipient: the sender of the message
  * replied to, or the last one used.
  */
@@ -4458,21 +4420,26 @@ static void _ui_sms_beginCompose(ui_state_t *ui_state,
 }
 
 /*
- * The list of transports of a new message, on the one given.
+ * The modes of a new message. In a channel whose mode has no messages the
+ * short list starts on the mode used last, or at its top.
  */
-static void _ui_sms_pickTransport(ui_state_t *ui_state,
-                                  const uint8_t transport)
+static void _ui_sms_new(ui_state_t *ui_state)
 {
-    ui_state->menu_selected = _ui_sms_transportIndex(transport);
-    state.ui_screen = SMS_TRANSPORT;
+    uint8_t transport = _ui_sms_defaultTransport();
+
+    if ((transport == SMS_TRANSPORT_RTTY)
+        && (state.settings.msgAllModes == 0))
+        transport = ui_state->sms_transport;
+
+    _ui_msgModesShow(ui_state, transport);
 }
 
 /*
- * Inbox rows on screen, which are the rows loaded.
+ * Messages of the inbox on screen, which are those loaded.
  */
 static uint8_t _ui_sms_inboxRows(void)
 {
-    uint8_t rows = _ui_menuRows();
+    uint8_t rows = _ui_menuRows() / _ui_msgInboxLines();
 
     if (rows > ARRAY_SIZE(ui_state.sms_history))
         rows = ARRAY_SIZE(ui_state.sms_history);
@@ -6567,8 +6534,7 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     const uint8_t item =
                         _ui_msgMenuItem(&ui_state, ui_state.menu_selected);
                     if (item == SMS_MENU_NEW)
-                        _ui_sms_pickTransport(&ui_state,
-                                              _ui_sms_defaultTransport());
+                        _ui_sms_new(&ui_state);
                     else if (item == SMS_MENU_INBOX)
                         _ui_sms_loadInbox(&ui_state);
                     else if (item == SMS_MENU_CONTACTS)
@@ -6629,6 +6595,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                         _ui_settingsListChange(SETTING_MSG_NOTICE, true);
                     else if (item == SMS_MENU_SOUND)
                         _ui_settingsListChange(SETTING_MSG_SOUND, true);
+                    else if (item == SMS_MENU_MODES)
+                        _ui_settingsListChange(SETTING_MSG_MODES, true);
+                    else if (item == SMS_MENU_ROWS)
+                        _ui_settingsListChange(SETTING_MSG_ROWS, true);
 #ifdef CONFIG_SSTV
                     else if (item == SMS_MENU_SSTV_PAGE) {
                         ui_state.msg_page = MSG_PAGE_SSTV;
@@ -6732,19 +6702,23 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                     }
                 } else if (msg.keys & KEY_ESC) {
                     // Back to the transports, to send it another way
-                    _ui_sms_pickTransport(&ui_state, ui_state.sms_transport);
+                    _ui_msgModesShow(&ui_state, ui_state.sms_transport);
                 }
                 break;
             case SMS_TRANSPORT:
                 if (msg.keys & KEY_UP || msg.keys & KNOB_LEFT) {
-                    _ui_menuUp(sms_transports_num);
+                    _ui_menuUp(_ui_msgModesCount(&ui_state));
                 } else if (msg.keys & KEY_DOWN || msg.keys & KNOB_RIGHT) {
-                    _ui_menuDown(sms_transports_num);
+                    _ui_menuDown(_ui_msgModesCount(&ui_state));
                 } else if (msg.keys & KEY_ENTER) {
-                    _ui_sms_beginCompose(
-                        &ui_state, sms_transports[ui_state.menu_selected],
-                        NULL);
-                } else if (msg.keys & KEY_ESC) {
+                    const uint8_t mode =
+                        _ui_msgModesItem(&ui_state, ui_state.menu_selected);
+                    if (mode == MSG_MODE_MORE)
+                        _ui_msgModesMore(&ui_state);
+                    else
+                        _ui_sms_beginCompose(&ui_state, mode, NULL);
+                } else if ((msg.keys & KEY_ESC)
+                           && !_ui_msgModesBack(&ui_state)) {
                     _ui_msgMenuShow(&ui_state, SMS_MENU_NEW);
                 }
                 break;
@@ -8176,13 +8150,17 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                                     state.settings.fileRx, 2);
                             break;
                         case R_SHARE_SPARE:
-                            if(msg.keys & (KEY_UP | KNOB_RIGHT))
-                                _ui_settingsListChange(SETTING_SHARE_SPARE,
-                                                       true);
-                            else if(msg.keys & (KEY_DOWN | KNOB_LEFT))
-                                _ui_settingsListChange(SETTING_SHARE_SPARE,
-                                                       false);
+                        case R_FILE_RETRY: {
+                            const uint16_t id =
+                                (item == R_FILE_RETRY) ? SETTING_FILE_RETRY :
+                                                         SETTING_SHARE_SPARE;
+
+                            if (msg.keys & (KEY_UP | KNOB_RIGHT))
+                                _ui_settingsListChange(id, true);
+                            else if (msg.keys & (KEY_DOWN | KNOB_LEFT))
+                                _ui_settingsListChange(id, false);
                             break;
+                        }
 #endif
 #ifdef CONFIG_TX_IN_MENUS
                         case R_TX_IN_MENUS:
@@ -9226,6 +9204,16 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             state.settings.batteryWarn ^= 1;
                             break;
 #endif
+#ifdef CONFIG_VOLUME_GAIN
+                        case A_VOLUME_FINE:
+                        case A_VOLUME_RANGE:
+                        case A_VOLUME_LOW:
+                            _ui_settingsListChange(
+                                (ui_state.menu_selected - A_VOLUME_FINE)
+                                    + SETTING_VOLUME_FINE,
+                                false);
+                            break;
+#endif
                         default:
                             state.ui_screen = SETTINGS_ACCESSIBILITY;
                     }
@@ -9265,6 +9253,16 @@ static void _ui_updateFSMStep(bool *sync_rtx)
 #ifdef CONFIG_BATTERY_WARN
                         case A_BATTERY_WARN:
                             state.settings.batteryWarn ^= 1;
+                            break;
+#endif
+#ifdef CONFIG_VOLUME_GAIN
+                        case A_VOLUME_FINE:
+                        case A_VOLUME_RANGE:
+                        case A_VOLUME_LOW:
+                            _ui_settingsListChange(
+                                (ui_state.menu_selected - A_VOLUME_FINE)
+                                    + SETTING_VOLUME_FINE,
+                                true);
                             break;
 #endif
                         default:

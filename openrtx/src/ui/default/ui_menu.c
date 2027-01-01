@@ -394,7 +394,7 @@ static void printMenuText(const point_t pos, const textAlign_t align,
                           const color_t color, const uint16_t maxWidth,
                           const char *text)
 {
-    char buf[MAX_ENTRY_LEN];
+    char buf[2 * MAX_ENTRY_LEN];
     size_t len = gfx_fitText(layout.menu_font, text, maxWidth);
     const bool cut = text[len] != '\0';
 
@@ -1110,6 +1110,8 @@ int _ui_getRadioValueName(char *buf, uint8_t max_len, uint8_t index)
             return 0;
         case R_SHARE_SPARE:
             return _ui_settingsListValue(buf, max_len, SETTING_SHARE_SPARE);
+        case R_FILE_RETRY:
+            return _ui_settingsListValue(buf, max_len, SETTING_FILE_RETRY);
 #endif
 #ifdef CONFIG_TX_IN_MENUS
         case R_TX_IN_MENUS:
@@ -1604,6 +1606,12 @@ static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t row)
         case SMS_MENU_SOUND:
             name = "Sound";
             break;
+        case SMS_MENU_MODES:
+            name = "Mode list"; // Likewise
+            break;
+        case SMS_MENU_ROWS:
+            name = "Inbox rows"; // Likewise
+            break;
 #ifdef CONFIG_MSG_CRYPT
         case SMS_MENU_PRIVATE:
             name = "Private text";
@@ -1711,6 +1719,12 @@ static int _ui_getSmsMenuValue(char *buf, uint8_t max_len, uint8_t row)
         case SMS_MENU_SOUND:
             _ui_settingsListValue(buf, max_len, SETTING_MSG_SOUND);
             break;
+        case SMS_MENU_MODES:
+            _ui_settingsListValue(buf, max_len, SETTING_MSG_MODES);
+            break;
+        case SMS_MENU_ROWS:
+            _ui_settingsListValue(buf, max_len, SETTING_MSG_ROWS);
+            break;
 #ifdef CONFIG_MSG_CRYPT
         case SMS_MENU_PRIVATE:
             sniprintf(buf, max_len, "%s", _ui_onOff(state.settings.msgEncrypt));
@@ -1736,18 +1750,25 @@ void _ui_drawSmsMenu(ui_state_t *ui_state)
 
 static int _ui_getSmsTransportItem(char *buf, uint8_t max_len, uint8_t index)
 {
-    if (index >= sms_transports_num)
+    if (index >= _ui_msgModesCount(smsMenuState))
         return -1;
 
-    sniprintf(buf, max_len, "%s", _ui_msgTransportName(sms_transports[index]));
+    const uint8_t mode = _ui_msgModesItem(smsMenuState, index);
+    sniprintf(buf, max_len, "%s",
+              (mode == MSG_MODE_MORE) ? "More modes" :
+                                        _ui_msgTransportName(mode));
     return 0;
 }
 
 void _ui_drawSmsTransport(ui_state_t *ui_state)
 {
+    const bool more = ui_state->msg_modes == MSG_MODES_MORE;
+
     gfx_clearScreen();
     gfx_print(layout.top_pos, layout.top_font, TEXT_ALIGN_CENTER,
-              theme_color(THEME_TEXT), "%s", currentLanguage->msgNew);
+              theme_color(THEME_TEXT), "%s",
+              more ? "More modes" : currentLanguage->msgNew);
+    smsMenuState = ui_state;
     _ui_drawMenuList(ui_state->menu_selected, _ui_getSmsTransportItem);
 }
 
@@ -1919,6 +1940,51 @@ static void _ui_smsInboxItem(ui_state_t *ui_state,
               failed ? mark : entry->text);
 }
 
+/*
+ * A message in the inbox: on one line, or who and when and the text below.
+ */
+static void _ui_drawSmsInboxRow(ui_state_t *ui_state,
+                                const struct sms_history_entry *entry,
+                                point_t pos, const uint8_t lines,
+                                const bool selected)
+{
+    char buf[MAX_ENTRY_LEN + SMS_HISTORY_TEXT_SIZE];
+    color_t textColor = theme_color(THEME_TEXT);
+    color_t color = (lines == 1U) ? textColor : theme_color(THEME_ACCENT);
+
+    _ui_smsInboxItem(ui_state, entry, buf, sizeof(buf));
+    if (selected) {
+        point_t rect = { 0, pos.y - layout.menu_h + 3 };
+        gfx_drawRect(rect, CONFIG_SCREEN_WIDTH, lines * layout.menu_h,
+                     theme_color(THEME_HIGHLIGHT), true);
+        color = theme_color(THEME_BACKGROUND);
+        textColor = color;
+        announceMenuItemIfNeeded(buf, NULL, false);
+    }
+
+    if (lines == 1U) {
+        printMenuText(pos, TEXT_ALIGN_LEFT, color, _ui_lineWidth(), buf);
+        return;
+    }
+
+    // The same row, broken after the name
+    char *text = strstr(buf, ": ");
+    if (text != NULL) {
+        *text = '\0';
+        text += 2;
+    }
+
+    char when[8];
+    _ui_msgTimeShort(entry, when, sizeof(when));
+    const uint16_t room = gfx_getTextWidth(layout.menu_font, when)
+                        + gfx_getTextWidth(layout.menu_font, "  ");
+    printMenuText(pos, TEXT_ALIGN_LEFT, color, _ui_lineWidth() - room, buf);
+    printMenuText(pos, TEXT_ALIGN_RIGHT, color, _ui_lineWidth(), when);
+    pos.y += layout.menu_h;
+    printMenuText(pos, TEXT_ALIGN_LEFT, textColor, _ui_lineWidth(),
+                  (text != NULL) ? text : "");
+}
+
 void _ui_drawSmsInbox(ui_state_t *ui_state)
 {
     gfx_clearScreen();
@@ -1938,23 +2004,15 @@ void _ui_drawSmsInbox(ui_state_t *ui_state)
                     ui_state->sms_inbox_total);
 
     // The rows loaded, as _ui_drawMenuList() draws them
+    const uint8_t lines = _ui_msgInboxLines();
     point_t pos = layout.line1_pos;
     for (uint8_t i = 0; i < ui_state->sms_history_count; i++) {
-        char buf[MAX_ENTRY_LEN + SMS_HISTORY_TEXT_SIZE];
-        color_t color = theme_color(THEME_TEXT);
+        const bool selected =
+            (ui_state->sms_inbox_first + i) == ui_state->sms_inbox_selected;
 
-        _ui_smsInboxItem(ui_state, &ui_state->sms_history[i], buf,
-                         sizeof(buf));
-        if ((ui_state->sms_inbox_first + i) == ui_state->sms_inbox_selected) {
-            point_t rect = { 0, pos.y - layout.menu_h + 3 };
-            gfx_drawRect(rect, CONFIG_SCREEN_WIDTH, layout.menu_h,
-                         theme_color(THEME_HIGHLIGHT), true);
-            color = theme_color(THEME_BACKGROUND);
-            announceMenuItemIfNeeded(buf, NULL, false);
-        }
-
-        printMenuText(pos, TEXT_ALIGN_LEFT, color, _ui_lineWidth(), buf);
-        pos.y += layout.menu_h;
+        _ui_drawSmsInboxRow(ui_state, &ui_state->sms_history[i], pos, lines,
+                            selected);
+        pos.y += lines * layout.menu_h;
     }
 }
 
@@ -2539,6 +2597,14 @@ int _ui_getAccessibilityValueName(char *buf, uint8_t max_len, uint8_t index)
 #ifdef CONFIG_CHANNEL_TOOLS
         case A_CHANNEL_DIGITS:
             return _ui_settingsListValue(buf, max_len, SETTING_CHANNEL_DIGITS);
+#endif
+#ifdef CONFIG_VOLUME_GAIN
+        case A_VOLUME_FINE:
+        case A_VOLUME_RANGE:
+        case A_VOLUME_LOW:
+            return _ui_settingsListValue(buf, max_len,
+                                         (index - A_VOLUME_FINE)
+                                             + SETTING_VOLUME_FINE);
 #endif
         case A_VOLUME_LOCK:
             if (last_state.settings.volumeLock == 0)
