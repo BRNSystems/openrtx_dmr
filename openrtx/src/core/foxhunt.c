@@ -13,6 +13,9 @@ struct pitchRange {
     uint16_t high; ///< Pitch at the top level and above, Hz.
 };
 
+#define EAR_SPAN_MIN 6.0f ///< The range shows at least so many dB.
+#define EAR_LEAK 0.004f   ///< Either end closes in by this part, per tone.
+
 /*
  * Ranges the speaker reproduces; the default spans two octaves.
  */
@@ -113,6 +116,53 @@ uint16_t foxhunt_pitch(const rssi_t level, const rssi_t squelch,
     const int32_t rise = ((high - low) * above + (span / 2)) / span;
 
     return (uint16_t)(low + rise);
+}
+
+void foxhunt_earAdd(struct foxhuntEar *ear, const rssi_t level)
+{
+    if (ear->count < UINT16_MAX) {
+        ear->sum += level;
+        ear->count++;
+    }
+}
+
+uint16_t foxhunt_earPitch(struct foxhuntEar *ear, const rssi_t squelch,
+                          const uint8_t range)
+{
+    uint16_t low;
+    uint16_t high;
+
+    if (ear->count == 0)
+        return 0;
+
+    const float level = (float)ear->sum / (float)ear->count;
+    ear->sum = 0;
+    ear->count = 0;
+    // A pause of the transmitter is no direction: the range stays
+    if (level < (float)squelch)
+        return 0;
+
+    if (!ear->running) {
+        ear->low = level - (EAR_SPAN_MIN / 2.0f);
+        ear->high = level + (EAR_SPAN_MIN / 2.0f);
+        ear->running = true;
+    }
+
+    // They close in slowly, to fit the range to what comes now
+    const float span = ear->high - ear->low;
+    if (span > EAR_SPAN_MIN) {
+        ear->low += EAR_LEAK * span;
+        ear->high -= EAR_LEAK * span;
+    }
+    if (level < ear->low)
+        ear->low = level;
+    if (level > ear->high)
+        ear->high = level;
+
+    foxhunt_pitchRange(range, &low, &high);
+    return (uint16_t)((float)low
+                      + (((float)(high - low) * (level - ear->low))
+                         / (ear->high - ear->low)));
 }
 
 void foxhunt_reset(struct foxhunt *fox)

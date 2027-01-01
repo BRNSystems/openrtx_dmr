@@ -386,6 +386,7 @@ const settings_t default_settings =
     .dstarText = "",                    // No message
     .marineRx = 0,                      // No calls of the marine band
     .pagerRx = 0,                       // POCSAG and FLEX
+    .foxEar = false,                    // Fox hunt beeps by the whole range
     .satPicture = SAT_PICTURE_2K,       // Few gaps in pictures from space
     .aprs4800 = false,                  // Packet at 1200 baud
     .pocsagCopies = POCSAG_COPIES_2M,   // One entry for repeated pages

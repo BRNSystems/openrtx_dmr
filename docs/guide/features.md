@@ -239,6 +239,7 @@ More in [Scan, dual watch, scope, fox hunt](receive-tools.md).
 | Band scope | signals around a frequency, waterfall | Menu > Scope, `rtxctl scope` | **On the radio** |
 | Auto listen | the scope stops at a signal | Settings > Scope & Fox > Auto listen | **Tests only** |
 | Fox hunt | beep and level while you search | Menu > Fox hunt, `rtxctl fox` | **Tests only** |
+| Fox hunt: direction by ear | a steady tone that follows small changes as you turn | Fox hunt, `2` | **Tests only** |
 | Fox hunt: history | graph of the level over 1 to 60 min, log file | Fox hunt, `*` | **Tests only** |
 
 ## Networking and services

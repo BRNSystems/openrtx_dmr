@@ -575,7 +575,8 @@ typedef struct
             autoTxHour     : 3,          // enum autoTxHour
             aprs4800       : 1;          // Packet at 4800 baud, IL2P
     uint8_t satPicture     : 2,          // enum satPicture, sat_track.h
-            _reservedSp1   : 6;
+            foxEar         : 1,          // Fox hunt: a tone to turn by
+            _reservedSp1   : 5;
 }
 __attribute__((packed)) settings_t;
 

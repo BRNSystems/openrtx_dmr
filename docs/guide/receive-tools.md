@@ -92,6 +92,7 @@ higher as the signal gets stronger.
 |---|---|
 | Enter or 0 | start again from the present level |
 | `#` | beep on or off |
+| 2 | tone for finding a direction on or off |
 | 1, 3 | lower or higher range of the beep |
 | `*` | graph of the level, and back |
 | Esc | back |
@@ -99,6 +100,12 @@ higher as the signal gets stronger.
 The beep, its volume and the level of the highest tone are in **Settings > Scope
 & Fox**. Close to the transmitter use a weaker antenna or your body as a shield:
 the meter has an upper end.
+
+**Finding a direction:** press 2. The beeps become a tone without pauses that
+uses its whole range for the weakest and strongest signal of the last seconds.
+Turn slowly once around with a directional antenna: the highest tone is the
+direction. Without one hold the radio at your chest: the lowest tone is when your
+back is to the transmitter. Press 0 after you have walked on.
 
 The graph shows the last 1, 5, 15 or 60 minutes (**Fox history**). It is empty again
 when you leave Fox hunt. **Fox log: On** writes time, frequency, level and position

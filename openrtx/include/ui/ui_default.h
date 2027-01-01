@@ -404,6 +404,9 @@ enum scopeSettingsItems {
     SC_FOX_TOP,
     SC_FOX_PERIOD,
 #endif
+#ifdef CONFIG_FOX_EAR
+    SC_FOX_EAR,
+#endif
 #ifdef CONFIG_FOX_HISTORY
     SC_FOX_HISTORY,
     SC_FOX_LOG,

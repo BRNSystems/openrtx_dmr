@@ -493,6 +493,7 @@ enum settingId {
     SETTING_POCSAG_COPIES,
     SETTING_APRS_4800,
     SETTING_SAT_PICTURE,
+    SETTING_FOX_EAR,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

@@ -1931,6 +1931,13 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
         H("Settings > Security > Signals count",
           "A signal received keeps the radio on too, as a key does.",
           OFF_ON),
+    [SETTING_FOX_EAR] =
+        H(SF "Fox direction",
+          "On: a tone without pauses in place of the beeps, for turning with "
+          "an antenna. It uses the whole pitch range for the strongest and "
+          "the weakest signal of the last seconds, so small changes are heard "
+          "too. 2 on the fox hunt screen switches it.",
+          OFF_ON),
     [SETTING_FOX_HISTORY] =
         H(SF "Fox history",
           "Time the history of the level shows; * on the fox hunt screen "

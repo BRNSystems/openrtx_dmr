@@ -44,6 +44,20 @@ struct foxhunt {
     bool hasMaxPos;     ///< maxLat and maxLon hold the position of max.
 };
 
+#define FOXHUNT_EAR_MS 125 ///< From one foxhunt_earPitch() to the next.
+
+/**
+ * The levels of the last seconds, for a tone that follows small changes:
+ * turning with a directional antenna, or with the radio at the body.
+ */
+struct foxhuntEar {
+    float low;      ///< Weakest level lately, dBm; it rises slowly.
+    float high;     ///< Strongest level lately, dBm; it falls slowly.
+    int32_t sum;    ///< Of the levels since the last tone.
+    uint16_t count; ///< Number of them.
+    bool running;   ///< low and high are valid.
+};
+
 /**
  * Number of pitch ranges foxhunt_pitch() knows.
  *
@@ -121,6 +135,26 @@ uint8_t foxhunt_volume(const uint8_t index);
  */
 uint16_t foxhunt_pitch(const rssi_t level, const rssi_t squelch,
                        const rssi_t top, const uint8_t range);
+
+/**
+ * Add a level, as often as there is one.
+ *
+ * @param level: signal level, dBm.
+ */
+void foxhunt_earAdd(struct foxhuntEar *ear, const rssi_t level);
+
+/**
+ * Pitch for the mean of the levels since the last call, to be made every
+ * FOXHUNT_EAR_MS: the low end of the range for the weakest level of the last
+ * seconds, the high end for the strongest one.
+ *
+ * @param ear: all zero before the first call.
+ * @param squelch: squelch level, dBm.
+ * @param range: pitch range index.
+ * @return pitch in Hz, or 0 below the squelch: no tone.
+ */
+uint16_t foxhunt_earPitch(struct foxhuntEar *ear, const rssi_t squelch,
+                          const uint8_t range);
 
 /**
  * Forget the maximum and its position.

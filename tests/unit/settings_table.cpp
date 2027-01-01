@@ -450,6 +450,7 @@ static const char *const NAMES[] = {
     "pocsag_copies",
     "aprs_4800",
     "sat_picture",
+    "fox_ear",
 };
 
 static bool isNumber(const struct settingInfo *info)

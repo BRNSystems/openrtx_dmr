@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 385 settings in use.
+There are 386 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -398,6 +398,7 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Fox period | `fox_period` | fox | 0 = 600 ms<br>1 = 300 ms<br>2 = 1000 ms<br>3 = 1500 ms | 0 = 600 ms | Time between beeps. |
 | Peaks | `scope_peaks_off` | scope | 0 = Shown<br>1 = Off | 0 = Shown | Peak hold markers on the scope bars; Peak fall sets how they drop. |
 | Auto listen | `scope_capture` | scope | 0 = Off<br>1 = 10 dB<br>2 = 15 dB<br>3 = 20 dB | 0 = Off | The scope stops and listens on a signal this far above the noise, and moves on after the scan hang time. |
+| Fox direction | `fox_ear` | fox | 0 = Off<br>1 = On | 0 = Off | On: a tone without pauses in place of the beeps, for turning with an antenna. It uses the whole pitch range for the strongest and the weakest signal of the last seconds, so small changes are heard too. 2 on the fox hunt screen switches it. |
 | Fox history | `fox_history` | fox | 0 = 1 min<br>1 = 5 min<br>2 = 15 min<br>3 = 60 min | 1 = 5 min | Time the history of the level shows; \* on the fox hunt screen opens it. A change starts it again. |
 | Fox log | `fox_log` | fox | 0 = Off<br>1 = On | 0 = Off | During a fox hunt a line per second in /log/foxhunt.csv: time, frequency, level and, with a GPS fix, the position. |
 

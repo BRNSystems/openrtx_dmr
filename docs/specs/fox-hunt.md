@@ -23,8 +23,21 @@ strong signals; an attenuator note goes in the user doc.
 ## Edge cases
 No GPS; signal above full scale; beep during voice prompts (skip).
 
+## Direction by ear
+`fox_ear` (Settings > Scope & Fox > Fox direction, key 2 on the screen, off by
+default). The beeps spread some 80 dB over two octaves: a dB is 15 Hz, too
+little to find the direction of an antenna, or the shadow of the body, by
+turning. With it there is a tone without pauses, 8 pitches a second, each from
+the mean level since the last one. The pitch range is spread over the weakest
+and the strongest level of the last seconds, at least 6 dB: the range closes in to
+half within some 11 s and gives way to any level outside. Below the squelch there is
+silence, and the range stays. Enter or 0 starts the range again.
+
+The radio has no antenna of its own that tells a direction: it needs a
+directional one, or the body as a shield.
+
 ## Tests
-Host: pitch mapping. Radio: walk test.
+Host: pitch mapping, the range of the direction tone. Radio: walk test.
 
 ## Isolation
 `CONFIG_FOX_HUNT`; `ui_foxhunt.c`.
