@@ -947,6 +947,7 @@ mduv3x0_src = ['platform/drivers/CPS/cps_io_native_MDUV3x0.c',
                'openrtx/src/protocols/data/dmr_alias.c',
                'openrtx/src/protocols/data/dmr_gps_info.c',
                'openrtx/src/protocols/data/dmr_signal.c',
+               'openrtx/src/protocols/data/dmr_colorcode.c',
                'openrtx/src/core/hostlink.c',
                'openrtx/src/core/hostlink_nvm.c',
                'openrtx/src/core/hostlink_scope.c',
@@ -3111,6 +3112,11 @@ dmr_alias_test = executable('dmr_alias_test',
                                                        'tests/unit/dmr_alias.cpp'],
                             kwargs  : unit_test_opts)
 
+dmr_colorcode_test = executable('dmr_colorcode_test',
+                                sources : unit_test_src + ['openrtx/src/protocols/data/dmr_colorcode.c',
+                                                           'tests/unit/dmr_colorcode.cpp'],
+                                kwargs  : unit_test_opts)
+
 dmr_signal_test = executable('dmr_signal_test',
                              sources : unit_test_src + ['openrtx/src/protocols/data/dmr_signal.c',
                                                         'tests/unit/dmr_signal.cpp'],
@@ -3416,6 +3422,7 @@ test('D-STAR Test',          dstar_test)
 test('DMR LRRP Test',        dmr_lrrp_test)
 test('DMR Alias Test',       dmr_alias_test)
 test('DMR position in voice', dmr_gps_info_test)
+test('DMR Colour Code Test', dmr_colorcode_test)
 test('DMR Signal Test',      dmr_signal_test)
 test('Host Link Frame Test', hostlink_frame_test)
 test('Host Link NVM Test', hostlink_nvm_test)

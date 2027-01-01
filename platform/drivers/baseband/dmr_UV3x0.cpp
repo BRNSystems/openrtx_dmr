@@ -28,6 +28,7 @@
  */
 
 #include "interfaces/dmr.h"
+#include "protocols/data/dmr_colorcode.h"
 #include "core/memory_profiling.h"
 #include "interfaces/delays.h"
 #include "peripherals/gpio.h"
@@ -365,7 +366,7 @@ static uint8_t aliasRing[ALIAS_RING_LCS][DMR_LC_ALIAS_BYTES]; ///< As above.
 static uint8_t aliasRd;
 static uint8_t aliasCount;
 static uint8_t lastAliasLc[DMR_LC_ALIAS_BYTES];
-static uint8_t seenColorCode; ///< Last colour code heard in two good bursts.
+static uint8_t seenColorCode; ///< Last colour code heard in good bursts.
 static uint32_t seenTick;     ///< getTick() of that, 0 if none yet.
 
 /* Flags written by the rtx thread, read by the driver thread */
@@ -397,7 +398,8 @@ static bool rxData;           ///< The last good burst was one of data.
 static bool rxRepeater;
 static uint8_t rxColorCode;
 static uint8_t chipColorCode; ///< Colour code the chip is set to.
-static uint8_t lastRxColorCode;
+static struct dmrColorCodes followedCodes; ///< To follow, of all bursts.
+static struct dmrColorCodes goodCodes;     ///< To show, of good bursts.
 static bool ccHold;           ///< Any colour code: keep the current one.
 static uint32_t ccIdleSince;
 static int heardSlot = -1;    ///< Timeslot of the call, with anySlot.
@@ -1088,19 +1090,15 @@ static void handleDataBurst(const int dataType)
 }
 
 /*
- * The colour code of the signals heard, for the colour code finder: one
- * seen in two good bursts in a row, whatever the channel's.
+ * The colour code of the signals heard, for the colour code finder, whatever
+ * the channel's.
  */
 static void noteSeenColorCode(const uint8_t cc)
 {
-    static uint8_t previous = 0xFF;
-
-    if (cc == previous) {
+    if (dmrColorCode_heard(&goodCodes, cc)) {
         seenColorCode = cc;
         seenTick = getTick() | 1; // Never 0, which is "none yet"
     }
-
-    previous = cc;
 }
 
 static void handleReceivedData()
@@ -1197,18 +1195,16 @@ static void handleReceivedData()
 }
 
 /*
- * Any colour code: while no call holds it, follow a colour code seen twice
- * in a row.
+ * Any colour code: while no call holds it, follow the one on the channel.
  */
 static void followColorCode()
 {
     if ((cfg.ccAny == false) || ccHold)
         return;
 
-    if ((rxColorCode == lastRxColorCode) && (rxColorCode != chipColorCode))
+    if (dmrColorCode_heard(&followedCodes, rxColorCode)
+        && (rxColorCode != chipColorCode))
         setChipColorCode(rxColorCode);
-
-    lastRxColorCode = rxColorCode;
 }
 
 static void handleSystemInterrupt()
@@ -1671,7 +1667,7 @@ static void ccHoldTick(const uint32_t now)
         ccIdleSince = now;
     } else if (ccHold && ((now - ccIdleSince) >= CC_HOLD_MS)) {
         ccHold = false;
-        lastRxColorCode = 0xFF;
+        dmrColorCode_reset(&followedCodes);
     }
 }
 
@@ -1999,7 +1995,8 @@ static void resetState()
     seenTick = 0;
     ccHold = true;
     ccIdleSince = getTick();
-    lastRxColorCode = 0xFF;
+    dmrColorCode_reset(&followedCodes);
+    dmrColorCode_reset(&goodCodes);
     lastIrqTick = getTick();
 
 #ifdef ENABLE_STDIO
