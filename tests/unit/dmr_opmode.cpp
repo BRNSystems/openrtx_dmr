@@ -33,6 +33,7 @@
 #include "interfaces/platform.h"
 #include "interfaces/radio.h"
 #include "protocols/data/dmr_arq.h"
+#include "protocols/data/dmr_signal.h"
 #include "protocols/data/dmr_sms.h"
 #include "protocols/data/dmr_udp.h"
 #include "protocols/data/sms_history.h"
@@ -163,8 +164,12 @@ int dmr_wake()
     wakes++;
     return 0;
 }
-int dmr_sendCsbk(const uint8_t *)
+static std::vector<struct dmrSignal> signals; ///< Single CSBKs sent.
+int dmr_sendCsbk(const uint8_t *csbk)
 {
+    struct dmrSignal sig;
+    if (dmrSignal_decode(csbk, &sig))
+        signals.push_back(sig);
     return 0;
 }
 using EmbeddedLc = std::array<uint8_t, DMR_LC_ALIAS_BYTES>;
@@ -417,6 +422,7 @@ struct Radio {
         repeaterSilent = false;
         rxBlocks.clear();
         sent.clear();
+        signals.clear();
         hostPending = false;
         hostResults.clear();
         hostReceived.clear();
@@ -460,6 +466,18 @@ struct Radio {
                 rxBlocks.push_back(block);
             run(BURST_MS);
         }
+    }
+
+    void hearSignal(const enum dmrSignalKind kind)
+    {
+        const struct dmrSignal sig = { PEER_ID, OWN_ID, kind, 0x10, false };
+        struct dmrDataBlock block = {};
+
+        block.type = DMR_DATA_CSBK;
+        block.crcOk = true;
+        REQUIRE(dmrSignal_encode(&sig, block.data) == 0);
+        rxBlocks.push_back(block);
+        run(BURST_MS);
     }
 
     void hearResponse(const uint8_t kind, const uint8_t status,
@@ -1465,6 +1483,54 @@ TEST_CASE("DMR mode sends no voice where the radio tuned by itself",
     radio.run(1000);
     REQUIRE(callsStarted == 1);
     ptt = false;
+}
+
+TEST_CASE("DMR mode repeats a radio check until it is answered",
+          "[dmr][opmode][signal]")
+{
+    Radio radio;
+    radio.run(100);
+    radio.status.dmrPrivate = 1;
+    radio.status.dmrDstId = PEER_ID;
+    radio.status.smsTxRequest = SMS_TX_REQUEST_DMR_RADIO_CHECK;
+
+    SECTION("no answer")
+    {
+        radio.run(10000);
+        REQUIRE(signals.size() == 3);
+        REQUIRE(signals[2].kind == DMR_SIGNAL_RADIO_CHECK);
+    }
+
+    SECTION("answered")
+    {
+        radio.run(200);
+        REQUIRE(signals.size() == 1);
+
+        // The answer keeps the order of the request: checker, checked
+        struct dmrSignal answer = { OWN_ID, PEER_ID, DMR_SIGNAL_RADIO_CHECK_ACK,
+                                    0x10, false };
+        struct dmrDataBlock block = {};
+        block.type = DMR_DATA_CSBK;
+        block.crcOk = true;
+        REQUIRE(dmrSignal_encode(&answer, block.data) == 0);
+        rxBlocks.push_back(block);
+        radio.run(10000);
+        REQUIRE(signals.size() == 1);
+    }
+}
+
+TEST_CASE("DMR mode shows an alarm after a radio check of the same radio",
+          "[dmr][opmode][signal]")
+{
+    Radio radio;
+    radio.run(100);
+
+    const uint32_t before = radio.status.smsRxGeneration;
+    radio.hearSignal(DMR_SIGNAL_RADIO_CHECK);
+    radio.hearSignal(DMR_SIGNAL_RADIO_CHECK);
+    REQUIRE(radio.status.smsRxGeneration == before + 1);
+    radio.hearSignal(DMR_SIGNAL_EMERGENCY_ALARM);
+    REQUIRE(radio.status.smsRxGeneration == before + 2);
 }
 
 TEST_CASE("DMR mode sends where the settings of TX let it",
