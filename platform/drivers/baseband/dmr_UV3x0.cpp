@@ -1135,11 +1135,15 @@ static void handleReceivedData()
 
     /*
      * Only traffic in our timeslot keeps a reception going: on a repeater the
-     * other slot, and idle bursts in the hang time, do not.
+     * other slot, and idle bursts in the hang time, do not. Nor do bad bursts
+     * while idle: the chip also locks on interference, and is deaf to a real
+     * signal until it searches for the sync again.
      */
     bool ourSlot = (rxRepeater == false) || timeslotOk();
     bool idle = (syncClass == SYNC_CLASS_DATA) && (dataType == DATA_TYPE_IDLE);
-    if (ourSlot && (idle == false))
+    bool good = rxCrcOk && (privacy == false) && colorCodeOk();
+    bool falseLock = (slotState == IDLE) && (good == false);
+    if (ourSlot && (idle == false) && (falseLock == false))
         tickCount = 0;
 
     if (slotState == WAKE_3) {
