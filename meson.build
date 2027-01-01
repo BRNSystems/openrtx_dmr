@@ -3311,7 +3311,7 @@ test('Reed-Solomon Test', reed_solomon_test)
 test('FX.25 and IL2P Test', aprs_fec_test)
 test('Radiosonde RS41 Test', rs41_test)
 test('Marine DSC and ATIS Test', dsc_test)
-test('406 MHz Beacon Test', beacon406_test)
+test('406 MHz Beacon Test', beacon406_test, timeout : 120) # ~27 s
 test('Radiosonde DFM Test', dfm_test)
 test('FLEX Pager Test', flex_test)
 test('Radiosonde list Test', sonde_rx_test)
