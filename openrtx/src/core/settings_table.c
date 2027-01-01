@@ -606,6 +606,7 @@ static const struct settingInfo table[SETTING_COUNT] = {
     [SETTING_MSG_MODES] = NUM("msg_modes", 0, 1),
     [SETTING_MSG_ROWS] = NUM("msg_rows", 0, 1),
     [SETTING_FILE_RETRY] = NUM("file_retry", 0, FILE_RETRY_NUM - 1),
+    [SETTING_REC_YSF] = FLAG("rec_ysf"),
 };
 // clang-format on
 
@@ -1062,6 +1063,7 @@ static const struct settingField fields[SETTING_COUNT] = {
     [SETTING_MSG_MODES] = BITS(msgAllModes),
     [SETTING_MSG_ROWS] = BITS(msgOneLine),
     [SETTING_FILE_RETRY] = BITS(fileRetry),
+    [SETTING_REC_YSF] = BITS(recYsf),
 };
 // clang-format on
 

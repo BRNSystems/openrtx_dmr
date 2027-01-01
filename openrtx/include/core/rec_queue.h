@@ -33,7 +33,7 @@ extern "C" {
 struct recCall {
     uint32_t srcId;                   ///< DMR source ID, 0 otherwise.
     uint32_t dstId;                   ///< DMR destination ID, 0 otherwise.
-    char callsign[REC_CALLSIGN_SIZE]; ///< M17 source, NUL padded.
+    char callsign[REC_CALLSIGN_SIZE]; ///< M17, YSF source, NUL padded.
     uint8_t mode;                     ///< enum opmode, 0 for a memo.
     uint8_t flags;                    ///< enum recFlag.
     uint8_t format;                   ///< enum recFormat.

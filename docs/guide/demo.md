@@ -373,6 +373,7 @@ Of 204 features 83 can be shown alone, 110 with a second station, 11 have no dem
 | Channel by number | Alone | type a number on the screen of the channels; needs channels |
 | Find by name | Alone | `0` in the channel list, type a part of a name |
 | Recorder | Alone | `demo-record`, or play `demo_tones.wav` with `#` |
+| Record System Fusion | Second | a YSF channel, Enter in the recorder, a call of another Fusion radio in DN |
 | Auto record | Second | any FM radio: each over is a file |
 | Send a recording | Second | any FM radio: hears `demo_tones.wav` with 5 in the recorder |
 | Record your own FM | Second | any FM radio, to hear how you sound |

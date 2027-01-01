@@ -493,6 +493,7 @@ enum settingId {
     SETTING_MSG_MODES,
     SETTING_MSG_ROWS,
     SETTING_FILE_RETRY,
+    SETTING_REC_YSF,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

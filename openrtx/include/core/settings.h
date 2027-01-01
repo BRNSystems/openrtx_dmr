@@ -300,7 +300,7 @@ typedef struct
             recM17         : 1,          // Auto record M17 overs
             recDmr         : 1,          // Auto record DMR and DMR2 overs
             recManualDir   : 2,          // enum recDir, manual recording
-            _reservedRc1   : 1;
+            recYsf         : 1;          // Auto record System Fusion overs
     uint8_t recFmFormat    : 2,          // enum recFormatChoice, FM
             recMemoFormat  : 2,          // enum recFormatChoice, mic memos
             recFmTx        : 1,          // FM TX through the MCU, recordable

@@ -454,6 +454,8 @@ static const char *modeName(const struct recHeader *hdr)
             return "dmr2";
         case OPMODE_NXDN:
             return "nxdn";
+        case OPMODE_YSF:
+            return "ysf";
         default:
             return "rec";
     }

@@ -174,6 +174,7 @@ const settings_t default_settings =
     .recFm = 1,                         // Auto record FM
     .recM17 = 1,                        // Auto record M17
     .recDmr = 1,                        // Auto record DMR
+    .recYsf = 1,                        // Auto record System Fusion
     .recManualDir = REC_DIR_BOTH,       // Manual recording takes RX and TX
     .recFmFormat = REC_CHOICE_CODEC2,   // FM recorded as Codec2
     .recMemoFormat = REC_CHOICE_WAV,    // Memos recorded as WAV

@@ -919,6 +919,8 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
                           "Off|On"),
     [SETTING_REC_DMR] = H(RC "Auto DMR",
                           "Auto record takes DMR and DMR2 overs.", "Off|On"),
+    [SETTING_REC_YSF] = H(RC "Auto YSF",
+                          "Auto record takes System Fusion overs.", "Off|On"),
     [SETTING_REC_MANUAL_DIR] = H(RC "Manual",
                                  "What a recording started on the "
                                  "Recorder screen takes from the radio.",

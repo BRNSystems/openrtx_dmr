@@ -21,6 +21,11 @@ format, the buffer and the thread are our own design on top of `core/fs.h`,
     per 20 ms (layout of `interfaces/dmr.h`, `DMR_VOICE_FRAME_BYTES`).
   - DMR2 (Codec2 in DMR frames): the Codec2 3200 bytes of each frame; the
     CRC byte of the DMR2 frame is not stored.
+  - System Fusion, V/D mode 2 (DN): its voice is the AMBE+2 of DMR, 9 bytes per
+    20 ms, five frames each 100 ms. The callsign in the header is the one known
+    at the first voice frame; an over joined late has none. The other Fusion
+    voice types are neither played nor recorded. There is no send in this mode:
+    a relay does not record overs there, and the file can be sent in DMR.
   - FM (raw audio): the received audio while the squelch is open, and with
     `rec_fmTx` the own FM transmission, in the format of `rec_fmFormat`.
   - Microphone memo (raw audio): the microphone, in the format of
@@ -105,7 +110,7 @@ format, the buffer and the thread are our own design on top of `core/fs.h`,
   - Transmitting, or a mode change, always ends playback first.
   - An AMBE+2 file does not play in DMR2 mode: there the DMR codec holds the
     Codec2 vocoder (ENOTSUP).
-- Not recorded: own FM TX without `rec_fmTx`, YSF (open), data and SMS
+- Not recorded: own FM TX without `rec_fmTx`, D-STAR, data and SMS
   frames.
 
 ## File format (version 1)
@@ -244,7 +249,7 @@ the DMR codec); the recorder borrows them:
 | Field | Values | Default |
 |---|---|---|
 | `rec_auto` | auto record: 0 off, 1 RX, 2 TX, 3 both | 0 |
-| `rec_fm`, `rec_m17`, `rec_dmr` | modes auto recorded (DMR covers DMR2) | on |
+| `rec_fm`, `rec_m17`, `rec_dmr`, `rec_ysf` | modes auto recorded (DMR covers DMR2) | on |
 | `rec_manualDir` | manual recording: 1 RX, 2 TX, 3 both | 3 |
 | `rec_fmFormat` | FM RX and TX: 0 Codec2, 1 AMBE+2, 2 WAV PCM, 3 WAV µ-law | 0 |
 | `rec_memoFormat` | microphone memos, the same choices | 2 |
@@ -310,6 +315,6 @@ sent whatever the event mask (a few per over).
 `ui/default/ui_recorder.c`; taps in `OpMode_M17`, `OpMode_DMR`, `rtx.cpp`.
 
 ## Open
-- YSF voice (AMBE+2 half rate frames) is not recorded.
+- D-STAR voice is not recorded; NXDN only by hand, not by auto record.
 - Digital modes are not transcoded to WAV: their recordings stay `.c2` or
   `.amb`; set the FM and memo formats to WAV for files a PC plays.

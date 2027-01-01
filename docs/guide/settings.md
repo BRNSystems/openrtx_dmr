@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 385 settings in use.
+There are 386 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -419,6 +419,7 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Auto FM | `rec_fm` | recorder | 0 = Off<br>1 = On | 1 = On | Auto record takes FM overs. |
 | Auto M17 | `rec_m17` | recorder | 0 = Off<br>1 = On | 1 = On | Auto record takes M17 overs. |
 | Auto DMR | `rec_dmr` | recorder | 0 = Off<br>1 = On | 1 = On | Auto record takes DMR and DMR2 overs. |
+| Auto YSF | `rec_ysf` | recorder | 0 = Off<br>1 = On | 1 = On | Auto record takes System Fusion overs. |
 | Manual | `rec_manual_dir` | recorder | 1 = RX<br>2 = TX<br>3 = Both | 3 = Both | What a recording started on the Recorder screen takes from the radio. |
 | FM format | `rec_fm_format` | recorder | 0 = Codec2<br>1 = AMBE+2<br>2 = WAV<br>3 = WAV ulaw | 0 = Codec2 | Format of FM recordings. M17 and DMR are always stored as received, never re-encoded. Codec2 can be sent in M17, AMBE+2 in DMR; WAV plays on a PC, in the WAV format setting. |
 | Mic format | `rec_memo_format` | recorder | 0 = Codec2<br>1 = AMBE+2<br>2 = WAV<br>3 = WAV ulaw | 2 = WAV | Format of microphone memos. Codec2 can be sent in M17, AMBE+2 in DMR; WAV plays on a PC, in the WAV format setting. |

@@ -23,7 +23,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 | 5 | send it over the air: Enter yes, Esc no |
 
 **Settings > Recorder > Auto record** makes a file for every over. It is off as
-delivered. **Auto FM, M17, DMR** choose the modes.
+delivered. **Auto FM, M17, DMR, YSF** choose the modes.
 
 ### Formats
 
@@ -43,7 +43,9 @@ delivered. **Auto FM, M17, DMR** choose the modes.
 - **Min free** stops a recording before the flash is full.
 - **Audio rate** 16 kHz helps only for files used on a PC. The receiver passes
   300 to 3000 Hz.
-- System Fusion and D-STAR are not recorded. NXDN is, as DMR.
+- System Fusion (DN) and NXDN are recorded as DMR is, NXDN only when you start it by
+  hand. **Auto YSF** leaves System Fusion out of the auto record. Wide Fusion voice
+  (VW) and D-STAR are not recorded.
 - **FM TX rec** also records your own FM overs. Your voice then takes another way
   to the transmitter, which was not measured. Off as delivered.
 

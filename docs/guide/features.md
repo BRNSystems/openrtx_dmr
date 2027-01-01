@@ -321,6 +321,7 @@ More in [Files on the radio](files.md) and [Recorder](recorder.md).
 | Find by name | channels, contacts, zones | `0` in the lists | **Tests only** |
 | Recorder | records calls or the microphone | Menu > Recorder, `rtxctl rec` | **On the radio** |
 | Auto record | a file for every over | Settings > Recorder > Auto record | **Tests only** |
+| Record System Fusion | overs received and sent, as AMBE+2 | Menu > Recorder, or Auto record | **Tests only** |
 | Send a recording | in FM, M17, DMR, DMR2 | Recorder, 5 | **Tests only** |
 | Record your own FM | through another way to the transmitter | Settings > Recorder > FM TX rec | **Tests only** |
 | File transfer | files up to 64 KB from radio to radio | Files > Send file, `rtxctl xfer-send` | **Tests only** |

@@ -80,7 +80,7 @@ struct recHeader {
     uint32_t srcId;                   ///< DMR source ID, 0 otherwise.
     uint32_t dstId;                   ///< DMR destination ID, 0 otherwise.
     struct recTime start;             ///< Start, local time.
-    char callsign[REC_CALLSIGN_SIZE]; ///< M17 source, NUL padded.
+    char callsign[REC_CALLSIGN_SIZE]; ///< M17, YSF source, NUL padded.
     uint32_t dataBytes;               ///< WAV data size, 0: to the end.
     uint32_t samples;                 ///< Valid ADPCM samples from fact.
     uint16_t headerSize;              ///< Bytes before the first frame.
