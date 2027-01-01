@@ -452,6 +452,7 @@ More in [GPS and tools](gps-and-tools.md), [More tools](more-tools.md) and
 | Texts and data in NXDN, trunking of NXDN and P25 | | **Not built** |
 | Own position in D-STAR | | **Not built** |
 | dPMR | not planned | **Not built** |
+| DMR repeater on one frequency | the radio cannot change from receiving to sending between two timeslots, [measured](../specs/dmr-sfr.md); the parrot repeater sends after the over | **Not built** |
 | MMDVM hotspot | the radio as a hotspot for a PC | **Not built** |
 | M17 and System Fusion without the modification | code is there but switched off and unproven | **Not built** |
 | Encrypted voice | study only | **Not built** |

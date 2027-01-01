@@ -278,7 +278,7 @@ qdmr protocol. The table is that of the survey.
 |---|---|---|---|
 | Frequency trim in Settings > Advanced (`REF_TRIM`) | yes | TCXO offset next to the calibration; DMR and 4FSK modes are sensitive to it; 0.5 KB | 18 |
 | Key assignment (`KEY_ASSIGN`) | yes | answers the open key question (section 3, Keys) for scan, A/B, scope; 2 KB | before 13 |
-| Single frequency (parrot) repeater (`SFR`) | yes | on top of the voice recorder: record an over, send it back; unattended TX: your approval and local rules; 2 KB | after 4 |
+| Single frequency (parrot) repeater (`SFR`) | yes | on top of the voice recorder: record an over, send it back; unattended TX: your approval and local rules; 2 KB. The one that repeats in the other DMR slot is not possible: [dmr-sfr.md](specs/dmr-sfr.md) | after 4 |
 | NXDN and its 15-bit scrambler (`NXDN`, `NXDN_SCRAMBLER`) | yes | section 1 row; AMBE+2 is here; scrambler is small | later |
 | CTCSS notch, DCS remover, equalizer for soft-modem RX (`AIR_RX_ADAPT`) | yes | makes the FM copy path usable for M17, YSF, NXDN on stock radios; 2 KB | with the FM copy driver |
 | Build hash and chips on About and the host link (`SUPPORT_INFO`) | yes | matches a radio to an image; < 0.5 KB | 18 |
