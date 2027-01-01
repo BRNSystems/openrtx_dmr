@@ -382,16 +382,25 @@ void rtx_stopTx()
  * longest wait is 10 s, and dual watch may be away for some time.
  */
 static constexpr uint32_t REQUEST_WAIT_MS = 30000;
-static uint32_t requestedAt; // Tick of the last request taken
+static uint32_t requestedAt; // Tick of the last request
+static uint8_t requestSeen;  // That request, until it is begun with
 
 static void dropOldRequest()
 {
+    // The modes make requests too: the mesh for its answers
+    if(rtxStatus.smsTxRequest != requestSeen)
+    {
+        requestSeen = rtxStatus.smsTxRequest;
+        requestedAt = (uint32_t) getTick();
+    }
+
     if((rtxStatus.smsTxRequest == SMS_TX_REQUEST_NONE)
        || (((uint32_t) getTick() - requestedAt) < REQUEST_WAIT_MS))
         return;
 
     trace_event("message %u dropped", rtxStatus.smsTxRequest);
     rtxStatus.smsTxRequest = SMS_TX_REQUEST_NONE;
+    requestSeen = SMS_TX_REQUEST_NONE;
     rtxStatus.smsTxGeneration++;
 }
 
