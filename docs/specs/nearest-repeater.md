@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
 # Nearest repeater
 
 The repeaters nearest to the GPS position, from a file made on a computer. GPS

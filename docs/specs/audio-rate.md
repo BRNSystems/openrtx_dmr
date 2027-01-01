@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: Copyright 2020-2026 OpenRTX Contributors
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
 # Audio rate
 
 Targets whose speaker is the HR_C6000 DAC (MD-UV3x0, DM-1701, CS7000,

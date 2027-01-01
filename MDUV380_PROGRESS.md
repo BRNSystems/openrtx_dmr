@@ -20,6 +20,9 @@ here. Branch: `mduv3x0p-features`, from `mduv3x0p` at `3482f4d8`.
   - The scripts for the USRP that were lost are back, in
     [scripts/usrp](scripts/usrp/README.md) (`play.sh`, `dmrdec.py`, `cmp2.py`,
     `spyplay.sh`, ...). Those for the pager board are not.
+  - New: a test network for IP over M17 without a radio, or with a USRP:
+    [m17-test-net.md](docs/specs/m17-test-net.md). Not tried yet with the USRP
+    and a real radio; that is the next step for it.
   - Only with the user's PCs: the radio, the USRP with its recordings, the
     reference projects and the session logs. Without them the DMR fault can
     only be studied in the code; plan 11c (P, Q, X) needs no radio.

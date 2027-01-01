@@ -31,7 +31,8 @@ repository. Start with "Resume here" in
   diverged.
 - **Not public:** the history holds files that must not be distributed. Keep
   the repositories private until
-  [MDUV380_LICENSING.md](../../MDUV380_LICENSING.md) is dealt with.
+  [MDUV380_LICENSING.md](../../MDUV380_LICENSING.md) is dealt with. The user
+  wants a public one later: `scripts/public_history.sh` makes the copy for it.
 - Session transcripts, codeplugs and settings read from the radio stay out of
   git. So do addresses of the user's network.
 

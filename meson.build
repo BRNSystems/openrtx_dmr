@@ -3344,6 +3344,25 @@ net_tap_tool = executable('net_tap_tool',
                           dependencies        : [sdl_dep, threads_dep, codec2_dep, littlefs_dep],
                           link_args           : linux_l_args + air_link_args)
 
+# Its modulator sends to an audio stream, as on the radios
+m17_air_core = []
+foreach src : unit_test_core_src
+  if src != 'openrtx/src/protocols/M17/Modulator.cpp'
+    m17_air_core += src
+  endif
+endforeach
+m17_net_tool = executable('m17_net_tool',
+                          sources             : ['openrtx/src/protocols/M17/Modulator.cpp',
+                                                 'tests/platform/AirLink.cpp',
+                                                 'tests/platform/m17_net_tool.cpp'],
+                          objects             : unit_test_core.extract_objects(m17_air_core),
+                          c_args              : linux_c_args,
+                          cpp_args            : linux_cpp_args + ['-DCONFIG_M17_TX_STREAM'],
+                          include_directories : m17_replay_inc,
+                          dependencies        : [sdl_dep, threads_dep, codec2_dep, littlefs_dep],
+                          link_args           : linux_l_args + ['-Wl,--wrap=file_source_audio_driver',
+                                                                '-Wl,--wrap=file_sink_audio_driver'])
+
 m17_replay_test_opts = unit_test_opts + {'include_directories' : m17_replay_inc,
                                          'cpp_args' : linux_cpp_args +
       ['-DREPLAY_ASSET_DIR="' + meson.project_source_root() / 'tests/unit/assets' + '"']}

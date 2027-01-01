@@ -41,6 +41,8 @@ path = [
     "subprojects/codec2.wrap",
     "subprojects/XPowersLib.wrap",
     "subprojects/littlefs.wrap",
+    "scripts/companion/test/settings.ini",
+    "scripts/size_baseline.json",
     "scripts/uf2families.json",
     "scripts/generate_symbols.py",
 ]
