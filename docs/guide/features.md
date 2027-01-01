@@ -23,7 +23,7 @@ the air.**
   They passed the automatic tests. Some of them may not work.
 - **Does not work yet**: a whole web page by radio, see
   [Limits](limits.md#what-does-not-work-yet).
-- **Not built**: the voice of P25, a hotspot mode and some smaller things. The
+- **Not built**: the voice of P25 and some smaller things. The
   list is [at the end](#not-built).
 
 ## How to read the tables
@@ -185,6 +185,7 @@ More in [Data modes](data-modes.md#aprs).
 | Digipeater | relays others | Settings > APRS > Digipeater | **On the air**: SDR, own call, WIDE1-1 and WIDE2-2 |
 | iGate, receive only | the PC passes what the radio hears on to APRS-IS; a dry run without server, callsign and passcode | `scripts/rtxctl_igate.py` | **Tests only** |
 | KISS | a modem for APRS programs | Settings > APRS > KISS, `rtxctl kiss` | **Tests only** |
+| MMDVM hotspot | modem of a hotspot program, System Fusion and D-STAR | Relay > Hotspot TX, [`rtxctl mmdvm`](networking.md#hotspot) | **Tests only** |
 
 ## Text and paging
 
@@ -453,7 +454,7 @@ More in [GPS and tools](gps-and-tools.md), [More tools](more-tools.md) and
 | Own position in D-STAR | | **Not built** |
 | dPMR | not planned | **Not built** |
 | DMR repeater on one frequency | the radio cannot change from receiving to sending between two timeslots, [measured](../specs/dmr-sfr.md); the parrot repeater sends after the over | **Not built** |
-| MMDVM hotspot | the radio as a hotspot for a PC | **Not built** |
+| DMR in the MMDVM hotspot | the radio's chip does not give away the frames it needs | **Not built** |
 | M17 and System Fusion without the modification | code is there but switched off and unproven | **Not built** |
 | Encrypted voice | study only | **Not built** |
 | Voice scrambler | planned for later | **Not built** |

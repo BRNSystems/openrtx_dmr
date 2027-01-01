@@ -192,7 +192,7 @@ needs the M17 mod (audio through the MCU), **no** with the reason.
 | Global APRS beacon on its own TX frequency | TA8, RT3S | yes | beacons built on the channel in use ([spec](specs/aprs-auto.md)); own frequency not built |
 | Multi-hop text messaging (mesh) over our data modes | K5-aprs (NUNU), MC | yes | built over M17 texts only ([spec](specs/mesh-messaging.md)); not tried on the air |
 | Messenger encryption (ChaCha20) | K5-aprs | yes | built with AES-256, off by default ([spec](specs/message-encryption.md)) |
-| MMDVM hotspot mode over USB (radio as a simplex hotspot) | RF | check | MMDVM serial protocol over CDC; DMR and M17 first; large |
+| MMDVM hotspot mode over USB (radio as a simplex hotspot) | RF | System Fusion and D-STAR built, not tried: [mmdvm.md](specs/mmdvm.md) | DMR not possible: the chip gives no raw bursts |
 | Scripting: text files of host-link commands with DELAY/LOOP/IF | PG | yes | built, on the radio and on the PC ([spec](specs/automation.md)) |
 | Weather sensors and more fixed-code OOK protocols | PG | mod | built ([spec](specs/ook-rx.md)); an EV1527 code read on the air, sensors not tried |
 | OOK record and replay (raw pulse timings to a file) | PG, BR | mod | recording to the PC built ([spec](specs/ook-rx.md)); known codes are sent from a preset, no raw replay |
