@@ -194,6 +194,8 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/rtx/OpMode_APRS.cpp',
                'openrtx/src/rtx/beacon_channel.cpp',
                'openrtx/src/rtx/radio_use.cpp',
+               'openrtx/src/rtx/all_modes.cpp',
+               'openrtx/src/rtx/OpMode_Detect.cpp',
                'openrtx/src/rtx/OpMode_Sonde.cpp',
                'openrtx/src/rtx/OpMode_CW.cpp',
                'openrtx/src/rtx/OpMode_SSTV.cpp',
@@ -3007,6 +3009,11 @@ rx_all_test = executable('rx_all_test',
                          sources : unit_test_src + ['tests/unit/rx_all.cpp'],
                          kwargs  : unit_test_opts)
 
+all_modes_test = executable('all_modes_test',
+                            sources : unit_test_src + ['tests/unit/all_modes.cpp'],
+                            kwargs  : unit_test_opts + {'link_args' : linux_l_args + ['-Wl,--wrap=getTick',
+                                                                                      '-Wl,--wrap=platform_getPttStatus']})
+
 mode_detector_test = executable('mode_detector_test',
                                 sources : unit_test_src + ['tests/platform/M17Signal.cpp',
                                                            'tests/unit/mode_detector.cpp'],
@@ -3394,6 +3401,7 @@ test('P25 Test',             p25_test)
 test('NXDN Test',            nxdn_test)
 test('Mode Detector Test',   mode_detector_test)
 test('Receive All Test',     rx_all_test)
+test('All Modes Test',       all_modes_test)
 test('D-STAR Test',          dstar_test)
 test('DMR LRRP Test',        dmr_lrrp_test)
 test('DMR Alias Test',       dmr_alias_test)

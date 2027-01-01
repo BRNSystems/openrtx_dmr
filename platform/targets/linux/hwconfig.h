@@ -103,6 +103,9 @@ enum Mod17Flags {
 /* Main menu > Files, ui_files.c; needs CONFIG_FLASH_FS */
 #define CONFIG_FILE_BROWSER
 
+/* Any mode on a channel; needs CONFIG_HOSTLINK, CONFIG_VOICE_RECORDER */
+#define CONFIG_RX_ALL
+
 /* File transfer between radios, core/xfer.h; needs CONFIG_FILE_BROWSER */
 #define CONFIG_FILE_TRANSFER
 #define CONFIG_PIN_LOCK

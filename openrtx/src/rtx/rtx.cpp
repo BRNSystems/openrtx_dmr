@@ -62,6 +62,10 @@
 #ifdef CONFIG_BAND_SCOPE
 #include "rtx/OpMode_Scope.hpp"
 #endif
+#ifdef CONFIG_RX_ALL
+#include "rtx/OpMode_Detect.hpp"
+#include "rtx/all_modes.h"
+#endif
 #ifdef CONFIG_EVENT_LOG
 #include "core/state.h"
 #include "rtx/overlog.h"
@@ -94,9 +98,12 @@ static uint32_t           txStart;      // Tick the TX began, ms; 0 outside TX
 static struct overLog     overLog;      // Overs for the event log
 #endif
 
+#if defined(CONFIG_APRS_AUTO) || defined(CONFIG_RX_ALL)
+static const rtxStatus_t *lastCnf;      // Of the UI, to go back to
+#endif
+
 #ifdef CONFIG_APRS_AUTO
 #define BEACON_LOOK_MS 250              // Between two looks for a beacon due
-static const rtxStatus_t *lastCnf;      // Of the UI, to go back to
 static struct aprsAway    away;         // Beacons from other modes
 static uint32_t           beaconLookAt; // Tick of the last look, ms
 static bool               dualWas;      // The last one was of the dual watch
@@ -154,6 +161,9 @@ static OpMode_P25 p25Mode;              // P25 mode handler
 #ifdef CONFIG_SONDE
 static OpMode_Sonde sondeMode;          // Weather balloons, receive only
 #endif
+#ifdef CONFIG_RX_ALL
+static OpMode_Detect detectMode;        // Finds the mode received
+#endif
 #ifdef CONFIG_BAND_SCOPE
 static OpMode_Scope scopeMode;          // Band scope sweep, receive only
 // Held while a sweep is copied out and while the scope frees its sweeps
@@ -189,8 +199,10 @@ void rtx_init(pthread_mutex_t *m)
     // Initialise mutex for configuration access
     cfgMutex = m;
     newCnf   = NULL;
-#ifdef CONFIG_APRS_AUTO
+#if defined(CONFIG_APRS_AUTO) || defined(CONFIG_RX_ALL)
     lastCnf  = NULL;
+#endif
+#ifdef CONFIG_APRS_AUTO
     away     = {};
     dualWas  = false;
 #endif
@@ -430,6 +442,7 @@ static bool canSleep()
         case OPMODE_POCSAG:
         case OPMODE_APRS:
         case OPMODE_RTTY:
+        case OPMODE_DETECT:
             return true;
         default:
             return false;
@@ -567,6 +580,50 @@ bool rtx_beaconAway()
 }
 #endif
 
+#ifdef CONFIG_RX_ALL
+/*
+ * Whether the mode to receive changes, setting rx_all. Outside the lock of the
+ * configuration: it asks others that have locks of their own.
+ */
+static bool modeChanges()
+{
+    if((lastCnf == NULL) || (rtxStatus.aprsAway != 0))
+        return false;
+
+    struct allModesHeard heard;
+    heard.request = (newSmsTx != SMS_TX_REQUEST_NONE)
+                 && (newSmsTx != SMS_TX_REQUEST_CANCEL);
+    heard.signal = (rtxStatus.rxActivity != 0) || currMode->rxSquelchOpen();
+    heard.found = OPMODE_NONE;
+    heard.nxdnRate = 0;
+    if(currMode == &detectMode)
+        heard.found = detectMode.takeFound(heard.nxdnRate);
+
+    return allModes_step(&rtxStatus, &heard);
+}
+
+/*
+ * Another mode than that of the channel, which a message is not for.
+ */
+static bool isElsewhere()
+{
+    return (rtxStatus.rxAllHome != 0)
+        && (rtxStatus.opMode != rtxStatus.rxAllHome);
+}
+#endif
+
+void rtx_goHome()
+{
+#ifdef CONFIG_RX_ALL
+    if(!isElsewhere())
+        return;
+
+    allModes_goHome();
+    for(size_t i = 0; (i < 20) && isElsewhere(); i++)
+        sleepFor(0, 10);
+#endif
+}
+
 void rtx_task()
 {
     // Check if there is a pending new configuration and, in case, read it.
@@ -575,6 +632,9 @@ void rtx_task()
     const bool goBack = beaconOver();
     const bool wasAway = (rtxStatus.aprsAway != 0);
 #endif
+#ifdef CONFIG_RX_ALL
+    const bool modeChange = modeChanges();
+#endif
     if(pthread_mutex_trylock(cfgMutex) == 0)
     {
 #ifdef CONFIG_APRS_AUTO
@@ -582,6 +642,10 @@ void rtx_task()
         // frequency of the beacons
         if((newCnf == NULL) && wasAway
            && (goBack || (newSmsTx != SMS_TX_REQUEST_NONE)))
+            newCnf = lastCnf;
+#endif
+#ifdef CONFIG_RX_ALL
+        if((newCnf == NULL) && modeChange)
             newCnf = lastCnf;
 #endif
         if(newCnf != NULL)
@@ -600,6 +664,9 @@ void rtx_task()
             const bool cwCarrierKeying = rtxStatus.cwCarrierKeying;
 #ifdef CONFIG_APRS_AUTO
             const freq_t frequencyWas = rtxStatus.rxFrequency;
+#endif
+#ifdef CONFIG_RX_ALL
+            const uint8_t modeWas = rtxStatus.opMode;
 #endif
 #ifdef CONFIG_RTTY
             const uint8_t rttySmsSent = rtxStatus.rttySmsSent;
@@ -646,13 +713,23 @@ void rtx_task()
 #ifdef CONFIG_APRS_AUTO
             rtxStatus.aprsAway = 0;
             beaconConfigured(frequencyWas);
+#endif
+#if defined(CONFIG_APRS_AUTO) || defined(CONFIG_RX_ALL)
             lastCnf = newCnf;
+#endif
+#ifdef CONFIG_RX_ALL
+            allModes_configure(&rtxStatus, modeWas);
 #endif
             newCnf = NULL;
         }
 
         // After the configuration, which may change the mode to send it in
-        if(newSmsTx != SMS_TX_REQUEST_NONE)
+#ifdef CONFIG_RX_ALL
+        const bool takesRequest = !isElsewhere();
+#else
+        const bool takesRequest = true;
+#endif
+        if(takesRequest && (newSmsTx != SMS_TX_REQUEST_NONE))
         {
             rtxStatus.smsTxRequest = (newSmsTx == SMS_TX_REQUEST_CANCEL) ?
                                          SMS_TX_REQUEST_NONE :
@@ -776,6 +853,9 @@ void rtx_task()
                 #endif
                 #ifdef CONFIG_SONDE
                 case OPMODE_SONDE: currMode = &sondeMode; break;
+                #endif
+                #ifdef CONFIG_RX_ALL
+                case OPMODE_DETECT: currMode = &detectMode; break;
                 #endif
                 #ifdef CONFIG_BAND_SCOPE
                 case OPMODE_SCOPE: currMode = &scopeMode; break;

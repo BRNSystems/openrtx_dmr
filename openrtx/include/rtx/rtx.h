@@ -76,7 +76,12 @@ typedef struct
             aprsAway   : 1, /**< The rtx thread is on the APRS frequency,
                               *   for a beacon: never in a configuration */
             txHeld     : 1, /**< Just powered on: the PTT key only */
-            _padding4  : 3; /**< Padding to 8 bits             */
+            rxAllAway  : 1, /**< Setting rx_all: a mode found is received,
+                              *   not that of the channel. Nothing is sent */
+            _padding4  : 2; /**< Padding to 8 bits             */
+    uint8_t rxAllHome;      /**< Setting rx_all in use: the mode of the
+                              *   channel, enum opmode; or 0. Set by the rtx
+                              *   thread only */
 
     freq_t rxFrequency;     /**< RX frequency, in Hz           */
     freq_t txFrequency;     /**< TX frequency, in Hz           */
@@ -336,7 +341,7 @@ rtxStatus_t;
 static inline bool rtx_txDisabled(const rtxStatus_t *status)
 {
     return (status->txDisable != 0) || (status->txRepliesOnly != 0)
-        || (status->txOwnOnly != 0)
+        || (status->txOwnOnly != 0) || (status->rxAllAway != 0)
         || ((status->uiTxDisable != 0) && (status->pttInMenus == 0));
 }
 
@@ -377,6 +382,7 @@ static inline bool rtx_replyDisabled(const rtxStatus_t *status,
                                      const bool ownScreen)
 {
     return (status->txDisable != 0) || (status->txHeld != 0)
+        || (status->rxAllAway != 0)
         || ((status->uiTxDisable != 0) && (status->ownInMenus == 0)
             && (ownScreen == false));
 }
@@ -462,6 +468,8 @@ enum opmode
     OPMODE_NXDN = 14,       /**< NXDN voice, 4800 or 9600 bit/s */
     OPMODE_DSTAR = 15,      /**< D-STAR digital voice */
     OPMODE_P25 = 16,        /**< P25 phase 1, who calls: receive only */
+    OPMODE_DETECT = 17,     /**< Searches for a mode, setting rx_all: never
+                              *   that of a channel */
 };
 
 /**
@@ -590,6 +598,13 @@ void rtx_getBeaconStatus(struct aprsBeaconStatus *status);
  * @return true until it is back.
  */
 bool rtx_beaconAway();
+
+/**
+ * With the setting rx_all the radio may be in another mode than the channel.
+ * Bring it back to that one for at least a second, as a recording is to be
+ * sent. Waits for it, 0.2 s at most. Not from the rtx thread.
+ */
+void rtx_goHome();
 
 /**
  * High-level code is in charge of calling this function periodically, since it

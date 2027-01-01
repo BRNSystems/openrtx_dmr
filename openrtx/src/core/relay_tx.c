@@ -30,7 +30,10 @@ static uint8_t quietLooks;
  */
 static bool __attribute__((noinline)) rtxInhibited(void)
 {
-    const rtxStatus_t status = rtx_getCurrentStatus();
+    rtxStatus_t status = rtx_getCurrentStatus();
+
+    // It is sent in the mode of the channel, whatever is received now
+    status.rxAllAway = 0;
 
     return rtx_ownTxDisabled(&status, false);
 }

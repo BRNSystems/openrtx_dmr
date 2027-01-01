@@ -675,7 +675,8 @@ int xfer_canSend(void)
     const uint8_t mode = state.channel.mode;
 
     // Not DMR2
-    if ((status.opMode != mode) || (mode == OPMODE_DMR2)
+    const bool isTuned = (status.opMode == mode) || (status.rxAllHome == mode);
+    if (!isTuned || (mode == OPMODE_DMR2)
         || !rtx_carriesIp(mode))
         return -ENOTSUP;
     if (status.opStatus == TX)

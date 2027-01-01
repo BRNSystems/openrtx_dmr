@@ -381,6 +381,7 @@ MODES = {
 MODE_NAMES = {v: k.upper() for k, v in MODES.items()}
 MODE_NAMES[0] = "NONE"
 MODE_NAMES[12] = "SCOPE"
+MODE_NAMES[17] = "ALL"  # Searching for the mode received, setting rx_all
 
 # Band scope and fox hunt, core/hostlink_scope.h and core/hostlink_foxhunt.h
 SCOPE_OPS = {"get": 0, "start": 1, "stop": 2, "set": 3, "listen": 4,
