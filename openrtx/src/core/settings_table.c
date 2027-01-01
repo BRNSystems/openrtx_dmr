@@ -26,6 +26,7 @@
 #include "core/bandplan.h"
 #include "core/rssi.h"
 #include "core/roger_beep.h"
+#include "core/rx_all.h"
 #include "core/rx_filter.h"
 #include "core/dtmf_keys.h"
 #include "core/converter.h"
@@ -600,6 +601,9 @@ static const struct settingInfo table[SETTING_COUNT] = {
                                     .max = FIELD_SIZE(netReadPassword),
                                     .type = SETTING_STRING,
                                     .flags = SETTING_SECRET },
+    [SETTING_RX_ALL] = FLAG("rx_all"),
+    [SETTING_RX_ALL_HOLD] = NUM("rx_all_hold", 0, RX_ALL_HOLDS - 1),
+    [SETTING_RX_ALL_FM] = NUM("rx_all_fm", 0, RX_ALL_FMS - 1),
 };
 // clang-format on
 
@@ -1050,6 +1054,9 @@ static const struct settingField fields[SETTING_COUNT] = {
     [SETTING_MIC_COMP] = BITS(micComp),
     [SETTING_NET_READ_PASSWORD] = DATA(netReadPassword),
     [SETTING_SAME_PLACES] = DATA(samePlaces),
+    [SETTING_RX_ALL] = BITS(rxAll),
+    [SETTING_RX_ALL_HOLD] = BITS(rxAllHold),
+    [SETTING_RX_ALL_FM] = BITS(rxAllFm),
 };
 // clang-format on
 

@@ -127,6 +127,7 @@ openrtx_src = ['openrtx/src/core/state.c',
                'openrtx/src/core/codec2_state.c',
                'openrtx/src/core/standby.c',
                'openrtx/src/core/rx_watch.c',
+               'openrtx/src/core/rx_all.c',
                'openrtx/src/core/codec_pipe.c',
                'openrtx/src/core/audio_stream.c',
                'openrtx/src/core/audio_path.cpp',
@@ -3002,6 +3003,10 @@ p25_test = executable('p25_test',
                       sources : unit_test_src + ['tests/unit/p25.cpp'],
                       kwargs  : unit_test_opts)
 
+rx_all_test = executable('rx_all_test',
+                         sources : unit_test_src + ['tests/unit/rx_all.cpp'],
+                         kwargs  : unit_test_opts)
+
 mode_detector_test = executable('mode_detector_test',
                                 sources : unit_test_src + ['tests/platform/M17Signal.cpp',
                                                            'tests/unit/mode_detector.cpp'],
@@ -3388,6 +3393,7 @@ test('YSF Modem Test',       ysf_modem_test)
 test('P25 Test',             p25_test)
 test('NXDN Test',            nxdn_test)
 test('Mode Detector Test',   mode_detector_test)
+test('Receive All Test',     rx_all_test)
 test('D-STAR Test',          dstar_test)
 test('DMR LRRP Test',        dmr_lrrp_test)
 test('DMR Alias Test',       dmr_alias_test)

@@ -569,6 +569,10 @@ typedef struct
             _reservedLf2   : 4;
     char    samePlaces[SETTINGS_SAME_PLACES_MAX + 1]; // Counties of alerts
     char    netReadPassword[SETTINGS_NET_PASSWORD_MAX + 1]; // Empty: none
+    uint8_t rxAll          : 1,          // Receive any mode on a channel
+            rxAllHold      : 2,          // enum rxAllHold, core/rx_all.h
+            rxAllFm        : 2,          // enum rxAllFm
+            _reservedRa1   : 3;
 }
 __attribute__((packed)) settings_t;
 
