@@ -13,6 +13,7 @@
 #include "core/lone_worker.h"
 #include "core/msg_delivery.h"
 #include "core/dmr_call.h"
+#include "core/pocsag_rx.h"
 #include "core/usb_sound.h"
 #include "core/code_squelch.h"
 #include "core/settings.h"
@@ -384,6 +385,7 @@ const settings_t default_settings =
     .dstarText = "",                    // No message
     .marineRx = 0,                      // No calls of the marine band
     .pagerRx = 0,                       // POCSAG and FLEX
+    .pocsagCopies = POCSAG_COPIES_2M,   // One entry for repeated pages
     .overReport = OVER_REPORT_5S,       // A line after each over
     .rollQuiet = ROLL_QUIET_30M,        // Of a net, marked in the list
     .dualList = 0,                      // No list

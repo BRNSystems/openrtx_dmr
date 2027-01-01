@@ -671,6 +671,7 @@ const char *const settings_pocsag_items[] =
     "RIC filter",
     "Received",
     "Save pages",
+    "Combine copies",
 #endif
 #ifdef CONFIG_TX_FREQ_SHIFT
     "TX shift",
@@ -8329,6 +8330,9 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                 } else if ((msg.keys & KEY_ENTER) &&
                            (ui_state.menu_selected == POCSAG_SAVE)) {
                     state.settings.pocsagSave = !state.settings.pocsagSave;
+                } else if ((msg.keys & KEY_ENTER) &&
+                           (ui_state.menu_selected == POCSAG_COMBINE)) {
+                    _ui_settingsListChange(SETTING_POCSAG_COPIES, true);
                 } else if ((msg.keys & KEY_ENTER) &&
                            (ui_state.menu_selected == POCSAG_RECEIVED)) {
                     pocsagRx_loadRics(NULL);

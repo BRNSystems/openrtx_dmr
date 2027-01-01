@@ -186,6 +186,7 @@ More in [Data modes](data-modes.md) and [Messages](messages.md).
 |---|---|---|---|
 | POCSAG | sends and receives pages, 512 to 2400 baud | mode POCSAG, `rtxctl pocsag` | **On the air**: SDR both ways, pager to radio |
 | FLEX pagers (mod) | receives pages, 1600 to 6400 bit/s | mode POCSAG, Settings > POCSAG > Pagers | **On the air**: all four speeds, from our own test program only |
+| Copies of a page combined | shown once, the best copy kept | Settings > POCSAG > Combine copies | **Tests only** |
 | Pager list, saved pages | names, filter, a file of the pages | Settings > POCSAG | **Tests only** |
 | RTTY | texts, 45.45 baud over FM | mode RTTY, `rtxctl rtty` | **On the air**: SDR and pager, both ways |
 | CW, sending | texts as Morse | Messages > New Message, `rtxctl cw` | **On the air**: SDR and pager read it |

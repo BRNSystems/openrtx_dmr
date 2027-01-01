@@ -144,11 +144,14 @@ Pager messages at 512, 1200 or 2400 baud.
 | Pagers | which pagers to receive: POCSAG, FLEX or both |
 | RIC filter | show all pages, or only those of listed numbers |
 | Save pages | keep received pages in `/pocsag/pages.csv` |
+| Merge copies | a page sent again within this time is one page |
 | TX shift | correction of the transmit frequency. Leave it as delivered |
 
 The list is the file `/pocsag/rics.csv` with the columns `ric,name`, up to 32
 lines. The names are then shown instead of the numbers. **Received** shows the
-last pages. Reading pages that are not for you is restricted in many countries.
+last pages, and `x3` behind the time says that one was heard three times: of the
+copies the best is kept, and it is a message once, or again when a later copy
+completes the text. Reading pages that are not for you is restricted in many countries.
 
 With the modification the mode also receives **FLEX**, the later pager system, at
 all of its speeds, which it finds by itself. Set the channel to 25 kHz. Each page is

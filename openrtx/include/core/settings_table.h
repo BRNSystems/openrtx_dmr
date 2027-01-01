@@ -490,6 +490,7 @@ enum settingId {
     SETTING_TX_LOCK,
     SETTING_AUTO_TX_MINUTE,
     SETTING_AUTO_TX_HOUR,
+    SETTING_POCSAG_COPIES,
     SETTING_COUNT, ///< Number of settings, not a setting.
 };
 

@@ -67,9 +67,9 @@ private:
      * @param text: NUL terminated.
      * @return false if the filter drops it.
      */
-    static bool takePage(rtxStatus_t *const status, const uint32_t ric,
-                         const uint8_t function, const bool isFlex,
-                         const char *text);
+    static bool takePage(rtxStatus_t *const status,
+                         const struct pocsag_address &address,
+                         const bool isFlex, const char *text);
 #endif
 
     static constexpr size_t TX_BLOCK_SAMPLES = 960U;

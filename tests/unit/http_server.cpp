@@ -861,9 +861,9 @@ TEST_CASE("Pages of what was heard", "[http_server]")
     page.function = 3;
     page.time = state.time;
     strcpy(page.text, "Call \"home\"");
-    pocsagRx_logPage(&page);
+    pocsagRx_logPage(&page, POCSAG_COPIES_ALL);
     REQUIRE(b.get("/radio/pager")
-                .has("2026-12-31 12:34<td>1234567 <td>3<td>Call &#34;home"));
+                .has("2026-12-31 12:34<td>1234567 <td>3 x1<td>Call &#34;home"));
 
     REQUIRE(b.get("/radio/sensors").has("needs the mode OOK"));
     REQUIRE(ookRx_open() == 0);

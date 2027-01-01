@@ -160,6 +160,7 @@ right.
 | [key-lock.md](key-lock.md) | key lock | later |
 | [tx-everywhere.md](tx-everywhere.md) | transmitting from any screen | later |
 | [pin-lock.md](pin-lock.md) | PIN | later |
+| [pocsag-copies.md](pocsag-copies.md) | copies of a page shown once | later |
 | [blackout.md](blackout.md) | dark LEDs and screen | later |
 
 ## PC side, build, faults

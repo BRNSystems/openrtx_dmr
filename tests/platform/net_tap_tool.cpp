@@ -205,7 +205,7 @@ static void welcomeGuests()
     page.time = state.time;
     strcpy(page.text, "Meeting at 18:00, bring the antenna");
     if (pocsagRx_init() == 0)
-        pocsagRx_logPage(&page);
+        pocsagRx_logPage(&page, POCSAG_COPIES_ALL);
 }
 
 /*

@@ -132,8 +132,11 @@ static bool decode_after_address(const uint8_t *input, const size_t input_bits,
 {
     uint32_t address = read_word(input, address_bit, invert);
 
-    if (address == POCSAG_IDLE_WORD || (bch31_correct(&address) < 0)
-        || (address >> 31) != 0)
+    if (address == POCSAG_IDLE_WORD)
+        return false;
+
+    int wrong = bch31_correct(&address);
+    if ((wrong < 0) || ((address >> 31) != 0))
         return false;
 
     const uint32_t found_capcode = (((address >> 13) & 0x3FFFFUL) << 3) | frame;
@@ -146,6 +149,8 @@ static bool decode_after_address(const uint8_t *input, const size_t input_bits,
     if (sender != NULL) {
         sender->ric = found_capcode;
         sender->function = function;
+        sender->wrong = (uint8_t)wrong;
+        sender->cut = false;
     }
 
     size_t length = 0;
@@ -162,8 +167,13 @@ static bool decode_after_address(const uint8_t *input, const size_t input_bits,
             continue;
 
         // Idle or a new address codeword ends the message.
-        if ((bch31_correct(&codeword) < 0) || (codeword >> 31) == 0)
+        wrong = bch31_correct(&codeword);
+        if ((sender != NULL) && (wrong < 0))
+            sender->cut = true;
+        if ((wrong < 0) || ((codeword >> 31) == 0))
             break;
+        if (sender != NULL)
+            sender->wrong += (uint8_t)wrong;
 
         found_message = true;
         if (numeric) {

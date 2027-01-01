@@ -311,3 +311,33 @@ TEST_CASE("POCSAG decodes a numeric page", "[pocsag]")
     REQUIRE(sender.function == 0U);
     REQUIRE(std::strcmp(decoded, "123456") == 0);
 }
+
+TEST_CASE("POCSAG decoder tells how good the page is", "[pocsag]")
+{
+    static constexpr uint32_t RIC = 1200U; // Frame 0: address in slot 0
+    static constexpr size_t FIRST = POCSAG_PREAMBLE_BYTES + 4U;
+    uint8_t frame[POCSAG_MAX_FRAME_SIZE];
+    char text[POCSAG_MAX_MESSAGE_LENGTH + 1U];
+    struct pocsag_address sender = {};
+    size_t size = 0;
+
+    REQUIRE(pocsag_encode(RIC, "Best of two", frame, sizeof(frame), &size));
+    REQUIRE(pocsag_decode(frame, size, POCSAG_ANY_RIC, &sender, text,
+                          sizeof(text)));
+    REQUIRE(sender.wrong == 0U);
+    REQUIRE_FALSE(sender.cut);
+
+    frame[FIRST + 1U] ^= 0x10U; // Address
+    frame[FIRST + 5U] ^= 0x11U; // First codeword of the text
+    REQUIRE(pocsag_decode(frame, size, POCSAG_ANY_RIC, &sender, text,
+                          sizeof(text)));
+    REQUIRE(strcmp(text, "Best of two") == 0);
+    REQUIRE(sender.wrong == 3U);
+    REQUIRE_FALSE(sender.cut);
+
+    frame[FIRST + 9U] ^= 0x15U; // Three in the second: not readable
+    REQUIRE(pocsag_decode(frame, size, POCSAG_ANY_RIC, &sender, text,
+                          sizeof(text)));
+    REQUIRE(sender.cut);
+    REQUIRE(strlen(text) < strlen("Best of two"));
+}

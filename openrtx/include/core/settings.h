@@ -528,7 +528,8 @@ typedef struct
     char dstarText[21];                  // D-STAR: message sent along
     uint8_t marineRx       : 2,          // enum marineRx, protocols/data/dsc.h
             pagerRx        : 2,          // enum pagerRx, protocols/data/flex.h
-            _reservedMr1   : 4;
+            pocsagCopies   : 3,          // enum pocsagCopies, pocsag_rx.h
+            _reservedMr1   : 1;
     uint8_t overReport     : 2,          // enum overReport, over_report.h
             rollQuiet      : 3,          // enum rollQuiet, roll_call.h
             dualRound      : 1,          // enum dualRound, dualwatch.h

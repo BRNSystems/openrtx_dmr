@@ -17,6 +17,7 @@
 
 #define LINE_SIZE 64U ///< Longest line of the RIC file, with NUL.
 #define PAGE_LINE_SIZE 160U ///< A line of the pages file, quoted text.
+#define WRONG_SHARE 8U ///< One wrong character in so many is still a copy.
 #define PAGES_HEADER "date,time,ric,name,function,text\n"
 
 /**
@@ -43,8 +44,7 @@ static size_t ricCount;
 static struct pocsagPage *pages;
 static size_t pageCount;
 static size_t pageNext;
-static uint32_t pageTotal; ///< Pages logged since boot.
-static uint32_t pageSaved; ///< Of them, those saved or dropped.
+static volatile bool pageWaits; ///< A page is not saved yet.
 
 int pocsagRx_parseRicLine(char *line, struct pocsagRic *ric)
 {
@@ -105,8 +105,7 @@ int pocsagRx_init(void)
     pages = calloc(POCSAG_RX_LOG_SIZE, sizeof(*pages));
     pageCount = 0;
     pageNext = 0;
-    pageTotal = 0;
-    pageSaved = 0;
+    pageWaits = false;
     return (pages != NULL) ? 0 : -ENOMEM;
 }
 
@@ -182,18 +181,108 @@ void pocsagRx_ricName(const uint32_t ric, char *name, const size_t size)
     pthread_mutex_unlock(&mutex);
 }
 
-void pocsagRx_logPage(const struct pocsagPage *page)
+/*
+ * Whether two texts are the same page. Where both are right to the last bit,
+ * another character is another page: a telephone number, a room.
+ */
+static bool isCopy(const struct pocsagPage *a, const struct pocsagPage *b)
 {
+    if ((a->ric != b->ric) || (a->function != b->function)
+        || (a->flex != b->flex))
+        return false;
+
+    const size_t lenA = strlen(a->text);
+    const size_t lenB = strlen(b->text);
+    const size_t common = (lenA < lenB) ? lenA : lenB;
+    if ((lenA != lenB) && !((lenA < lenB) ? a->cut : b->cut))
+        return false;
+
+    size_t differ = 0;
+    for (size_t i = 0; i < common; i++)
+        differ += (a->text[i] != b->text[i]) ? 1 : 0;
+
+    // Too many wrong bits in a codeword are "corrected" to something else
+    return (differ == 0)
+        || (((a->wrong != 0) || (b->wrong != 0))
+            && ((differ * WRONG_SHARE) <= common));
+}
+
+static bool isBetter(const struct pocsagPage *page,
+                     const struct pocsagPage *than)
+{
+    const size_t len = strlen(page->text);
+    const size_t thanLen = strlen(than->text);
+
+    if (len != thanLen)
+        return len > thanLen;
+    return page->wrong < than->wrong;
+}
+
+/*
+ * The page in the log that this one is a copy of, or NULL.
+ */
+static struct pocsagPage *findCopy(const struct pocsagPage *page,
+                                   const uint8_t copies)
+{
+    static const uint16_t seconds[POCSAG_COPIES_NUM] = { 0, 30, 120, 300, 900 };
+    const uint32_t longest = seconds[copies % POCSAG_COPIES_NUM] * 1000U;
+
+    for (size_t i = 0; (longest != 0U) && (i < pageCount); i++) {
+        if (((page->heardAt - pages[i].heardAt) < longest)
+            && isCopy(page, &pages[i]))
+            return &pages[i];
+    }
+
+    return NULL;
+}
+
+/*
+ * Take what the copy has better, and count it.
+ */
+static uint8_t addCopy(struct pocsagPage *known, const struct pocsagPage *page)
+{
+    uint8_t result = POCSAG_COPY_AGAIN;
+
+    known->heardAt = page->heardAt;
+    if (known->copies < UINT8_MAX)
+        known->copies++;
+    if (isBetter(page, known)) {
+        if (strcmp(known->text, page->text) != 0) {
+            result = POCSAG_COPY_BETTER;
+            known->unsaved = true;
+            pageWaits = true;
+        }
+        memcpy(known->text, page->text, sizeof(known->text));
+        known->wrong = page->wrong;
+        known->cut = page->cut;
+    }
+
+    return result;
+}
+
+uint8_t pocsagRx_logPage(const struct pocsagPage *page, const uint8_t copies)
+{
+    uint8_t result = POCSAG_COPY_NEW;
+
     if (pages == NULL)
-        return;
+        return result;
 
     pthread_mutex_lock(&mutex);
-    pages[pageNext] = *page;
-    pageNext = (pageNext + 1U) % POCSAG_RX_LOG_SIZE;
-    if (pageCount < POCSAG_RX_LOG_SIZE)
-        pageCount++;
-    pageTotal++;
+    struct pocsagPage *known = findCopy(page, copies);
+    if (known != NULL) {
+        result = addCopy(known, page);
+    } else {
+        pages[pageNext] = *page;
+        pages[pageNext].copies = 1;
+        pages[pageNext].unsaved = true;
+        pageNext = (pageNext + 1U) % POCSAG_RX_LOG_SIZE;
+        if (pageCount < POCSAG_RX_LOG_SIZE)
+            pageCount++;
+        pageWaits = true;
+    }
     pthread_mutex_unlock(&mutex);
+
+    return result;
 }
 
 size_t pocsagRx_pageCount(void)
@@ -218,21 +307,30 @@ bool pocsagRx_getPage(const size_t index, struct pocsagPage *page)
 }
 
 /*
- * The page logged as number seq since boot, if the log still has it.
+ * The oldest page not saved yet, marked as saved.
  */
-static bool pageBySeq(const uint32_t seq, struct pocsagPage *page)
+static bool takeUnsaved(struct pocsagPage *page)
 {
-    bool kept;
+    bool found = false;
 
     pthread_mutex_lock(&mutex);
-    const uint32_t age = pageTotal - seq;
-    kept = (age >= 1U) && (age <= pageCount);
-    if (kept)
-        *page = pages[(pageNext + POCSAG_RX_LOG_SIZE - age)
-                      % POCSAG_RX_LOG_SIZE];
+    pageWaits = false;
+    for (size_t age = pageCount; age > 0; age--) {
+        struct pocsagPage *p = &pages[(pageNext + POCSAG_RX_LOG_SIZE - age)
+                                      % POCSAG_RX_LOG_SIZE];
+        if (p->unsaved == false)
+            continue;
+        if (found) {
+            pageWaits = true;
+            break;
+        }
+        p->unsaved = false;
+        *page = *p;
+        found = true;
+    }
     pthread_mutex_unlock(&mutex);
 
-    return kept;
+    return found;
 }
 
 /*
@@ -268,36 +366,32 @@ static int writeAll(struct fsFile *file, const char *text)
 int pocsagRx_savePages(void)
 {
     // Read without the lock: a page logged meanwhile waits for next time
-    const uint32_t total = pageTotal;
-    if (pageSaved == total)
+    if (pageWaits == false)
         return 0;
     if (!fs_isMounted())
         return -ENODEV;
 
-    struct fsFile *file;
+    struct fsFile *file = NULL;
     const int dir = fs_mkdir(POCSAG_PAGES_DIR);
     int ret = ((dir == 0) || (dir == -EEXIST)) ?
                   fs_open(&file, POCSAG_PAGES_FILE,
                           FS_O_WRITE | FS_O_CREATE | FS_O_APPEND) :
                   dir;
-    if (ret < 0) {
-        pageSaved = total;
-        return ret;
-    }
+    const bool opened = (ret >= 0);
 
-    if (fs_size(file) == 0)
+    if (opened && (fs_size(file) == 0))
         ret = writeAll(file, PAGES_HEADER);
 
+    // After an error they are dropped, not tried again
     char line[PAGE_LINE_SIZE];
     struct pocsagPage page;
-    for (uint32_t seq = pageSaved; (ret == 0) && (seq != total); seq++) {
-        if (!pageBySeq(seq, &page))
+    while (takeUnsaved(&page)) {
+        if (ret < 0)
             continue;
         pageLine(&page, line);
         ret = writeAll(file, line);
     }
-    pageSaved = total;
 
-    const int closed = fs_close(file);
+    const int closed = opened ? fs_close(file) : 0;
     return (ret < 0) ? ret : closed;
 }

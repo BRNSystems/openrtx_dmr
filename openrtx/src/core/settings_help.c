@@ -1104,6 +1104,12 @@ static const struct settingHelp __attribute__((unused)) help[SETTING_COUNT] = {
                            "FLEX at any of its speeds. FLEX needs the "
                            "modified radio.",
                            "Both|POCSAG|FLEX"),
+    [SETTING_POCSAG_COPIES] =
+        H(PG "Combine copies",
+          "Networks send a page several times. For so long after the last "
+          "copy the same text to the same RIC is one page, and the best copy "
+          "is kept.",
+          "Off|30 s|2 min|5 min|15 min"),
     [SETTING_POCSAG_SAVE] = H(PG "Save pages",
                               "Each page kept is also added to "
                               POCSAG_PAGES_FILE " (date, time UTC, RIC, "

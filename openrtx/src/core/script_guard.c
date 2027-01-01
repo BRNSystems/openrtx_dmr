@@ -117,7 +117,7 @@ static const char *const writable[] = {
     "volume_lock",   "smeter_",     "text_scroll",   "theme",
     "scope_",        "fox_",        "scan_",         "dual_",
     "rec_",          "gps_enabled", "gps_format",    "gps_survey",
-    "gpx_log",       "pocsag_save", "sstv_save",     "sstv_speaker",
+    "gpx_log",       "pocsag_save", "pocsag_copies", "sstv_save",     "sstv_speaker",
     "sstv_keep",     "event_log",   "log_level",     "blackout",
     "dmr_tg_filter", "dmr_cc_any",  "dmr_cc_finder", "m17_can_rx",
     "home_screen",   "audio_rate",

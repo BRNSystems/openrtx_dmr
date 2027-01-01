@@ -447,6 +447,7 @@ static const char *const NAMES[] = {
     "tx_lock",
     "auto_tx_minute",
     "auto_tx_hour",
+    "pocsag_copies",
 };
 
 static bool isNumber(const struct settingInfo *info)

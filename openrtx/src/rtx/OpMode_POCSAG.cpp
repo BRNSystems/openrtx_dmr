@@ -266,10 +266,11 @@ void OpMode_POCSAG::selectPagers()
         flex.reset(new (std::nothrow) FlexReceiver());
 }
 
-bool OpMode_POCSAG::takePage(rtxStatus_t *const status, const uint32_t ric,
-                             const uint8_t function, const bool isFlex,
-                             const char *text)
+bool OpMode_POCSAG::takePage(rtxStatus_t *const status,
+                             const struct pocsag_address &address,
+                             const bool isFlex, const char *text)
 {
+    const uint32_t ric = address.ric;
     if (!pocsagRx_filter(state.settings.pocsagRicFilter,
                          state.settings.pocsag_own_ric, ric))
         return false;
@@ -277,11 +278,17 @@ bool OpMode_POCSAG::takePage(rtxStatus_t *const status, const uint32_t ric,
     struct pocsagPage page;
     memset(&page, 0, sizeof(page));
     page.ric = ric;
-    page.function = function;
+    page.function = address.function;
+    page.wrong = address.wrong;
+    page.cut = address.cut;
+    page.heardAt = (uint32_t)getTick();
     page.flex = isFlex;
     page.time = state.time;
     strncpy(page.text, text, sizeof(page.text) - 1U);
-    pocsagRx_logPage(&page);
+    // A copy is not shown again, unless it brings a better text
+    if (pocsagRx_logPage(&page, state.settings.pocsagCopies)
+        == POCSAG_COPY_AGAIN)
+        return false;
 
     strncpy(status->pocsagRxText, text, sizeof(status->pocsagRxText) - 1U);
     status->pocsagRxText[sizeof(status->pocsagRxText) - 1U] = '\0';
@@ -308,11 +315,11 @@ void OpMode_POCSAG::updateRx(rtxStatus_t *const status)
 
     selectPagers();
     if (!FLEX_POSSIBLE || (state.settings.pagerRx != PAGER_RX_FLEX)) {
-        struct pocsag_address address;
+        struct pocsag_address address = {};
         char message[POCSAG_MAX_MESSAGE_LENGTH + 1U];
         if (pocsag_demodulator_process(&demodulator, block.data, block.len,
                                        &address, message, sizeof(message)))
-            takePage(status, address.ric, address.function, false, message);
+            takePage(status, address, false, message);
     }
 
     if (flex == nullptr)
@@ -327,7 +334,9 @@ void OpMode_POCSAG::updateRx(rtxStatus_t *const status)
     // One at a time: the UI takes only the last one
     struct flexPage page;
     while (flex->nextPage(&page)) {
-        if (takePage(status, page.capcode, page.type, true, page.text)) {
+        const struct pocsag_address address = { page.capcode, page.type, 0,
+                                                false };
+        if (takePage(status, address, true, page.text)) {
             pageWait = PAGE_BLOCKS;
             break;
         }

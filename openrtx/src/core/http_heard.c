@@ -90,7 +90,7 @@ bool httpHeard_pagerRow(struct httpPage *page, const uint32_t index,
                 time->minute, (unsigned long)message.ric);
     pocsagRx_ricName(message.ric, name, sizeof(name));
     http_putEscaped(t, name);
-    http_printf(t, "<td>%u<td>", message.function);
+    http_printf(t, "<td>%u x%u<td>", message.function, message.copies);
     http_putEscaped(t, message.text);
     return true;
 }
