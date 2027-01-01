@@ -309,6 +309,7 @@ More in [Files on the radio](files.md) and [Recorder](recorder.md).
 | Feature | What it does | Where | State |
 |---|---|---|---|
 | File system | everything is a file on the 16 MB flash | Menu > Files | **On the radio** |
+| Files after a power cut | the old or the new file, never half of one; a recording keeps what was saved before | nothing to do | **Tests only** |
 | USB Files | the radio in the file manager (MTP) | Menu > USB Files | **On the radio**: Linux only |
 | Files over the serial port | copy, list, delete | `rtxctl ls`, `get`, `put` | **On the radio** |
 | File work beside USB Files | runs in the background, and after a transmission | by itself | Tests only |
