@@ -100,6 +100,8 @@ static const char *const harmless[] = {
     "qr_",
     "spectrum_",
     "same_",
+    "msg_notice",
+    "msg_sound",
 };
 
 /// Parts of a name that take a setting off that list again.

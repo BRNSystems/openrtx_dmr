@@ -566,7 +566,9 @@ typedef struct
             _reservedLf1   : 1;
     uint8_t loneAlarm      : 2,          // enum loneAlarm
             sameSound      : 2,          // enum sameSound, same.h
-            _reservedLf2   : 4;
+            msgNotice      : 2,          // enum msgNotice
+            msgSound       : 1,          // A tone for each message received
+            _reservedLf2   : 1;
     char    samePlaces[SETTINGS_SAME_PLACES_MAX + 1]; // Counties of alerts
     char    netReadPassword[SETTINGS_NET_PASSWORD_MAX + 1]; // Empty: none
 }
@@ -1024,6 +1026,17 @@ enum gpsSurvey
     GPS_SURVEY_5S,      ///< A line every 5 s.
     GPS_SURVEY_15S,     ///< A line every 15 s.
     GPS_SURVEY_MODES,   ///< Number of choices, not a choice.
+};
+
+/**
+ * How long the box of a received message stays, docs/specs/message-notice.md.
+ */
+enum msgNotice
+{
+    MSG_NOTICE_OFF = 0, ///< No box.
+    MSG_NOTICE_SHORT,   ///< Ten seconds.
+    MSG_NOTICE_KEY,     ///< Until a key is pressed.
+    MSG_NOTICE_NUM,     ///< Number of choices, not a choice.
 };
 
 /**

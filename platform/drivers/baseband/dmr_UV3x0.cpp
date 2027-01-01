@@ -66,6 +66,12 @@
 
 #define START_TICK_TIMEOUT 20  ///< Idle slots before a resync.
 #define END_TICK_TIMEOUT 13    ///< Slots without data before ending RX.
+/*
+ * The same after a data burst in simplex. Each of them carries a sync, unlike
+ * voice, and the next packet comes with another timing: until the search for
+ * it the chip is deaf to its first bursts, the header among them.
+ */
+#define DATA_TICK_TIMEOUT 4
 #define TS_LOCK_MAX 5          ///< Timecode agreements counted.
 #define TS_LOCKED 4            ///< Above this the timecode is trusted.
 #define TS_DISAGREE_MAX 3      ///< Above this the timecode is resynced.
@@ -387,6 +393,7 @@ static int txSequence;
 static uint8_t txSuperframe; ///< Voice superframes sent in this call.
 static size_t aliasTxPos;    ///< Next alias LC of the rotation.
 static bool rxCrcOk;
+static bool rxData;           ///< The last good burst was one of data.
 static bool rxRepeater;
 static uint8_t rxColorCode;
 static uint8_t chipColorCode; ///< Colour code the chip is set to.
@@ -1135,11 +1142,17 @@ static void handleReceivedData()
 
     /*
      * Only traffic in our timeslot keeps a reception going: on a repeater the
-     * other slot, and idle bursts in the hang time, do not.
+     * other slot, and idle bursts in the hang time, do not. Nor do bad bursts
+     * while idle: the chip also locks on interference, and is deaf to a real
+     * signal until it searches for the sync again.
      */
     bool ourSlot = (rxRepeater == false) || timeslotOk();
     bool idle = (syncClass == SYNC_CLASS_DATA) && (dataType == DATA_TYPE_IDLE);
-    if (ourSlot && (idle == false))
+    bool good = rxCrcOk && (privacy == false) && colorCodeOk();
+    bool falseLock = (slotState == IDLE) && (good == false);
+    if (good)
+        rxData = dataBurst;
+    if (ourSlot && (idle == false) && (falseLock == false))
         tickCount = 0;
 
     if (slotState == WAKE_3) {
@@ -1422,8 +1435,10 @@ static void rxTimeouts()
 
     tickCount++;
     bool inRx = (slotState == RX_1) || (slotState == RX_2);
+    int limit = (rxData && (rxRepeater == false)) ? DATA_TICK_TIMEOUT
+                                                  : END_TICK_TIMEOUT;
 
-    if (inRx && (tickCount > END_TICK_TIMEOUT)) {
+    if (inRx && (tickCount > limit)) {
         STAT_INC(endTimeout);
         endRx();
     } else if ((slotState == IDLE) && (tickCount > START_TICK_TIMEOUT)) {

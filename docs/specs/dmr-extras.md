@@ -113,14 +113,14 @@ Behaviour:
 - Receive a call alert to us: message "Call alert from N" in the received
   messages (same path as the text messages), once per caller within 10 s.
   The acknowledgement is sent only with `dmr_call_alert_ack` (default off).
-- Receive a radio check to us: message "Radio check from N". The answer is
+- Receive a radio check to us: message "Radio check from N", also once within
+  10 s; each kind counts by itself, so an alarm is never hidden. The answer is
   sent only with `dmr_radio_check_reply` (default off).
 - Send: key actions **Call alert** and **Radio check** (Settings >
   Accessibility > F1 short/long), to the channel's contact when it is a
-  private call, else to the messenger's destination. A call alert is sent up
+  private call, else to the messenger's destination. Each is sent up
   to 3 times, 1.5 s apart, until the acknowledgement; the answer shows
   "Call alert answered by N". The radio check shows "Radio check: on air N".
-  No retry for the check.
 - Our own CSBK repeated back by a repeater is ignored.
 
 ## 4. Colour code finder

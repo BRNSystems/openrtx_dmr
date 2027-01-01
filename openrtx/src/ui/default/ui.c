@@ -5355,6 +5355,34 @@ static void _ui_idleUpdate(void)
 #define CALLED_TONE_HZ 1400   ///< Called by a code, see code_squelch.h.
 #define CALLED_TONE_TICKS 20  ///< vp_tick() calls, 25 ms each.
 
+#ifdef CONFIG_SMS_HISTORY
+static bool _ui_pinLocked(void)
+{
+#ifdef CONFIG_PIN_LOCK
+    return ui_state.pin_locked;
+#else
+    return false;
+#endif
+}
+
+/*
+ * The box of a message received.
+ */
+static void _ui_msgNoticeUpdate(void)
+{
+    const enum msgNoticeChange change = _ui_msgNoticeTick();
+
+    if (change == MSG_NOTICE_SAME)
+        return;
+
+    if ((change == MSG_NOTICE_NEW)
+        && (state.settings.blackout < BLACKOUT_SCREEN))
+        _ui_exitStandby(getTick());
+    if (!standby)
+        redraw_needed = true;
+}
+#endif
+
 #ifdef CONFIG_DMR
 /*
  * Play the tone the DMR mode asks for (setting dmr_tones).
@@ -5580,6 +5608,9 @@ void ui_updateFSM(bool *sync_rtx)
 #endif
 #ifdef CONFIG_SELCALL
     _ui_warnUpdate();
+#endif
+#ifdef CONFIG_SMS_HISTORY
+    _ui_msgNoticeUpdate();
 #endif
 #ifdef CONFIG_FM_ADMIT
     _ui_fmRefusedUpdate();
@@ -6022,6 +6053,12 @@ static void _ui_updateFSMStep(bool *sync_rtx)
         // unless is the MONI key for the MACRO functions
         if (_ui_exitStandby(now) && !(msg.keys & KEY_MONI))
             return;
+#ifdef CONFIG_SMS_HISTORY
+        if ((msg.keys != 0) && !_ui_pinLocked() && _ui_msgNoticeSeen()) {
+            redraw_needed = true;
+            return;
+        }
+#endif
         // What the keys change is the channel of the user
         if ((msg.keys != 0) && !ui_state.input_locked)
             gateway_comeBack();
@@ -6578,6 +6615,10 @@ static void _ui_updateFSMStep(bool *sync_rtx)
                             (state.settings.pttText + 1U) % PTT_TEXT_MODES;
                     else if (item == SMS_MENU_REPEAT)
                         _ui_settingsListChange(SETTING_MSG_REPEAT, true);
+                    else if (item == SMS_MENU_NOTICE)
+                        _ui_settingsListChange(SETTING_MSG_NOTICE, true);
+                    else if (item == SMS_MENU_SOUND)
+                        _ui_settingsListChange(SETTING_MSG_SOUND, true);
 #ifdef CONFIG_SSTV
                     else if (item == SMS_MENU_SSTV_PAGE) {
                         ui_state.msg_page = MSG_PAGE_SSTV;
@@ -9527,6 +9568,9 @@ void ui_flushSmsHistory(void)
             stored = (sms_history_default_append(entry) == 0);
         if (stored)
             _ui_msgStored(entry);
+        if (shown && (pendingSms[i]->generation != 0U)
+            && ((entry->flags & SMS_HISTORY_REPLAYED) == 0U))
+            _ui_msgArrived(entry);
 #ifdef CONFIG_MSG_CRYPT
         // The mode acknowledges it, unless it is an old copy or got lost
         if ((stored || !shown) && (pendingSms[i]->generation != 0U)
@@ -9956,6 +10000,10 @@ bool ui_updateGUI()
     if (!ui_state.pin_locked)
 #endif
         _ui_drawScriptsNotice();
+#endif
+#ifdef CONFIG_SMS_HISTORY
+    if (!_ui_pinLocked())
+        _ui_drawMsgNotice();
 #endif
 #ifdef CONFIG_USB_MTP
 #ifdef CONFIG_PIN_LOCK

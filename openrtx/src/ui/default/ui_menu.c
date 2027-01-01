@@ -1596,6 +1596,12 @@ static int _ui_getSmsMenuItem(char *buf, uint8_t max_len, uint8_t row)
         case SMS_MENU_REPEAT:
             name = "Repeat"; // Not in the table: no voice prompt has it
             break;
+        case SMS_MENU_NOTICE:
+            name = "Notice";
+            break;
+        case SMS_MENU_SOUND:
+            name = "Sound";
+            break;
 #ifdef CONFIG_MSG_CRYPT
         case SMS_MENU_PRIVATE:
             name = "Private text";
@@ -1696,6 +1702,12 @@ static int _ui_getSmsMenuValue(char *buf, uint8_t max_len, uint8_t row)
             break;
         case SMS_MENU_REPEAT:
             _ui_settingsListValue(buf, max_len, SETTING_MSG_REPEAT);
+            break;
+        case SMS_MENU_NOTICE:
+            _ui_settingsListValue(buf, max_len, SETTING_MSG_NOTICE);
+            break;
+        case SMS_MENU_SOUND:
+            _ui_settingsListValue(buf, max_len, SETTING_MSG_SOUND);
             break;
 #ifdef CONFIG_MSG_CRYPT
         case SMS_MENU_PRIVATE:

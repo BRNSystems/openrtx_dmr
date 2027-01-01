@@ -152,7 +152,7 @@ enum dataTx {
     DATA_TX_ARQ,      ///< A try of the host link's confirmed packet.
 };
 
-/// Call alert and emergency alarm sends, and the time between them.
+/// Call alert, radio check and alarm sends, and the time between them.
 static constexpr uint8_t ALERT_TRIES = 3;
 static constexpr uint8_t ALARM_TRIES = 3;
 static constexpr long long ALERT_RETRY_MS = 1500;
@@ -193,13 +193,14 @@ struct dmrDataBuffers {
     struct dmrAliasRx alias; ///< Talker alias of the call being received.
     struct dmrSignal reply;  ///< Answer waiting for the link layer.
     long long alertAt;       ///< When the call alert goes out again.
+    long long checkAt;       ///< When the radio check goes out again.
     long long alarmAt;       ///< When the emergency alarm goes out again.
     long long shownAt;       ///< When lastShown was shown.
     long long wakeAt;        ///< When the wake-up burst goes out, 0: none.
     uint32_t alertTarget;    ///< Radio our call alert goes to.
     uint32_t checkTarget;    ///< Radio our radio check goes to.
     uint32_t alarmTarget;    ///< Talkgroup or radio of the alarm.
-    uint32_t lastShown;      ///< Last call alert or alarm shown, by source.
+    uint32_t lastShown;      ///< Last signal shown, its kind and source.
     uint32_t lastSrc;        ///< Last message received, to drop its repeats.
     uint32_t judgedGen;      ///< Its smsRxGeneration, while it is judged.
     uint32_t ackDst;         ///< Sender of the message to ack.
@@ -221,11 +222,11 @@ struct dmrDataBuffers {
     bool failed;          ///< The repeater did not answer.
     bool responsePending; ///< Our answer waits for responseAt.
     bool replyPending;    ///< An answer waits for the link layer.
-    bool checkPending;    ///< A radio check waits for the link layer.
     bool alarmGroup;      ///< The alarm target is a talkgroup.
     bool emergencyOn;     ///< Our emergency: the alarm sent, the call marked.
     bool emergencyShown;  ///< The emergency of the call received was shown.
     uint8_t alertTries;   ///< Call alert sends left.
+    uint8_t checkTries;   ///< Radio check sends left.
     uint8_t alarmTries;   ///< Emergency alarm sends left.
     uint8_t aliasCount;   ///< LCs of the alias to send, 0 for none.
     uint8_t aliasLc[DMR_LC_ALIAS_MAX][DMR_LC_ALIAS_BYTES]; ///< Alias to send.
@@ -1357,16 +1358,18 @@ void OpMode_DMR::postEvent(rtxStatus_t *const status, const uint32_t src,
 }
 
 /*
- * A call alert, an alarm or an emergency call heard shows once for a
- * source within REPEAT_MS: a caller repeats until it hears the answer.
+ * A call alert, a radio check or an alarm heard shows once for a source within
+ * REPEAT_MS: a caller repeats until it hears the answer. Each kind by itself:
+ * an alarm after a call alert is news.
  */
-static bool isRepeat(struct dmrDataBuffers *data, const uint32_t src)
+static bool isRepeat(struct dmrDataBuffers *data, const struct dmrSignal &sig)
 {
+    const uint32_t key = (static_cast< uint32_t >(sig.kind) << 24) | sig.src;
     const long long now = getTick();
-    const bool repeat = (src == data->lastShown)
+    const bool repeat = (key == data->lastShown)
                      && ((now - data->shownAt) < REPEAT_MS);
 
-    data->lastShown = src;
+    data->lastShown = key;
     data->shownAt = now;
     return repeat;
 }
@@ -1410,7 +1413,7 @@ void OpMode_DMR::csbkReceived(rtxStatus_t *const status, const uint8_t *csbk)
         case DMR_SIGNAL_CALL_ALERT:
             if (sig.dst != status->dmrOwnId)
                 break;
-            if (isRepeat(data, sig.src) == false)
+            if (isRepeat(data, sig) == false)
                 postEvent(status, sig.src, "Call alert from ");
             if (status->dmrAlertAck && (data->replyPending == false)) {
                 data->reply = { sig.dst, sig.src, DMR_SIGNAL_CALL_ALERT_ACK,
@@ -1430,7 +1433,8 @@ void OpMode_DMR::csbkReceived(rtxStatus_t *const status, const uint8_t *csbk)
         case DMR_SIGNAL_RADIO_CHECK:
             if (sig.dst != status->dmrOwnId)
                 break;
-            postEvent(status, sig.src, "Radio check from ");
+            if (isRepeat(data, sig) == false)
+                postEvent(status, sig.src, "Radio check from ");
             if (status->dmrCheckReply && (data->replyPending == false)) {
                 // The answer keeps the request's order: checker, us
                 data->reply = { sig.src, sig.dst,
@@ -1444,13 +1448,14 @@ void OpMode_DMR::csbkReceived(rtxStatus_t *const status, const uint8_t *csbk)
             if ((sig.src == status->dmrOwnId) && (data->checkTarget != 0)
                 && (sig.dst == data->checkTarget)) {
                 data->checkTarget = 0;
+                data->checkTries = 0;
                 postEvent(status, sig.dst, "Radio check: on air ");
             }
             break;
 
         case DMR_SIGNAL_EMERGENCY_ALARM:
-            if (isOurAlarmTarget(status, &sig) && (isRepeat(data, sig.src)
-                                                   == false))
+            if (isOurAlarmTarget(status, &sig)
+                && (isRepeat(data, sig) == false))
                 postEvent(status, sig.src, "EMERGENCY alarm ");
             break;
 
@@ -1500,10 +1505,11 @@ bool OpMode_DMR::signalSend(rtxStatus_t *const status)
                 0, false };
         data->alertTries--;
         data->alertAt = now + ALERT_RETRY_MS;
-    } else if (data->checkPending) {
+    } else if ((data->checkTries != 0) && (now >= data->checkAt)) {
         sig = { status->dmrOwnId, data->checkTarget, DMR_SIGNAL_RADIO_CHECK,
                 0, false };
-        data->checkPending = false;
+        data->checkTries--;
+        data->checkAt = now + ALERT_RETRY_MS;
     } else {
         return false;
     }
@@ -1537,7 +1543,8 @@ static void takeRequests(struct dmrDataBuffers *data, rtxStatus_t *status)
         case SMS_TX_REQUEST_DMR_RADIO_CHECK:
             if (target != 0) {
                 data->checkTarget = target;
-                data->checkPending = true;
+                data->checkTries = ALERT_TRIES;
+                data->checkAt = 0;
             }
             break;
 

@@ -233,6 +233,8 @@ enum smsMenuItem
 #endif
     SMS_MENU_PTT_TEXT,
     SMS_MENU_REPEAT,
+    SMS_MENU_NOTICE,
+    SMS_MENU_SOUND,
 #ifdef CONFIG_MSG_CRYPT
     SMS_MENU_PRIVATE,
 #endif
@@ -2824,6 +2826,33 @@ void _ui_msgDrawNotice(ui_state_t *ui_state);
  * Dismiss the notice on a key, which then does what it does on the screen.
  */
 void _ui_msgNoticeKey(ui_state_t *ui_state, kbd_msg_t msg);
+
+/** What _ui_msgNoticeTick() found. */
+enum msgNoticeChange {
+    MSG_NOTICE_SAME, ///< Nothing to do.
+    MSG_NOTICE_NEW,  ///< A message to show: wake the screen, draw.
+    MSG_NOTICE_GONE, ///< Its time is over: draw.
+};
+
+/**
+ * Tell of a message received, from the thread that stores the messages.
+ *
+ * @param entry: the message, readable.
+ */
+void _ui_msgArrived(const struct sms_history_entry *entry);
+
+/** Look for messages that arrived, and sound the tone. UI thread. */
+enum msgNoticeChange _ui_msgNoticeTick(void);
+
+/**
+ * Close the box of a message received.
+ *
+ * @return true if it was shown: the key that did it is used up.
+ */
+bool _ui_msgNoticeSeen(void);
+
+/** Draw the box of a message received, if there is one. */
+void _ui_drawMsgNotice(void);
 
 /** Open the contacts list. */
 void _ui_msgContacts(ui_state_t *ui_state);

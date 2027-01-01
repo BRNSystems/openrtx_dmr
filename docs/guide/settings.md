@@ -24,7 +24,7 @@ from the source code by `scripts/settings_doc.py`.
   `pocsag_tx_shift_100hz` is 0.
 - Hold `#` on an entry of a settings menu to read the same text on the radio.
 
-There are 379 settings in use.
+There are 381 settings in use.
 
 - [Settings > Display](#settings--display)
 - [Settings > Accessibility](#settings--accessibility)
@@ -373,6 +373,8 @@ The entries that start with Dbg are hidden, except in builds with the experiment
 | Text PTT | `ptt_text` | radio | 0 = Compose<br>1 = Send last | 0 = Compose | PTT in RTTY, POCSAG and CW. Compose: opens a new message for the mode. Send last: sends again the last message sent in the mode, or opens a new one if there is none. |
 | SSTV TX | `sstv_tx_mode` | sstv | 0 = Martin M1<br>1 = Robot 36<br>2 = Robot 72<br>3 = Scottie S1<br>4 = Scottie S2<br>5 = Martin M2<br>6 = PD50<br>7 = PD90<br>8 = PD120<br>9 = PD160<br>10 = PD180<br>11 = PD240<br>12 = PD290<br>13 = SC2-180 | 0 = Martin M1 | Mode SSTV pictures are sent in. Seconds a picture takes: Martin M1 114, M2 58, Robot 36 and 72 as named, Scottie S1 110, S2 71, SC2-180 182, PD about the number in the name. |
 | Repeat | `msg_repeat` | radio | 0 = Off<br>1 = 2<br>2 = 3<br>3 = 5 | 0 = Off | How often a DMR or APRS message is sent again, each time after a longer time, until the other radio answers that it has it. For APRS the radio stays in that mode until then. |
+| Notice | `msg_notice` | radio | 0 = Off<br>1 = 10 s<br>2 = Until a key | 2 = Until a key | A box on the screen with the sender and the start of each message received, call alerts too. The key that closes it does nothing else. |
+| Sound | `msg_sound` | radio | 0 = Off<br>1 = On | 1 = On | A tone for each message received. |
 
 ## Settings > Scope & Fox
 
